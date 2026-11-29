@@ -51,6 +51,7 @@ mail.source value writes{}
 mail.splitFrom value writes{}
 mail.splitId value writes{}
 mail.sync.do value writes{mail.syncing}
+mail.sync.do value writes{}
 microsoft.act value writes{}
 microsoft.authUrl value writes{}
 microsoft.client value writes{}
@@ -121,6 +122,7 @@ sync.account value writes{}
 sync.actBy value writes{}
 sync.ahead value writes{}
 sync.all value writes{mail.syncing}
+sync.all value writes{}
 sync.box value writes{}
 sync.folderPullBy value writes{}
 sync.foldersBy value writes{}
