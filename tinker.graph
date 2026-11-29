@@ -1,129 +1,160 @@
-account.remove.do exits{gone,removed} reads{} writes{} calls{?,auth.forget,store.account.drop}
-app.ensureServer exits{value} reads{} writes{} calls{}
-app.focus exits{value} reads{} writes{} calls{}
-app.open exits{value} reads{} writes{} calls{app.ensureServer,app.focus,app.window}
-app.window exits{value} reads{} writes{} calls{}
-auth.begin exits{value} reads{?} writes{?} calls{auth.challenge,google.authUrl,microsoft.authUrl}
-auth.challenge exits{value} reads{} writes{} calls{}
-auth.finish exits{signed,unknown} reads{?} writes{?} calls{google.exchange,microsoft.exchange}
-auth.forget exits{value} reads{?} writes{?} calls{}
-auth.refreshBy exits{value} reads{} writes{} calls{google.refresh,microsoft.refresh}
-auth.token exits{value} reads{?} writes{?} calls{auth.refreshBy}
-google.act exits{value} reads{} writes{} calls{net.json}
-google.authUrl exits{value} reads{} writes{} calls{google.client}
-google.client exits{value} reads{} writes{} calls{}
-google.delta exits{delta,reset} reads{} writes{} calls{google.metas,net.send,net.shape}
-google.exchange exits{value} reads{} writes{} calls{google.client,net.json}
-google.folderPull exits{value} reads{} writes{} calls{google.metas,net.json}
-google.folders exits{value} reads{} writes{} calls{net.json}
-google.full exits{full} reads{} writes{} calls{google.metas,net.json}
-google.mark exits{value} reads{} writes{} calls{net.json}
-google.meta exits{value} reads{} writes{} calls{mail.splitFrom,net.send,net.shape}
-google.metas exits{value} reads{} writes{} calls{google.meta}
-google.pull exits{delta,full,reset} reads{} writes{} calls{google.delta,google.full}
-google.raw exits{value} reads{} writes{} calls{net.json}
-google.raws exits{value} reads{} writes{} calls{google.raw}
-google.refresh exits{value} reads{} writes{} calls{google.client,net.json}
-image.trust.do exits{trusted,untrusted} reads{} writes{} calls{?,store.trust}
-mail.act.do exits{done,gone,unsupported} reads{} writes{} calls{?,auth.token,mail.owner,store.act,store.box,store.places,sync.actBy}
-mail.keepSource exits{value} reads{} writes{} calls{render.textOf,store.body.index,store.raw.keep}
-mail.mark.do exits{gone,marked} reads{} writes{} calls{mail.owner,mail.setUnread}
-mail.open.do exits{gone,message} reads{} writes{} calls{mail.owner,mail.setUnread,mail.source,render.message,store.trusted.is}
-mail.owner exits{value} reads{} writes{} calls{mail.splitId,store.accounts,store.message.find}
-mail.pull.do exits{fresh,gone,queued} reads{} writes{} calls{store.accounts,store.box,store.box.touch,sync.queue}
-mail.setUnread exits{value} reads{} writes{} calls{?,auth.token,store.message.flag,sync.markBy}
-mail.source exits{value} reads{} writes{} calls{auth.token,mail.keepSource,store.raw.read,sync.rawBy}
-mail.splitFrom exits{value} reads{} writes{} calls{}
-mail.splitId exits{value} reads{} writes{} calls{}
-mail.sync.do exits{value} reads{} writes{} calls{sync.all}
-microsoft.act exits{value} reads{} writes{} calls{microsoft.place}
-microsoft.authUrl exits{value} reads{} writes{} calls{microsoft.client}
-microsoft.client exits{value} reads{} writes{} calls{}
-microsoft.exchange exits{value} reads{} writes{} calls{microsoft.client,microsoft.who,net.json}
-microsoft.folders exits{value} reads{} writes{} calls{net.shape}
-microsoft.mark exits{value} reads{} writes{} calls{microsoft.place}
-microsoft.place exits{value} reads{} writes{} calls{}
-microsoft.pull exits{full} reads{} writes{} calls{net.shape}
-microsoft.raw exits{value} reads{} writes{} calls{microsoft.place,net.shape}
-microsoft.raws exits{value} reads{} writes{} calls{microsoft.place,net.shape}
-microsoft.refresh exits{value} reads{} writes{} calls{microsoft.client,net.json}
-microsoft.who exits{value} reads{} writes{} calls{}
-net.json exits{value} reads{} writes{} calls{net.send,net.shape}
-net.once exits{value} reads{} writes{} calls{net.request}
-net.request exits{value} reads{} writes{} calls{}
-net.send exits{value} reads{} writes{} calls{net.once}
-net.shape exits{value} reads{} writes{} calls{}
-notify.announce exits{value} reads{} writes{} calls{}
-render.attachment exits{value} reads{} writes{} calls{render.readMime}
-render.message exits{value} reads{} writes{} calls{render.proxyLink,render.readMime,render.text}
-render.proxyLink exits{value} reads{} writes{} calls{}
-render.readMime exits{value} reads{} writes{} calls{net.shape}
-render.text exits{value} reads{} writes{} calls{}
-render.textOf exits{value} reads{} writes{} calls{render.readMime}
-route.attachment exits{value} reads{} writes{} calls{route.serveAttachment}
-route.cid exits{value} reads{} writes{} calls{route.serveAttachment}
-route.image exits{value} reads{} writes{} calls{render.proxyLink}
-route.notice exits{value} reads{} writes{} calls{}
-route.oauthCallback exits{value} reads{} writes{} calls{auth.finish,route.notice,store.account.save,sync.queue}
-route.oauthStart exits{value} reads{} writes{} calls{auth.begin,route.notice}
-route.root exits{value} reads{} writes{} calls{route.oauthCallback}
-route.serveAttachment exits{value} reads{} writes{} calls{mail.source,mail.splitId,render.attachment,store.accounts}
-route.themeSheet exits{value} reads{theme.css.get} writes{} calls{}
-store.account.drop exits{gone,removed} reads{} writes{} calls{}
-store.account.save exits{value} reads{} writes{} calls{}
-store.account.synced exits{value} reads{} writes{} calls{}
-store.accounts exits{value} reads{} writes{} calls{}
-store.accounts.load exits{value} reads{} writes{} calls{store.accounts}
-store.act exits{value} reads{} writes{} calls{}
-store.apply exits{value} reads{} writes{} calls{store.fold}
-store.body.index exits{value} reads{} writes{} calls{store.fold}
-store.box exits{value} reads{} writes{} calls{}
-store.box.touch exits{value} reads{} writes{} calls{}
-store.boxes.watched exits{value} reads{} writes{} calls{}
-store.fold exits{value} reads{} writes{} calls{}
-store.folders.load exits{value} reads{} writes{} calls{}
-store.folders.save exits{value} reads{} writes{} calls{}
-store.message.find exits{value} reads{} writes{} calls{}
-store.message.flag exits{value} reads{} writes{} calls{}
-store.messages.load exits{value} reads{} writes{} calls{store.box,store.rows,store.search}
-store.places exits{value} reads{} writes{} calls{}
-store.raw.keep exits{value} reads{} writes{} calls{}
-store.raw.read exits{value} reads{} writes{} calls{}
-store.raws.missing exits{value} reads{} writes{} calls{}
-store.rows exits{value} reads{} writes{} calls{}
-store.search exits{value} reads{} writes{} calls{store.fold}
-store.trust exits{trusted,untrusted} reads{} writes{} calls{}
-store.trusted.is exits{value} reads{} writes{} calls{}
-store.trusted.load exits{value} reads{} writes{} calls{}
-sync.account exits{value} reads{} writes{} calls{auth.token,store.folders.save,sync.foldersBy,sync.keep,sync.pullBy}
-sync.actBy exits{value} reads{} writes{} calls{google.act,microsoft.act}
-sync.ahead exits{value} reads{} writes{} calls{?,store.accounts,sync.prefetch.account}
-sync.all exits{value} reads{} writes{} calls{store.accounts,store.boxes.watched,sync.queue}
-sync.box exits{value} reads{} writes{} calls{auth.token,store.accounts,store.apply,store.box.touch,sync.folderPullBy}
-sync.folderPullBy exits{value} reads{} writes{} calls{google.folderPull,microsoft.pull}
-sync.foldersBy exits{value} reads{} writes{} calls{google.folders,microsoft.folders}
-sync.inbox exits{value} reads{} writes{} calls{?,notify.announce,store.account.synced,store.accounts,sync.account,sync.outcome,sync.queue}
-sync.job exits{value} reads{mail.syncing.get} writes{mail.syncing.set} calls{?,sync.ahead,sync.box,sync.inbox}
-sync.keep exits{value} reads{} writes{} calls{store.apply}
-sync.markBy exits{value} reads{} writes{} calls{google.mark,microsoft.mark}
-sync.outcome exits{value} reads{} writes{} calls{}
-sync.prefetch.account exits{value} reads{} writes{} calls{auth.token,mail.keepSource,store.raws.missing,sync.rawsBy}
-sync.pullBy exits{delta,full,reset} reads{} writes{} calls{google.pull,microsoft.pull}
-sync.queue exits{value} reads{} writes{} calls{store.accounts}
-sync.rawBy exits{value} reads{} writes{} calls{google.raw,microsoft.raw}
-sync.rawsBy exits{value} reads{} writes{} calls{google.raws,microsoft.raws}
-theme.choose.do exits{chosen,unknown} reads{?} writes{?} calls{theme.refresh,theme.sheet.load}
-theme.colors exits{value} reads{} writes{} calls{theme.toml}
-theme.desktop exits{value} reads{} writes{} calls{theme.shape,theme.sheet}
-theme.fileOf exits{value} reads{} writes{} calls{}
-theme.list.load exits{value} reads{} writes{} calls{theme.colors,theme.fileOf}
-theme.refresh exits{value} reads{?} writes{?} calls{theme.desktop,theme.sheet.load}
-theme.shape exits{value} reads{} writes{} calls{}
-theme.sheet exits{value} reads{} writes{} calls{theme.colors}
-theme.sheet.load exits{value} reads{} writes{} calls{theme.fileOf,theme.shape,theme.sheet}
-theme.toml exits{value} reads{} writes{} calls{}
-ui.leave exits{value} reads{} writes{} calls{}
-ui.openPalette exits{value} reads{?} writes{?} calls{}
-ui.saveLayout exits{value} reads{?} writes{?} calls{}
-ui.toggleAccount exits{value} reads{?} writes{?} calls{}
-ui.toggleRail exits{value} reads{?} writes{?} calls{}
+# tinker.graph 3
+account.remove.do exits{gone,removed} faults{?} reads{} writes{} calls{?,auth.forget,store.account.drop} uses{}
+app.ensureServer exits{value} faults{} reads{} writes{} calls{} uses{}
+app.focus exits{value} faults{} reads{} writes{} calls{} uses{}
+app.open exits{value} faults{} reads{} writes{} calls{app.ensureServer,app.focus,app.window} uses{}
+app.window exits{value} faults{} reads{} writes{} calls{} uses{}
+auth.begin exits{value} faults{} reads{} writes{auth.pending.set} calls{auth.challenge,google.authUrl,microsoft.authUrl} uses{}
+auth.challenge exits{value} faults{} reads{} writes{} calls{} uses{}
+auth.finish exits{signed,unknown} faults{} reads{?,auth.pending.of} writes{?,auth.access.set,auth.pending.delete} calls{google.exchange,microsoft.exchange} uses{}
+auth.forget exits{value} faults{} reads{?} writes{?,auth.access.delete} calls{} uses{}
+auth.refreshBy exits{value} faults{} reads{} writes{} calls{google.refresh,microsoft.refresh} uses{}
+auth.token exits{value} faults{} reads{?,auth.access.of} writes{?,auth.access.set} calls{auth.refreshBy} uses{}
+google.act exits{value} faults{} reads{} writes{} calls{net.json} uses{}
+google.authUrl exits{value} faults{} reads{} writes{} calls{google.client} uses{}
+google.client exits{value} faults{} reads{} writes{} calls{} uses{}
+google.delta exits{delta,reset} faults{} reads{} writes{} calls{google.metas,net.send,net.shape} uses{}
+google.exchange exits{value} faults{} reads{} writes{} calls{google.client,net.json} uses{}
+google.folderPull exits{value} faults{} reads{} writes{} calls{google.metas,net.json} uses{}
+google.folders exits{value} faults{} reads{} writes{} calls{net.json} uses{}
+google.full exits{full} faults{} reads{} writes{} calls{google.metas,net.json} uses{}
+google.mark exits{value} faults{} reads{} writes{} calls{net.json} uses{}
+google.meta exits{value} faults{} reads{} writes{} calls{mail.splitFrom,net.send,net.shape} uses{}
+google.metas exits{value} faults{} reads{} writes{} calls{google.meta} uses{}
+google.pull exits{delta,full,reset} faults{} reads{} writes{} calls{google.delta,google.full} uses{}
+google.raw exits{value} faults{} reads{} writes{} calls{net.json} uses{}
+google.raws exits{value} faults{} reads{} writes{} calls{google.raw} uses{}
+google.refresh exits{value} faults{} reads{} writes{} calls{google.client,net.json} uses{}
+image.trust.do exits{trusted,untrusted} faults{?} reads{} writes{} calls{?,store.trust} uses{}
+mail.act.do exits{done,gone,unsupported} faults{?} reads{} writes{} calls{?,auth.token,mail.owner,store.act,store.box,store.places,sync.actBy} uses{}
+mail.keepSource exits{value} faults{} reads{} writes{} calls{render.textOf,store.body.index,store.raw.keep} uses{}
+mail.mark.do exits{gone,marked} faults{} reads{} writes{} calls{mail.owner,mail.setUnread} uses{}
+mail.open.do exits{gone,message} faults{} reads{} writes{} calls{mail.owner,mail.setUnread,mail.source,render.message,store.trusted.is} uses{}
+mail.owner exits{value} faults{} reads{} writes{} calls{mail.splitId,store.accounts,store.message.find} uses{}
+mail.pull.do exits{fresh,gone,queued} faults{} reads{} writes{} calls{store.accounts,store.box,store.box.touch,sync.queue} uses{}
+mail.setUnread exits{value} faults{?} reads{} writes{} calls{?,auth.token,store.message.flag,sync.markBy} uses{}
+mail.source exits{value} faults{} reads{} writes{} calls{auth.token,mail.keepSource,store.raw.read,sync.rawBy} uses{}
+mail.splitFrom exits{value} faults{} reads{} writes{} calls{} uses{}
+mail.splitId exits{value} faults{} reads{} writes{} calls{} uses{}
+mail.sync.do exits{value} faults{} reads{} writes{} calls{sync.all} uses{}
+microsoft.act exits{value} faults{} reads{} writes{} calls{microsoft.place} uses{}
+microsoft.authUrl exits{value} faults{} reads{} writes{} calls{microsoft.client} uses{}
+microsoft.client exits{value} faults{} reads{} writes{} calls{} uses{}
+microsoft.exchange exits{value} faults{} reads{} writes{} calls{microsoft.client,microsoft.who,net.json} uses{}
+microsoft.folders exits{value} faults{} reads{} writes{} calls{net.shape} uses{}
+microsoft.mark exits{value} faults{} reads{} writes{} calls{microsoft.place} uses{}
+microsoft.place exits{value} faults{} reads{} writes{} calls{} uses{}
+microsoft.pull exits{full} faults{} reads{} writes{} calls{net.shape} uses{}
+microsoft.raw exits{value} faults{} reads{} writes{} calls{microsoft.place,net.shape} uses{}
+microsoft.raws exits{value} faults{} reads{} writes{} calls{microsoft.place,net.shape} uses{}
+microsoft.refresh exits{value} faults{} reads{} writes{} calls{microsoft.client,net.json} uses{}
+microsoft.who exits{value} faults{} reads{} writes{} calls{} uses{}
+net.json exits{value} faults{} reads{} writes{} calls{net.send,net.shape} uses{}
+net.once exits{value} faults{} reads{} writes{} calls{net.request} uses{}
+net.request exits{value} faults{} reads{} writes{} calls{} uses{}
+net.send exits{value} faults{} reads{} writes{} calls{net.once} uses{}
+net.shape exits{value} faults{} reads{} writes{} calls{} uses{}
+notify.announce exits{value} faults{} reads{} writes{} calls{} uses{}
+render.attachment exits{value} faults{} reads{} writes{} calls{render.readMime} uses{}
+render.message exits{value} faults{} reads{} writes{} calls{render.proxyLink,render.readMime,render.text} uses{}
+render.proxyLink exits{value} faults{} reads{} writes{} calls{} uses{}
+render.readMime exits{value} faults{} reads{} writes{} calls{net.shape} uses{}
+render.text exits{value} faults{} reads{} writes{} calls{} uses{}
+render.textOf exits{value} faults{} reads{} writes{} calls{render.readMime} uses{}
+route.attachment exits{value} faults{} reads{} writes{} calls{route.serveAttachment} uses{}
+route.cid exits{value} faults{} reads{} writes{} calls{route.serveAttachment} uses{}
+route.image exits{value} faults{} reads{} writes{} calls{render.proxyLink} uses{}
+route.notice exits{value} faults{} reads{} writes{} calls{} uses{}
+route.oauthCallback exits{value} faults{} reads{} writes{} calls{auth.finish,route.notice,store.account.save,sync.queue} uses{}
+route.oauthStart exits{value} faults{} reads{} writes{} calls{auth.begin,route.notice} uses{}
+route.root exits{value} faults{} reads{} writes{} calls{route.oauthCallback} uses{}
+route.serveAttachment exits{value} faults{} reads{} writes{} calls{mail.source,mail.splitId,render.attachment,store.accounts} uses{}
+route.themeSheet exits{value} faults{} reads{theme.css.get} writes{} calls{} uses{}
+store.account.drop exits{gone,removed} faults{} reads{} writes{} calls{} uses{}
+store.account.save exits{value} faults{} reads{} writes{} calls{} uses{}
+store.account.synced exits{value} faults{} reads{} writes{} calls{} uses{}
+store.accounts exits{value} faults{} reads{} writes{} calls{} uses{}
+store.accounts.load exits{value} faults{} reads{} writes{} calls{store.accounts} uses{}
+store.act exits{value} faults{} reads{} writes{} calls{} uses{}
+store.apply exits{value} faults{} reads{} writes{} calls{store.fold} uses{}
+store.body.index exits{value} faults{} reads{} writes{} calls{store.fold} uses{}
+store.box exits{value} faults{} reads{} writes{} calls{} uses{}
+store.box.touch exits{value} faults{} reads{} writes{} calls{} uses{}
+store.boxes.watched exits{value} faults{} reads{} writes{} calls{} uses{}
+store.fold exits{value} faults{} reads{} writes{} calls{} uses{}
+store.folders.load exits{value} faults{} reads{} writes{} calls{} uses{}
+store.folders.save exits{value} faults{} reads{} writes{} calls{} uses{}
+store.message.find exits{value} faults{} reads{} writes{} calls{} uses{}
+store.message.flag exits{value} faults{} reads{} writes{} calls{} uses{}
+store.messages.load exits{value} faults{} reads{} writes{} calls{store.box,store.rows,store.search} uses{}
+store.places exits{value} faults{} reads{} writes{} calls{} uses{}
+store.raw.keep exits{value} faults{} reads{} writes{} calls{} uses{}
+store.raw.read exits{value} faults{} reads{} writes{} calls{} uses{}
+store.raws.missing exits{value} faults{} reads{} writes{} calls{} uses{}
+store.rows exits{value} faults{} reads{} writes{} calls{} uses{}
+store.search exits{value} faults{} reads{} writes{} calls{store.fold} uses{}
+store.trust exits{trusted,untrusted} faults{} reads{} writes{} calls{} uses{}
+store.trusted.is exits{value} faults{} reads{} writes{} calls{} uses{}
+store.trusted.load exits{value} faults{} reads{} writes{} calls{} uses{}
+sync.account exits{value} faults{} reads{} writes{} calls{auth.token,store.folders.save,sync.foldersBy,sync.keep,sync.pullBy} uses{}
+sync.actBy exits{value} faults{} reads{} writes{} calls{google.act,microsoft.act} uses{}
+sync.ahead exits{value} faults{?} reads{} writes{} calls{?,store.accounts,sync.prefetch.account} uses{}
+sync.all exits{value} faults{} reads{} writes{} calls{store.accounts,store.boxes.watched,sync.queue} uses{}
+sync.box exits{value} faults{} reads{} writes{} calls{auth.token,store.accounts,store.apply,store.box.touch,sync.folderPullBy} uses{}
+sync.folderPullBy exits{value} faults{} reads{} writes{} calls{google.folderPull,microsoft.pull} uses{}
+sync.foldersBy exits{value} faults{} reads{} writes{} calls{google.folders,microsoft.folders} uses{}
+sync.inbox exits{value} faults{?} reads{} writes{} calls{?,notify.announce,store.account.synced,store.accounts,sync.account,sync.outcome,sync.queue} uses{}
+sync.job exits{value} faults{?} reads{mail.syncing.get} writes{mail.syncing.set} calls{?,sync.ahead,sync.box,sync.inbox} uses{}
+sync.keep exits{value} faults{} reads{} writes{} calls{store.apply} uses{}
+sync.markBy exits{value} faults{} reads{} writes{} calls{google.mark,microsoft.mark} uses{}
+sync.outcome exits{value} faults{} reads{} writes{} calls{} uses{}
+sync.prefetch.account exits{value} faults{} reads{} writes{} calls{auth.token,mail.keepSource,store.raws.missing,sync.rawsBy} uses{}
+sync.pullBy exits{delta,full,reset} faults{} reads{} writes{} calls{google.pull,microsoft.pull} uses{}
+sync.queue exits{value} faults{} reads{} writes{} calls{store.accounts} uses{}
+sync.rawBy exits{value} faults{} reads{} writes{} calls{google.raw,microsoft.raw} uses{}
+sync.rawsBy exits{value} faults{} reads{} writes{} calls{google.raws,microsoft.raws} uses{}
+theme.choose.do exits{chosen,unknown} faults{} reads{} writes{theme.choice.set} calls{theme.refresh,theme.sheet.load} uses{}
+theme.colors exits{value} faults{} reads{} writes{} calls{theme.toml} uses{}
+theme.desktop exits{value} faults{} reads{} writes{} calls{theme.shape,theme.sheet} uses{}
+theme.fileOf exits{value} faults{} reads{} writes{} calls{} uses{}
+theme.list.load exits{value} faults{} reads{} writes{} calls{theme.colors,theme.fileOf} uses{}
+theme.refresh exits{value} faults{} reads{theme.choice.get,theme.css.get} writes{theme.css.set} calls{theme.desktop,theme.sheet.load} uses{}
+theme.shape exits{value} faults{} reads{} writes{} calls{} uses{}
+theme.sheet exits{value} faults{} reads{} writes{} calls{theme.colors} uses{}
+theme.sheet.load exits{value} faults{} reads{} writes{} calls{theme.fileOf,theme.shape,theme.sheet} uses{}
+theme.toml exits{value} faults{} reads{} writes{} calls{} uses{}
+ui.leave exits{value} faults{} reads{} writes{} calls{} uses{}
+ui.openPalette exits{value} faults{} reads{} writes{ui.paletteAt.set,ui.paletteOpen.set,ui.paletteQuery.set} calls{} uses{}
+ui.saveLayout exits{value} faults{} reads{} writes{ui.layout.set} calls{} uses{}
+ui.toggleAccount exits{value} faults{} reads{ui.shutAccounts.get} writes{ui.shutAccounts.set} calls{} uses{}
+ui.toggleRail exits{value} faults{} reads{ui.railOpen.get} writes{ui.railOpen.set} calls{} uses{}
+view src/mail/accounts.tsx#AccountRow reads{} runs{?}
+view src/mail/accounts.tsx#Accounts reads{?} runs{ui.leave}
+view src/mail/accounts.tsx#Appearance reads{?} runs{?}
+view src/mail/accounts.tsx#ThemeTile reads{} runs{?}
+view src/mail/accounts.tsx#Trusted reads{?} runs{?}
+view src/mail/inbox.tsx#AccountBoxes reads{?} runs{}
+view src/mail/inbox.tsx#AccountFolders reads{ui.shutAccounts.get} runs{}
+view src/mail/inbox.tsx#AccountHead reads{ui.shutAccounts.get} runs{ui.toggleAccount}
+view src/mail/inbox.tsx#Box reads{?} runs{}
+view src/mail/inbox.tsx#BoxTitle reads{?} runs{}
+view src/mail/inbox.tsx#FolderName reads{?} runs{}
+view src/mail/inbox.tsx#Rail reads{?,ui.railOpen.get} runs{ui.toggleRail}
+view src/mail/inbox.tsx#SyncState reads{?} runs{}
+view src/mail/palette.tsx#Palette reads{ui.paletteOpen.get,ui.paletteQuery.get} runs{ui.openPalette}
+view src/mail/palette.tsx#Pick reads{} runs{?,ui.openPalette,ui.toggleRail}
+view src/mail/palette.tsx#Picks reads{?,ui.paletteAt.get} runs{}
+view src/mail/reader.tsx#ActButton reads{} runs{?}
+view src/mail/reader.tsx#File reads{} runs{ui.leave}
+view src/mail/reader.tsx#MoveTo reads{?} runs{?}
+view src/mail/reader.tsx#Tools reads{} runs{?}
+view src/mail/reader.tsx#Trust reads{} runs{?}
+view src/theme/theme-style.tsx#ThemeStyle reads{?} runs{}
+view src/ui/panes.tsx#Grip reads{ui.layout.get} runs{ui.saveLayout}
+view src/ui/panes.tsx#PaneSizes reads{ui.layout.get} runs{}
+hook drag#start reads{?} writes{?} runs{ui.saveLayout} wraps{} uses{}
+hook keys#start reads{} writes{} runs{ui.openPalette,ui.toggleRail} wraps{} uses{}
+hook mail.server#start reads{} writes{} runs{sync.all} wraps{} uses{}
+hook theme.server#start reads{} writes{theme.choice.set} runs{theme.refresh} wraps{} uses{}
+hook throttle#start reads{} writes{} runs{?} wraps{} uses{}
+hook ui#start reads{} writes{ui.layout.set,ui.railOpen.set,ui.shutAccounts.set} runs{} wraps{} uses{}
