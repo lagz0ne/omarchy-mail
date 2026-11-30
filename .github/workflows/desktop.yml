@@ -2,7 +2,7 @@ name: desktop
 
 on:
   push:
-    branches: [desktop-electron]
+    branches: [master]
   workflow_dispatch:
 
 permissions:
