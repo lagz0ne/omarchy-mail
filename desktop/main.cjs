@@ -78,12 +78,22 @@ const probeOAuth = async (origin, provider) => {
   return `${provider}=${res.status}${to ? `->${new URL(to, origin).host}` : ""}`;
 };
 
+const screenshot = async (win) => {
+  for (let n = 1; n <= 3; n++) {
+    const image = await win.webContents.capturePage().catch((err) => {
+      console.error(`mail-desktop: screenshot try ${n} failed: ${err.message}`);
+    });
+    if (image) return writeFileSync(smoke, image.toPNG());
+
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+};
+
 const runSmoke = async (win, origin) => {
   await new Promise((r) => setTimeout(r, 4000));
 
   const text = await win.webContents.executeJavaScript("document.body.innerText");
-  const image = await win.webContents.capturePage();
-  writeFileSync(smoke, image.toPNG());
+  await screenshot(win);
 
   console.log(
     `mail-desktop: smoke title=${JSON.stringify(win.getTitle())} text=${text.length} chars`,
