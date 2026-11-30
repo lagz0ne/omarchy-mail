@@ -11,7 +11,7 @@ const targets = tag<{
   readonly rows: string;
   readonly current: string;
   readonly typing: string;
-  readonly actions: Readonly<Record<string, string>>;
+  readonly actions: Readonly<Record<string, readonly string[]>>;
 }>({
   label: "keys.targets",
   default: {
@@ -20,13 +20,16 @@ const targets = tag<{
     current: "on",
     typing: "input, textarea",
     actions: {
-      u: '[aria-label="Mark unread"]',
-      e: '[data-act="archive"]',
-      "#": '[data-act="trash"]',
-      s: '[data-act="star"]',
-      "!": '[data-act="spam"]',
-      i: ".reader-head .icon-key.warm",
-      Escape: ".reader-head .back",
+      u: ['[aria-label="Mark unread"]'],
+      e: ['[data-act="archive"]'],
+      "#": ['[data-act="trash"]'],
+      s: ['[data-act="star"]'],
+      "!": ['[data-act="spam"]'],
+      i: ['[data-act="images"]'],
+      f: ['[data-act="wide"]'],
+      "[": ['[data-act="thread-prev"]'],
+      "]": ['[data-act="thread-next"]'],
+      Escape: ['[data-act="wide"][aria-pressed="true"]', ".reader-head .back"],
     },
   },
 });
@@ -35,11 +38,11 @@ export const keys = capsule({
   label: "keys",
   config: { window: host.required, twiceWithin, targets },
   hooks: {
-    async start({ config, next, run, signal }) {
+    async start({ config, next, run, closing }) {
       await next();
       const { window: w, targets: at } = config;
       const doc = w.document;
-      const listen = { signal };
+      const listen = { signal: closing };
       let lastG = 0;
       let plain = false;
 
@@ -49,7 +52,7 @@ export const keys = capsule({
           const typing = doc.activeElement?.matches(at.typing) === true;
           plain = !event.ctrlKey && !event.altKey && !event.metaKey && !typing;
         },
-        { signal, capture: true },
+        { signal: closing, capture: true },
       );
 
       w.addEventListener(
@@ -104,7 +107,9 @@ export const keys = capsule({
           const target = at.actions[event.key];
           if (!plain || target === undefined) return;
 
-          const button = doc.querySelector<HTMLElement>(target);
+          const button = target
+            .map((one) => doc.querySelector<HTMLElement>(one))
+            .find((found) => found !== null);
           if (button) event.preventDefault();
           button?.click();
         },

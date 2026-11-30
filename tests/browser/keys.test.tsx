@@ -2,7 +2,7 @@ import { exits } from "@tinkered/cli/test";
 import { createScope } from "@tinkered/core";
 import { expect, test } from "vite-plus/test";
 
-import { openPalette, paletteOpen, railOpen, ui } from "@/ui";
+import { openPalette, paletteOpen, railOpen, toggleWide, ui, wide } from "@/ui";
 import { keys } from "@/ui/keys";
 
 const page = () => {
@@ -13,7 +13,8 @@ const page = () => {
     <header class="reader-head">
       <button class="back">back</button>
       <button aria-label="Mark unread">u</button>
-      <button class="icon-key warm">img</button>
+      <button data-act="images">img</button>
+      <button data-act="wide" aria-pressed="false">wide</button>
       <button data-act="archive">e</button>
       <button data-act="trash">#</button>
       <button data-act="star">s</button>
@@ -68,6 +69,14 @@ test("mailboxes by Ctrl+N, mail by vim keys, actions, the palette, and the sideb
   press("x");
   expect(clicked).toEqual(["u", "img", "e", "#", "s", "!", "back"]);
 
+  clicked.length = 0;
+  press("f");
+  document.querySelector('[data-act="wide"]')?.setAttribute("aria-pressed", "true");
+  press("Escape");
+  document.querySelector('[data-act="wide"]')?.setAttribute("aria-pressed", "false");
+  press("Escape");
+  expect(clicked).toEqual(["wide", "wide", "back"]);
+
   press("/");
   await new Promise((r) => setTimeout(r, 20));
   expect(app.resolve(paletteOpen)).toBe(true);
@@ -82,6 +91,10 @@ test("mailboxes by Ctrl+N, mail by vim keys, actions, the palette, and the sideb
   expect(clicked).toEqual([]);
   document.querySelector<HTMLInputElement>(".field")?.blur();
 
+  expect(await app.run(toggleWide)).toBe(true);
+  expect(app.resolve(wide)).toBe(true);
+  expect(await app.run(toggleWide)).toBe(false);
+
   expect(app.resolve(railOpen)).toBe(true);
   press("\\", { ctrlKey: true });
   await new Promise((r) => setTimeout(r, 20));
@@ -91,4 +104,15 @@ test("mailboxes by Ctrl+N, mail by vim keys, actions, the palette, and the sideb
   clicked.length = 0;
   press("j");
   expect(clicked).toEqual([]);
+});
+
+test("full width flips inside a view transition when there is a window", async () => {
+  const app = await createScope({
+    capsules: [exits({ store: localStorage }), ui({ window })],
+  }).ready;
+
+  expect(await app.run(toggleWide)).toBe(true);
+  expect(app.resolve(wide)).toBe(true);
+  expect(await app.run(toggleWide)).toBe(false);
+  await app.close();
 });

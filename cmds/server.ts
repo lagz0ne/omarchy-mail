@@ -11,10 +11,12 @@ import { health } from "~/components/health";
 import { routes } from "~/components/requests/index.server";
 import { telemetry } from "~/components/telemetry/index.server";
 
+import { launcher } from "@/app/launcher.server";
 import { mail } from "@/mail";
 import { outlookImap } from "@/mail/imap.server";
 import { mailServer } from "@/mail/index.server";
 import { keyring } from "@/mail/keyring.server";
+import { mcpRoutes } from "@/mail/mcp.server";
 import { net } from "@/mail/net.server";
 import { notifier } from "@/mail/notify.server";
 import { mailLoads, mailOps } from "@/mail/ops.server";
@@ -23,6 +25,7 @@ import { store } from "@/mail/store.server";
 import { runJob } from "@/mail/sync.server";
 import { throttle } from "@/mail/throttle.server";
 import { theme } from "@/theme";
+import { fontFileRoute, fontPreviewRoute, fontServer } from "@/theme/font.server";
 import { themeLoads, themeOps, themeServer, themeSheetRoute } from "@/theme/theme.server";
 
 import { pages } from "./pages";
@@ -108,8 +111,11 @@ export default defineMain(async ({ env, args, signal, stdout, stderr, exit }) =>
     table: {
       "GET /api/health": health,
       "GET /api/theme.css": themeSheetRoute,
+      "GET /api/font/file/{file}": fontFileRoute,
+      "GET /api/font/preview/{name}": fontPreviewRoute,
       "POST /api/telemetry": sink.route,
       ...mailRoutes,
+      ...mcpRoutes,
     },
   });
 
@@ -118,8 +124,9 @@ export default defineMain(async ({ env, args, signal, stdout, stderr, exit }) =>
     capsules: [
       serve({
         port: own.port,
+        hostname: "127.0.0.1",
         pages,
-        paths: ["/", "/oauth/*"],
+        paths: ["/", "/oauth/*", "/mcp"],
         websocket: socket,
         handlers: [table],
         development: env.NODE_ENV !== "production",
@@ -132,6 +139,7 @@ export default defineMain(async ({ env, args, signal, stdout, stderr, exit }) =>
       keyring(),
       outlookImap(),
       notifier(),
+      launcher({ origin, profileDir: join(own.dataDir, "window") }),
       mailServer({
         clients: own.clients,
         origin,
@@ -146,6 +154,7 @@ export default defineMain(async ({ env, args, signal, stdout, stderr, exit }) =>
         looknfeel: own.looknfeel,
         choiceFile: join(own.dataDir, "theme"),
       }),
+      fontServer({ dir: join(own.dataDir, "fonts"), choiceFile: join(own.dataDir, "font") }),
       theme.board({ serve: true, load: themeLoads }),
       theme.api({ implement: themeOps }),
       socket,

@@ -1,9 +1,10 @@
 import { Outlet } from "@tanstack/react-router";
 import type { PartState } from "@tinkered/core";
 import { useData, useRun } from "@tinkered/react";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 
 import { ui } from "@/ui";
+import { dates } from "@/ui/dates";
 import { Go } from "@/ui/go";
 import {
   ArchiveIcon,
@@ -16,7 +17,6 @@ import {
   SendIcon,
   SpamIcon,
   ChevronIcon,
-  StackIcon,
   StarIcon,
   SyncIcon,
   TagIcon,
@@ -25,21 +25,20 @@ import {
 import { Grip } from "@/ui/panes";
 
 import { type Account, type FolderRow, mailBoard, type Row } from "./contract";
+import { AccountFace, Face } from "./face";
+import { peek } from "./peek";
 
-export function When({ at }: { at: number }) {
+export const When = memo(function When({ at }: { at: number }) {
+  const formats = useData(dates);
   const day = new Date(at);
-  const now = new Date();
-  const today = day.toDateString() === now.toDateString();
-
-  const year = day.getFullYear() === now.getFullYear();
-  const text = today
-    ? day.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
-    : day.toLocaleDateString(
-        undefined,
-        year ? { day: "numeric", month: "short" } : { dateStyle: "medium" },
-      );
-  return <time dateTime={day.toISOString()}>{text}</time>;
-}
+  const format =
+    day.toDateString() === formats.today
+      ? formats.time
+      : day.getFullYear() === formats.thisYear
+        ? formats.day
+        : formats.year;
+  return <time dateTime={day.toISOString()}>{format.format(day)}</time>;
+});
 
 export const folderNames: Record<FolderRow["kind"], string> = {
   inbox: "Inbox",
@@ -65,6 +64,18 @@ const folderIcons: Record<FolderRow["kind"], () => ReactNode> = {
   label: TagIcon,
 };
 
+export function Dest({ mark, alias }: { mark: Account | undefined; alias: string }) {
+  if (!mark) return null;
+  const what = alias ? `Sent to ${alias}, an alias of ${mark.email}` : `In ${mark.email}`;
+
+  return (
+    <span className={alias ? "dest alias" : "dest"} title={what} data-hue={mark.hue} data-ui="dest">
+      <AccountFace account={mark} size="xs" />
+      {alias && <span className="alias-name">{alias.slice(0, alias.indexOf("@"))}</span>}
+    </span>
+  );
+}
+
 export function FolderIcon({ kind }: { kind: FolderRow["kind"] }) {
   const Glyph = folderIcons[kind];
   return <Glyph />;
@@ -75,7 +86,7 @@ function SyncState({ open }: { open: boolean }) {
   const words = state.busy ? "Syncing" : state.at ? "Synced" : "Waiting to sync";
 
   return (
-    <span className="sync" title={words} aria-live="polite">
+    <span className="sync" title={words} aria-live="polite" data-ui="sync">
       <SyncIcon busy={state.busy} />
       {open && (
         <small className="label">{state.busy || !state.at ? words : <When at={state.at} />}</small>
@@ -87,18 +98,22 @@ function SyncState({ open }: { open: boolean }) {
 export function Rail() {
   const open = useData(ui.railOpen);
   const toggle = useRun(ui.toggleRail);
-  const list = useData(mailBoard.accounts.where({}));
+  const order = useData(ui.accountOrder);
+  const list = useData(mailBoard.accounts.where({})).toSorted(
+    (a, b) => (order.indexOf(a.id) >>> 0) - (order.indexOf(b.id) >>> 0),
+  );
   const label = open ? "Collapse sidebar (Ctrl+\\)" : "Expand sidebar (Ctrl+\\)";
 
   return (
-    <nav className={open ? "rail" : "rail shut"} aria-label="Boxes">
-      <div className="rail-top">
+    <nav className={open ? "rail" : "rail shut"} aria-label="Boxes" data-ui="rail">
+      <div className="rail-top" data-ui="rail-top">
         {open && <small className="label">Mail</small>}
         <button
           type="button"
           className="icon-key"
           title={label}
           aria-label={label}
+          data-ui="fold"
           onClick={() => toggle.run()}
         >
           <PanelIcon open={open} />
@@ -106,24 +121,28 @@ export function Rail() {
       </div>
       <Go
         to={["box", "all"]}
-        className="box"
+        className="box all"
         title="All inboxes"
-        data={{ "data-mailbox": "", "data-kind": "all" }}
+        data={{ "data-mailbox": "", "data-kind": "all", "data-ui": "all-inboxes" }}
       >
-        <StackIcon />
-        {open && <span>All inboxes</span>}
+        <span className="stack" aria-hidden="true">
+          {list.slice(0, 3).map((a) => (
+            <AccountFace key={a.id} account={a} size="xs" />
+          ))}
+        </span>
+        {open && <span className="name">All inboxes</span>}
       </Go>
-      <div className="rail-boxes">
+      <div className="rail-boxes" data-ui="accounts">
         {list.map((account) => (
           <AccountBoxes key={account.id} account={account} open={open} />
         ))}
       </div>
       {open && <Grip pane="rail" />}
-      <div className="rail-foot">
+      <div className="rail-foot" data-ui="rail-foot">
         <SyncState open={open} />
-        <Go to={["accounts"]} className="box" title="Accounts">
+        <Go to={["settings"]} className="box" title="Settings" data={{ "data-ui": "settings" }}>
           <GearIcon />
-          {open && <span>Accounts</span>}
+          {open && <span className="name">Settings</span>}
         </Go>
       </div>
     </nav>
@@ -131,7 +150,8 @@ export function Rail() {
 }
 
 function AccountBoxes({ account, open }: { account: Account; open: boolean }) {
-  const folders = useData(mailBoard.folders.where({ account: account.id }));
+  const folders = useData(mailBoard.folders.where({})).filter((f) => f.account === account.id);
+  const shut = useData(ui.shutAccounts).includes(account.id);
   const shown = folders.length
     ? folders
     : [{ account: account.id, id: "INBOX", name: "Inbox", kind: "inbox" as const }];
@@ -141,44 +161,71 @@ function AccountBoxes({ account, open }: { account: Account; open: boolean }) {
       <Go
         to={["box", account.id]}
         className="box avatar"
-        data={{ "data-mailbox": "", "data-provider": account.provider }}
+        data={{
+          "data-mailbox": "",
+          "data-hue": String(account.hue),
+          "data-order": account.id,
+          "data-order-grip": account.id,
+          "data-ui": "account",
+          "data-key": account.id,
+        }}
         title={account.error ? `${account.email} · ${account.error}` : account.email}
       >
-        <span className={account.error ? "initial warn" : "initial"}>
-          {account.email.slice(0, 1).toUpperCase()}
-        </span>
+        <AccountFace account={account} size="md" />
+        {account.error && <i className="badge warn" />}
       </Go>
     );
   }
 
   return (
-    <section className="account" aria-label={account.email} data-provider={account.provider}>
-      <AccountHead account={account} />
-      <AccountFolders account={account} folders={shown} />
+    <section
+      className={shut ? "account shut" : "account"}
+      aria-label={account.email}
+      data-hue={account.hue}
+      data-order={account.id}
+      data-ui="account"
+      data-key={account.id}
+    >
+      <AccountHead account={account} shut={shut} />
+      <div className="folders" inert={shut} data-ui="folders">
+        <div className="folders-in">
+          <AccountFolders account={account} folders={shown} />
+        </div>
+      </div>
     </section>
   );
 }
 
-function AccountHead({ account }: { account: Account }) {
-  const shut = useData(ui.shutAccounts).includes(account.id);
+function AccountHead({ account, shut }: { account: Account; shut: boolean }) {
   const toggle = useRun(ui.toggleAccount);
   const what = shut ? `Show ${account.email} folders` : `Hide ${account.email} folders`;
+  const at = account.email.indexOf("@");
 
   return (
     <>
       <button
         type="button"
         className="account-head"
-        title={what}
+        title={`${what} · drag to reorder`}
         aria-label={what}
         aria-expanded={!shut}
+        data-order-grip={account.id}
+        data-ui="account-head"
         onClick={() => toggle.run({ input: { id: account.id } })}
       >
+        <AccountFace account={account} size="sm" />
+        <span className="who">
+          <b>{account.email.slice(0, at)}</b>
+          <small>{account.email.slice(at)}</small>
+        </span>
         <ChevronIcon open={!shut} />
-        <small className="label">{account.email}</small>
       </button>
       {account.error && (
-        <small className="label warn" title={`Last sync failed: ${account.error}`}>
+        <small
+          className="label warn"
+          title={`Last sync failed: ${account.error}`}
+          data-ui="sync-error"
+        >
           {account.error}
         </small>
       )}
@@ -187,9 +234,6 @@ function AccountHead({ account }: { account: Account }) {
 }
 
 function AccountFolders({ account, folders }: { account: Account; folders: readonly FolderRow[] }) {
-  const shut = useData(ui.shutAccounts).includes(account.id);
-  if (shut) return null;
-
   return (
     <>
       {folders.map((folder) => (
@@ -197,11 +241,16 @@ function AccountFolders({ account, folders }: { account: Account; folders: reado
           key={folder.id}
           to={["box", folder.id === "INBOX" ? account.id : `${account.id}~${folder.id}`]}
           className="box"
-          title={folderNames[folder.kind] || folder.name}
-          data={{ "data-mailbox": "", "data-kind": folder.kind }}
+          title={`${folderNames[folder.kind] || folder.name} · ${account.email}`}
+          data={{
+            "data-mailbox": "",
+            "data-kind": folder.kind,
+            "data-ui": "folder",
+            "data-key": folder.id,
+          }}
         >
           <FolderIcon kind={folder.kind} />
-          <span>{folderNames[folder.kind] || folder.name}</span>
+          <span className="name">{folderNames[folder.kind] || folder.name}</span>
         </Go>
       ))}
     </>
@@ -209,8 +258,9 @@ function AccountFolders({ account, folders }: { account: Account; folders: reado
 }
 
 function FolderName({ account, id, fallback }: { account: string; id: string; fallback: string }) {
-  const folders = useData(mailBoard.folders.where({ account }));
-  const folder = folders.find((f) => f.id === id);
+  const folder = useData(mailBoard.folders.where({})).find(
+    (f) => f.account === account && f.id === id,
+  );
   if (!folder || folder.kind === "inbox") return <>{fallback}</>;
 
   return <>{folderNames[folder.kind] || folder.name}</>;
@@ -243,19 +293,25 @@ function BoxTitle({ box, unread, count }: { box: string; unread: number; count: 
 
 function BoxHead({ box, unread, count }: { box: string; unread: number; count: number }) {
   return (
-    <header className="list-head">
+    <header className="list-head" data-ui="list-head">
       <BoxTitle box={box} unread={unread} count={count} />
     </header>
   );
 }
 
 function Empty({ searching }: { searching: boolean }) {
-  if (searching) return <p className="quiet">No mail has these words.</p>;
+  if (searching) {
+    return (
+      <p className="quiet" data-ui="empty">
+        No mail has these words.
+      </p>
+    );
+  }
 
   return (
-    <p className="quiet">
+    <p className="quiet" data-ui="empty">
       Nothing here.{" "}
-      <Go to={["accounts"]} className="inline">
+      <Go to={["settings", "accounts"]} className="inline" data={{ "data-ui": "add-account" }}>
         Add an account
       </Go>
       .
@@ -275,9 +331,17 @@ function BoxState({
   switch (state?.status) {
     case undefined:
     case "pending":
-      return <p className="quiet">Loading.</p>;
+      return (
+        <p className="quiet" data-ui="loading">
+          Loading.
+        </p>
+      );
     case "fault":
-      return <p className="quiet">Could not load: {state.fault.fault}.</p>;
+      return (
+        <p className="quiet" data-ui="fault">
+          Could not load: {state.fault.fault}.
+        </p>
+      );
     case "ready":
       return empty ? <Empty searching={searching} /> : null;
   }
@@ -287,32 +351,118 @@ export function Box({ box }: { box: string }) {
   const part = mailBoard.messages.where({ box }, { order: "-date", limit: 200 });
   const list = useData(part);
   const state = useData(mailBoard.status(part));
+  const accounts = useData(mailBoard.accounts.where({}));
+  const mixed = box === "all" || box.startsWith("search:");
+  const formats = useData(dates);
+  const by = useData(ui.grouping);
+  const stack = useData(ui.stacked);
+  const threads = Map.groupBy(list, (m) => `${m.account}|${m.thread}`);
+  const flat = stack ? [...threads.values()].flatMap((t) => t.slice(0, 1)) : list;
+  const shown =
+    by === "sender"
+      ? [...Map.groupBy(flat, (m) => m.fromAddr.toLowerCase()).values()].flat()
+      : flat;
+  const mores = shown.map((m) => (stack ? (threads.get(`${m.account}|${m.thread}`) ?? []) : []));
+  const marks = shown.map((m) =>
+    mixed || m.alias ? accounts.find((a) => a.id === m.account) : undefined,
+  );
+  const heads = shown.map((m) =>
+    by === "sender" ? m.fromName || m.fromAddr : formats.group(m.date, by),
+  );
 
   return (
     <>
-      <section className="list" aria-label="Messages">
+      <section className="list" aria-label="Messages" data-ui="list">
         <Grip pane="list" />
         <BoxHead box={box} unread={list.filter((m) => m.unread).length} count={list.length} />
-        <div className="list-card">
+        <div className="list-card" key={box} data-ui="list-card">
           <BoxState state={state} empty={list.length === 0} searching={box.startsWith("search:")} />
-          <ol className="rows">
-            {list.map((m) => (
-              <MessageRow key={m.id} row={m} />
-            ))}
+          <ol className="rows" data-ui="rows">
+            {shown.map((m, i) => {
+              const head = heads[i] ?? "";
+              const prev = heads[i - 1] ?? "";
+              return [
+                head && head !== prev ? (
+                  <li
+                    key={`g:${head}`}
+                    className="group"
+                    aria-hidden="true"
+                    data-ui="group"
+                    data-key={head}
+                  >
+                    {head}
+                  </li>
+                ) : null,
+                <MessageRow key={m.id} row={m} more={mores[i] ?? []} mark={marks[i]} />,
+              ];
+            })}
           </ol>
         </div>
+        <Peek />
       </section>
       <Outlet />
     </>
   );
 }
 
-function MessageRow({ row }: { row: Row }) {
+function Peek() {
+  const seen = useData(peek);
+  const brief = seen.brief;
+  if (!seen.id || !brief) return null;
+  const sender = brief.from.name || brief.from.address;
+
   return (
-    <li>
-      <Go to={["box", row.box, row.id]} className={row.unread ? "row unread" : "row"}>
+    <aside
+      key={seen.id}
+      className="peek"
+      aria-hidden="true"
+      data-ui="peek"
+      style={{ top: Math.max(8, Math.min(seen.top - 8, innerHeight - 260)), left: seen.left }}
+    >
+      <header>
+        <Face address={brief.from.address} name={sender} size="md" />
+        <span className="peek-who">
+          <b>{sender}</b>
+          <small>{brief.from.address}</small>
+        </span>
+      </header>
+      <h3>{brief.subject || "(no subject)"}</h3>
+      <p>{brief.text || "No text in this mail."}</p>
+      {brief.files > 0 && (
+        <small className="label">
+          <ClipIcon /> {brief.files} {brief.files === 1 ? "attachment" : "attachments"}
+        </small>
+      )}
+    </aside>
+  );
+}
+
+const MessageRow = memo(function MessageRow({
+  row,
+  mark,
+  more,
+}: {
+  row: Row;
+  mark: Account | undefined;
+  more: readonly Row[];
+}) {
+  const unread = more.some((m) => m.unread) || row.unread;
+
+  return (
+    <li data-ui="row" data-key={row.id}>
+      <Go
+        to={["box", row.box, row.id]}
+        also={more.filter((m) => m.id !== row.id).map((m) => ["box", row.box, m.id])}
+        className={unread ? "row unread" : "row"}
+        data={{ "data-id": row.id, "data-ui": "open" }}
+      >
         <span className="from">
           {row.fromName || row.fromAddr}
+          {more.length > 1 && (
+            <span className="count" title={`${more.length} mails in this conversation`}>
+              {more.length}
+            </span>
+          )}
           {row.starred && (
             <span className="star" title="Starred">
               <StarIcon />
@@ -326,15 +476,16 @@ function MessageRow({ row }: { row: Row }) {
           {row.attach && <ClipIcon />}
           {row.subject || "(no subject)"}
         </span>
+        <Dest mark={mark} alias={row.alias} />
         <span className="snippet">{row.snippet}</span>
       </Go>
     </li>
   );
-}
+});
 
 export function Idle() {
   return (
-    <section className="reader idle" aria-label="Message">
+    <section className="reader idle" aria-label="Message" data-ui="reader">
       <small className="label">No message</small>
       <p className="quiet">Pick one from the list.</p>
     </section>

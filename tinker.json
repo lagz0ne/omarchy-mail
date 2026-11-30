@@ -19,10 +19,6 @@
       },
       "tinker/components/telemetry/thread.server.ts": {
         "plain": "A check inside the native observer callbacks: a span here would feed the telemetry it sends."
-      },
-      "tinker/base/loopback.ts": {
-        "pinLoopback": "Runs before any scope, in the host: Bun.serve must be pinned before `serve` opens the port.",
-        "value": "The Bun.serve stand-in it installs: Bun calls it, not the app."
       }
     }
   },

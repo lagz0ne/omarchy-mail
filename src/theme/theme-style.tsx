@@ -4,5 +4,6 @@ import { themeBoard } from "./contract";
 
 export function ThemeStyle() {
   const css = useData(themeBoard.themeCss);
-  return <style>{css}</style>;
+  const font = useData(themeBoard.fontCss);
+  return <style>{font ? `${css}\n${font}` : css}</style>;
 }

@@ -1,9 +1,9 @@
-import { operation } from "@tinkered/core";
+import { operation, tag } from "@tinkered/core";
 import { z } from "zod";
 
 import { accessToken, forgetTokens } from "./auth.server";
-import { mailApi, mailBoard } from "./contract";
-import { renderMessage } from "./render.server";
+import { mailAction, mailApi, mailBoard } from "./contract";
+import { briefOf, renderMessage } from "./render.server";
 import { keepSource } from "./source.server";
 import {
   dropAccount,
@@ -20,8 +20,12 @@ import {
   trustDomain,
   loadMessages,
   readRaw,
+  ownAddresses,
+  aliasOf,
+  addressesOf,
+  threadRows,
 } from "./store.server";
-import { actBy, markBy, pullBox, rawBy, syncAll } from "./sync.server";
+import { actBy, pullBox, queueTask, rawBy, syncAll } from "./sync.server";
 
 export const splitId = operation({
   label: "mail.splitId",
@@ -32,7 +36,7 @@ export const splitId = operation({
   },
 });
 
-const ownerOf = operation({
+export const ownerOf = operation({
   label: "mail.owner",
   input: z.string(),
   depends: { splitId, listAccounts, findMessage },
@@ -47,6 +51,10 @@ const ownerOf = operation({
           unread: found.unread === 1,
           starred: found.starred === 1,
           domain: found.from_addr.split("@").at(-1)?.toLowerCase() ?? "",
+          thread: found.thread,
+          folder: found.folder,
+          date: found.date,
+          from: found.from_addr,
         }
       : null;
   },
@@ -77,31 +85,102 @@ export const sourceOf = operation({
 
 const setUnread = operation({
   label: "mail.setUnread",
-  input: z.object({
-    account: z.string(),
-    provider: z.enum(["google", "microsoft"]),
-    user: z.string(),
-    pid: z.string(),
-    unread: z.boolean(),
-  }),
-  depends: { accessToken, markBy, flagMessage, invalidate: mailBoard.invalidate },
-  run: async ({ accessToken, markBy, flagMessage, invalidate }, { input }) => {
-    const access = await accessToken.run({
-      input: { account: input.account, provider: input.provider },
-    });
-    await markBy.run({
-      input: { ...input, access },
-    });
-    flagMessage.run({ input: { account: input.account, pid: input.pid, unread: input.unread } });
+  input: z.object({ account: z.string(), pids: z.array(z.string()), unread: z.boolean() }),
+  depends: { flagMessage, queueTask, invalidate: mailBoard.invalidate },
+  run: async ({ flagMessage, queueTask, invalidate }, { input }) => {
+    for (const pid of input.pids) {
+      flagMessage.run({ input: { account: input.account, pid, unread: input.unread } });
+    }
+    queueTask.run({ input: { task: { kind: "mark", ...input }, priority: "view" } });
     await invalidate.run({ input: { messages: {} } });
+  },
+});
+
+export const groupIds = operation({
+  label: "mail.group",
+  input: z.array(z.string()),
+  depends: { ownerOf },
+  run: ({ ownerOf }, { input }) => {
+    const groups = new Map<
+      string,
+      { owner: NonNullable<ReturnType<typeof ownerOf.run>>["owner"]; pids: string[]; ids: string[] }
+    >();
+    const gone: string[] = [];
+
+    for (const id of new Set(input)) {
+      const found = ownerOf.run({ input: id });
+      if (!found) {
+        gone.push(id);
+        continue;
+      }
+
+      const group = groups.get(found.owner.id) ?? { owner: found.owner, pids: [], ids: [] };
+      group.pids.push(found.pid);
+      group.ids.push(id);
+      groups.set(found.owner.id, group);
+    }
+    return { groups: [...groups.values()], gone };
+  },
+});
+
+const textMax = tag<number>({ label: "mail.threadText", default: 700 });
+
+export const threadOf = operation({
+  label: "mail.thread",
+  input: z.object({ account: z.string(), pid: z.string(), thread: z.string() }),
+  depends: { threadRows, readRaw, briefOf, textMax },
+  run: async ({ threadRows, readRaw, briefOf, textMax }, { input }) => {
+    const rows = threadRows.run({ input: { account: input.account, thread: input.thread } });
+    if (rows.length < 2) return [];
+
+    return Promise.all(
+      rows.map(async (r) => {
+        const mime =
+          r.pid === input.pid
+            ? null
+            : readRaw.run({ input: { account: input.account, pid: r.pid } });
+        const brief = mime ? await briefOf.run({ input: { mime } }) : null;
+        return {
+          id: `${input.account}:${r.pid}`,
+          fromName: r.from_name || r.from_addr,
+          fromAddr: r.from_addr,
+          date: r.date,
+          unread: r.unread === 1,
+          text: brief ? brief.text.replaceAll(/\s+/g, " ").trim().slice(0, textMax) : "",
+        };
+      }),
+    );
   },
 });
 
 export const openMessage = operation({
   label: "mail.open.do",
   input: mailApi["mail.open"].input,
-  depends: { ownerOf, sourceOf, renderMessage, setUnread, isTrusted },
-  run: async ({ ownerOf, sourceOf, renderMessage, setUnread, isTrusted }, { input }) => {
+  depends: {
+    ownerOf,
+    sourceOf,
+    renderMessage,
+    setUnread,
+    isTrusted,
+    ownAddresses,
+    aliasOf,
+    addressesOf,
+    threadOf,
+  },
+  run: async (
+    {
+      ownerOf,
+      sourceOf,
+      renderMessage,
+      setUnread,
+      isTrusted,
+      ownAddresses,
+      aliasOf,
+      addressesOf,
+      threadOf,
+    },
+    { input },
+  ) => {
     const found = ownerOf.run({ input: input.id });
     if (!found) return { kind: "gone" as const, id: input.id };
     const { owner, pid, domain } = found;
@@ -113,15 +192,7 @@ export const openMessage = operation({
     const images = input.images || trusted;
     const page = await renderMessage.run({ input: { id: input.id, mime, images } });
     if (found.unread) {
-      await setUnread.settle({
-        input: {
-          account: owner.id,
-          provider: owner.provider,
-          user: owner.email,
-          pid,
-          unread: false,
-        },
-      });
+      await setUnread.run({ input: { account: owner.id, pids: [pid], unread: false } });
     }
     return {
       kind: "message" as const,
@@ -130,59 +201,136 @@ export const openMessage = operation({
       starred: found.starred,
       domain,
       trusted,
+      thread: await threadOf.run({ input: { account: owner.id, pid, thread: found.thread } }),
+      alias: aliasOf.run({
+        input: {
+          email: owner.email,
+          own: ownAddresses.run().get(owner.id) ?? [],
+          rcpt: addressesOf.run({ input: [...page.to, ...page.cc].map((p) => p.address) }),
+        },
+      }),
     };
+  },
+});
+
+export const briefMessage = operation({
+  label: "mail.brief.do",
+  input: mailApi["mail.brief"].input,
+  depends: { ownerOf, sourceOf, briefOf },
+  run: async ({ ownerOf, sourceOf, briefOf }, { input }) => {
+    const found = ownerOf.run({ input: input.id });
+    if (!found) return { kind: "gone" as const, id: input.id };
+
+    const { owner, pid } = found;
+    const mime = await sourceOf.run({
+      input: { account: owner.id, provider: owner.provider, user: owner.email, pid },
+    });
+    return { kind: "brief" as const, id: input.id, ...(await briefOf.run({ input: { mime } })) };
+  },
+});
+
+export const markMany = operation({
+  label: "mail.markMany",
+  input: z.object({ ids: z.array(z.string()), unread: z.boolean() }),
+  depends: { groupIds, setUnread },
+  run: async ({ groupIds, setUnread }, { input }) => {
+    const { groups, gone } = groupIds.run({ input: input.ids });
+    for (const g of groups) {
+      await setUnread.run({ input: { account: g.owner.id, pids: g.pids, unread: input.unread } });
+    }
+    return { marked: groups.flatMap((g) => g.ids), gone };
   },
 });
 
 export const markMessage = operation({
   label: "mail.mark.do",
   input: mailApi["mail.mark"].input,
-  depends: { ownerOf, setUnread },
-  run: async ({ ownerOf, setUnread }, { input }) => {
-    const found = ownerOf.run({ input: input.id });
-    if (!found) return { kind: "gone" as const, id: input.id };
-    await setUnread.run({
-      input: {
-        account: found.owner.id,
-        provider: found.owner.provider,
-        user: found.owner.email,
-        pid: found.pid,
-        unread: input.unread,
-      },
-    });
+  depends: { markMany },
+  run: async ({ markMany }, { input }) => {
+    const out = await markMany.run({ input: { ids: [input.id], unread: input.unread } });
+    if (out.gone.length) return { kind: "gone" as const, id: input.id };
     return { kind: "marked" as const };
+  },
+});
+
+const actGroup = operation({
+  label: "mail.act.group",
+  input: z.object({
+    account: z.string(),
+    provider: z.enum(["google", "microsoft"]),
+    user: z.string(),
+    pids: z.array(z.string()),
+    from: z.string(),
+    action: mailAction,
+    to: z.string().optional(),
+  }),
+  depends: { accessToken, actBy, placesOf, applyAct },
+  run: async (deps, { input }) => {
+    const { account, provider, user, pids, from, action, to } = input;
+    const access = await deps.accessToken.run({ input: { account, provider } });
+    const places = deps.placesOf.run({ input: { account } });
+    const done = await deps.actBy.run({
+      input: { provider, access, user, pids, action, from, to, places },
+    });
+    if (done === "unsupported") return done;
+
+    for (const pid of pids) deps.applyAct.run({ input: { account, pid, from, action } });
+    return done;
+  },
+});
+
+export const actMany = operation({
+  label: "mail.actMany",
+  input: z.object({
+    ids: z.array(z.string()),
+    box: z.string(),
+    action: mailAction,
+    to: z.string().optional(),
+  }),
+  depends: { groupIds, boxOf, actGroup, invalidate: mailBoard.invalidate },
+  run: async (deps, { input }) => {
+    const { groups, gone } = deps.groupIds.run({ input: input.ids });
+    const { folder: from } = deps.boxOf.run({ input: input.box });
+    const done: string[] = [];
+    const unsupported: string[] = [];
+    const failed: { ids: string[]; error: unknown }[] = [];
+    const out = { done, unsupported, gone, failed };
+
+    for (const g of groups) {
+      const settled = await deps.actGroup.settle({
+        input: {
+          account: g.owner.id,
+          provider: g.owner.provider,
+          user: g.owner.email,
+          pids: g.pids,
+          from,
+          action: input.action,
+          to: input.to,
+        },
+      });
+      if (settled.status !== "success") {
+        out.failed.push({
+          ids: g.ids,
+          error: settled.status === "failed" ? settled.error : "cancelled",
+        });
+      } else out[settled.value].push(...g.ids);
+    }
+    if (out.done.length) await deps.invalidate.run({ input: { messages: {} } });
+    return out;
   },
 });
 
 export const actOn = operation({
   label: "mail.act.do",
   input: mailApi["mail.act"].input,
-  depends: {
-    ownerOf,
-    boxOf,
-    accessToken,
-    actBy,
-    placesOf,
-    applyAct,
-    invalidate: mailBoard.invalidate,
-  },
-  run: async (deps, { input }) => {
-    const found = deps.ownerOf.run({ input: input.id });
-    if (!found) return { kind: "gone" as const, id: input.id };
+  depends: { actMany },
+  run: async ({ actMany }, { input }) => {
+    const out = await actMany.run({ input: { ...input, ids: [input.id] } });
+    const failed = out.failed[0];
+    if (failed) throw failed.error;
 
-    const { owner, pid } = found;
-    const { folder: from } = deps.boxOf.run({ input: input.box });
-    const access = await deps.accessToken.run({
-      input: { account: owner.id, provider: owner.provider },
-    });
-    const places = deps.placesOf.run({ input: { account: owner.id } });
-    const done = await deps.actBy.run({
-      input: { ...input, provider: owner.provider, access, user: owner.email, pid, from, places },
-    });
-    if (done === "unsupported") return { kind: "unsupported" as const, action: input.action };
-
-    deps.applyAct.run({ input: { account: owner.id, pid, from, action: input.action } });
-    await deps.invalidate.run({ input: { messages: {} } });
+    if (out.gone.length) return { kind: "gone" as const, id: input.id };
+    if (out.unsupported.length) return { kind: "unsupported" as const, action: input.action };
     return { kind: "done" as const, action: input.action };
   },
 });
@@ -220,6 +368,7 @@ export const removeAccount = operation({
 
 export const mailOps = {
   "mail.open": openMessage,
+  "mail.brief": briefMessage,
   "mail.mark": markMessage,
   "mail.sync": syncNow,
   "mail.pull": pullBox,

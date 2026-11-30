@@ -10,7 +10,7 @@ export function TinkerError({ error }: ErrorComponentProps) {
 /** The base's 404 page; a route's own notFoundComponent replaces it. */
 export function TinkerNotFound() {
   return (
-    <main>
+    <main data-ui="not-found">
       <h1>Not found</h1>
     </main>
   );

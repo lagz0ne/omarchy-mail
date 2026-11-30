@@ -3,9 +3,13 @@ import { afterEach, expect, test } from "vite-plus/test";
 
 import { mail } from "@/mail";
 import type { Account, MailAction, Opened, Row } from "@/mail/contract";
+import { drawFace, orgOf } from "@/mail/face.server";
 import { announce } from "@/mail/notify.server";
+import { aimPeek, hidePeek, peek, showPeek } from "@/mail/peek";
 import { proxyLink } from "@/mail/render.server";
-import { foldText } from "@/mail/store.server";
+import { addressesOf, aliasOf, foldText } from "@/mail/store.server";
+import { markRemote } from "@/mail/sync.server";
+import { throttle } from "@/mail/throttle.server";
 
 import { boot, origin, until } from "./support/mail-world";
 
@@ -55,6 +59,7 @@ test("Gmail: sign in, the first pull fills the inbox, a tab sees it live", async
   expect(pids(all.rows())).toEqual(["m1", "m2"]);
   const m1 = all.rows().find((r) => r.id.endsWith(":m1"));
   expect(m1).toMatchObject({ fromName: "Ann Lee", unread: true, starred: true, attach: true });
+  expect(m1?.snippet).toBe("snippet m1 it's & more");
   expect(all.rows().find((r) => r.id.endsWith(":m2"))).toMatchObject({
     fromName: "bo@example.org",
   });
@@ -75,18 +80,26 @@ test("open: a safe page for the frame, marked read; images only when asked", asy
   const out = await w.open(id);
   if (out.kind !== "message") throw new Error("not opened");
   const page: Opened = out;
-  expect(page).toMatchObject({ subject: "Hello there", remote: 1, from: { name: "Ann Lee" } });
+  expect(page).toMatchObject({ subject: "Hello there", remote: 2, from: { name: "Ann Lee" } });
   expect(page.to.map((p) => p.name)).toEqual(["Me", "Bo"]);
   expect(page.cc.map((p) => p.address)).toEqual(["cy@example.org"]);
   expect(page.srcdoc).not.toContain("<script");
   expect(page.srcdoc).not.toContain("onclick");
   expect(page.srcdoc).toContain("Content-Security-Policy");
   expect(page.srcdoc).toContain(`${origin}/api/att/${encodeURIComponent(id)}/cid/logo%40x`);
-  expect(page.srcdoc).toContain('data-blocked="1"');
+  expect(page.srcdoc).toContain(
+    'style="width:600px;aspect-ratio:600/200;height:auto" data-blocked="1">Banner</span>',
+  );
+  expect(page.srcdoc).toContain('style="display:none" data-blocked="1"></span>');
+  expect(page.srcdoc).not.toContain("img.example");
   expect(page.srcdoc).toContain('target="_blank"');
   expect(page.attachments).toEqual([{ part: 1, name: "notes.txt", type: "text/plain", size: 9 }]);
   await until(() => all.rows().find((r) => r.id === id)?.unread === false);
-  expect(w.world.requests.some((r) => r.url.endsWith("/messages/m1/modify"))).toBe(true);
+  expect(await w.batches()).toContainEqual({
+    ids: ["m1"],
+    addLabelIds: [],
+    removeLabelIds: ["UNREAD"],
+  });
 
   const shown = await w.open(id, true);
   if (shown.kind !== "message") throw new Error("not opened");
@@ -110,7 +123,12 @@ test("open: a provider that will not mark it read still opens it", async () => {
 
   w.world.markFails = true;
   expect((await w.open(id)).kind).toBe("message");
-  expect(all.rows().find((r) => r.id === id)?.unread).toBe(true);
+  await until(() => w.world.requests.some((r) => r.url.endsWith("/messages/batchModify")));
+  await until(() => all.rows().find((r) => r.id === id)?.unread === true);
+  await until(() => w.server.resolve(throttle).size() === 0);
+  expect(
+    await w.server.run(markRemote, { input: { account: "g-0", pids: ["x"], unread: false } }),
+  ).toBe("gone");
 });
 
 test("mark: unread again, or gone", async () => {
@@ -245,7 +263,7 @@ test("Outlook: sign in at the root, IMAP fills the inbox, open and flag over IMA
   expect(one).toMatchObject({ fromName: "Cy", unread: true, starred: true, attach: true });
   expect(all.rows().find((r) => r.id.endsWith(":INBOX/12"))).toMatchObject({
     fromName: "dee@outlook.com",
-    thread: "INBOX/12",
+    thread: "subj:imap two",
     unread: false,
   });
 
@@ -326,6 +344,83 @@ test("fold: lower case, no accents, and đ as d", async () => {
     "hoa don thang",
     "plain",
   ]);
+});
+
+test("alias: a sent-from address or a +tag, never the primary or a stranger", async () => {
+  const w = await world();
+  const rcpt = (...text: string[]) => w.server.run(addressesOf, { input: text });
+  const alias = (to: string) =>
+    w.server.run(aliasOf, {
+      input: { email: "Me@Mail.test", own: ["me@mail.test", "other@mail.test"], rcpt: to },
+    });
+
+  expect(rcpt('"Ann" <Ann@X.org>, bo@y.org', "ann@x.org")).toBe("ann@x.org,bo@y.org");
+  expect(alias(rcpt("other@mail.test"))).toBe("other@mail.test");
+  expect(alias(rcpt("me+news@mail.test"))).toBe("me+news@mail.test");
+  expect(alias(rcpt("other@mail.test, me@mail.test"))).toBe("");
+  expect(alias(rcpt("list@group.test"))).toBe("");
+});
+
+test("brief: the first lines of a mail, from its kept source; or gone", async () => {
+  const w = await world();
+  const all = w.box("all");
+  await w.signIn("google");
+  await until(() => all.rows().length === 2);
+  const id = all.rows().find((r) => r.id.endsWith(":m2"))?.id ?? "";
+
+  const out = await w.tab.run(mail.api["mail.brief"], { input: { id } });
+  expect(out).toMatchObject({ kind: "brief", id, files: 0 });
+  if (out.kind !== "brief") throw new Error("no brief");
+  expect(out.text.length).toBeGreaterThan(0);
+  expect(out.text).not.toContain("https://");
+  expect(await w.tab.run(mail.api["mail.brief"], { input: { id: "g-0:zz" } })).toEqual({
+    kind: "gone",
+    id: "g-0:zz",
+  });
+});
+
+test("peek: aimed, shown once the brief is back, moved, hidden", async () => {
+  const w = await world();
+  const all = w.box("all");
+  await w.signIn("google");
+  await until(() => all.rows().length === 2);
+  const id = all.rows().find((r) => r.id.endsWith(":m1"))?.id ?? "";
+  const place = { id, top: 10, left: 20 };
+
+  expect(w.tab.run(aimPeek, { input: { id, on: false } })).toBe(420);
+  expect(w.tab.run(aimPeek, { input: { id, on: false } })).toBe(-1);
+  expect(await w.tab.run(showPeek, { input: place })).toBe("shown");
+  expect(w.tab.resolve(peek)).toMatchObject({ id, top: 10, brief: { subject: "Hello there" } });
+  expect(w.tab.run(aimPeek, { input: { id: "g-0:zz", on: false } })).toBe(60);
+  expect(await w.tab.run(showPeek, { input: place })).toBe("moved");
+  expect(await w.tab.run(showPeek, { input: { ...place, id: "g-0:zz" } })).toBe("none");
+  expect(w.tab.run(hidePeek, {})).toBe("hid");
+  expect(w.tab.run(hidePeek, {})).toBe("hidden");
+});
+
+test("faces: a site's icon for a company, kept; a drawn face for people and the unknown", async () => {
+  const w = await world();
+  const icons = () => w.world.requests.filter((r) => r.url.startsWith("https://shop.example"));
+
+  const shop = await w.get("/api/face/news%40mail.shop.example?n=S");
+  expect(shop.headers.get("content-type")).toBe("image/png");
+  expect(icons().map((r) => new URL(r.url).pathname)).toEqual(["/", "/i.png"]);
+  await w.get("/api/face/deals%40shop.example");
+  expect(icons()).toHaveLength(2);
+
+  const person = await w.get("/api/face/ann%40gmail.com?n=Ann");
+  expect(person.headers.get("content-type")).toBe("image/svg+xml");
+  expect(await person.text()).toContain(">A</text>");
+  const unknown = await w.get("/api/face/bo%40nowhere.test?n=");
+  expect(await unknown.text()).toContain(">B</text>");
+  const account = await w.get("/api/face/me%40gmail.com?kind=account&p=google&n=me");
+  expect(account.headers.get("content-type")).toBe("image/svg+xml");
+
+  const draw = (address: string) => w.server.run(drawFace, { input: { address, name: "" } });
+  expect(draw("a@x.org")).toBe(draw("A@x.org"));
+  expect(draw("a@x.org")).not.toBe(draw("b@x.org"));
+  expect(w.server.run(orgOf, { input: "mail.shop.com.vn" })).toBe("shop.com.vn");
+  expect(w.server.run(orgOf, { input: "a.b.example.org" })).toBe("example.org");
 });
 
 test("folders: each provider's own, and a folder's mail once it is opened", async () => {
@@ -440,8 +535,10 @@ test("mail actions on Gmail: labels change at Google, and the boxes follow", asy
     all.rows().find((r) => r.id.endsWith(`:${pid}`))?.id ?? `${gid}:${pid}`;
   const act = (target: string, action: MailAction, box = "all", to?: string) =>
     w.tab.run(mail.api["mail.act"], { input: { id: target, box, action, to } });
-  const sent = (path: string) =>
-    w.world.requests.filter((r) => r.url.endsWith(path)).map((r) => r.method);
+  const changes = async (pid: string) =>
+    (await w.batches())
+      .filter((b) => b.ids.includes(pid))
+      .map((b) => [b.addLabelIds, b.removeLabelIds]);
 
   const m1 = id("m1");
   const m2 = id("m2");
@@ -453,8 +550,12 @@ test("mail actions on Gmail: labels change at Google, and the boxes follow", asy
   await until(() => !all.rows().some((r) => r.id === m1));
   expect(await act(m2, "trash")).toEqual({ kind: "done", action: "trash" });
   await until(() => all.rows().length === 0);
-  expect(sent("/messages/m1/modify")).toHaveLength(3);
-  expect(sent("/messages/m2/trash")).toEqual(["POST"]);
+  expect(await changes("m1")).toEqual([
+    [["STARRED"], []],
+    [[], ["STARRED"]],
+    [[], ["INBOX"]],
+  ]);
+  expect(await changes("m2")).toEqual([[["TRASH"], []]]);
 
   const back = async () => {
     await w.tab.run(mail.api["mail.sync"], { input: {} });
@@ -466,8 +567,11 @@ test("mail actions on Gmail: labels change at Google, and the boxes follow", asy
   expect(await act(m1, "inbox", `${gid}~SPAM`)).toEqual({ kind: "done", action: "inbox" });
   await back();
   expect(await act(m1, "move", "all", "Label_1")).toEqual({ kind: "done", action: "move" });
-  const moves = w.world.requests.filter((r) => r.url.endsWith("/messages/m1/modify"));
-  expect(moves).toHaveLength(6);
+  expect((await changes("m1")).slice(3)).toEqual([
+    [["SPAM"], ["INBOX"]],
+    [["INBOX"], ["SPAM", "TRASH"]],
+    [["Label_1"], ["INBOX"]],
+  ]);
   expect(await act(`${gid}:nope`, "archive")).toEqual({ kind: "gone", id: `${gid}:nope` });
 });
 

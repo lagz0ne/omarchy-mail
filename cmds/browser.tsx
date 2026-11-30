@@ -9,11 +9,19 @@ import { abortReasons } from "~/components/errors";
 import { telemetry } from "~/components/telemetry";
 
 import { mail } from "@/mail";
+import { follower } from "@/mail/follow";
+import { peeker } from "@/mail/peek";
+import { warm } from "@/mail/warm";
 import { routeTree } from "@/routes";
 import { theme } from "@/theme";
 import { ui } from "@/ui";
 import { drag } from "@/ui/drag";
+import { inspector } from "@/ui/inspect";
 import { keys } from "@/ui/keys";
+import { pager } from "@/ui/pager";
+import { reorder } from "@/ui/reorder";
+import { reveal } from "@/ui/reveal";
+import { strips } from "@/ui/strips";
 
 const stop = new AbortController();
 
@@ -24,11 +32,19 @@ const app = createScope({
     ws.client({ url: `${location.origin.replace(/^http/, "ws")}/rpc` }),
     mail.board({ read: ws.client, refetchInterval: { messages: 60_000 } }),
     mail.api({ remote: ws.client }),
+    warm(),
     theme.board({ read: ws.client }),
     theme.api({ remote: ws.client }),
     ui({ memory: localStorage, window }),
     keys({ window }),
     drag({ window }),
+    reorder({ window }),
+    strips({ window }),
+    peeker({ window }),
+    inspector({ window }),
+    follower({ window }),
+    reveal({ window }),
+    pager({ window }),
   ],
 });
 
@@ -57,5 +73,10 @@ declare module "@tanstack/react-router" {
     router: typeof router;
   }
 }
+
+const booted = router.subscribe("onRendered", () => {
+  booted();
+  requestAnimationFrame(() => document.documentElement.setAttribute("data-ready", ""));
+});
 
 createRoot(document.getElementById("app")!).render(<RouterProvider router={router} />);

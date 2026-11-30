@@ -30,6 +30,9 @@ create table if not exists folders (
   position integer not null, primary key (account, id)
 );
 create table if not exists trusted (domain text primary key, at integer not null);
+create table if not exists icons (
+  domain text primary key, type text not null, bytes blob not null, at integer not null
+);
 create table if not exists boxes (
   account text not null, folder text not null, synced_at integer not null default 0,
   viewed_at integer not null default 0, primary key (account, folder)
@@ -53,6 +56,9 @@ const migrations = tag<readonly string[]>({
      drop table messages_v0;
      drop index if exists messages_date;
      create index messages_date on messages (date desc);`,
+    `alter table messages add column rcpt text not null default '';
+     update accounts set cursor = null;`,
+    `update accounts set cursor = null where provider = 'google';`,
   ],
 });
 
@@ -62,7 +68,7 @@ export const store = capsule({
   label: "store",
   config: { file: file.required, schema, migrations },
   hooks: {
-    async start({ config, next, signal }) {
+    async start({ config, next, defer }) {
       await next();
       const db = new Database(config.file, { create: true, strict: true });
 
@@ -75,7 +81,7 @@ export const store = capsule({
         config.migrations.slice(done).forEach((step) => db.exec(step));
         db.exec(`pragma user_version = ${config.migrations.length}`);
       })();
-      signal.addEventListener("abort", () => db.close());
+      defer(() => db.close());
       return db;
     },
   },
@@ -94,9 +100,23 @@ export const meta = z.object({
   unread: z.boolean(),
   starred: z.boolean(),
   attach: z.boolean(),
+  rcpt: z.string(),
 });
 
 export type Meta = z.infer<typeof meta>;
+
+export const addressesOf = operation({
+  label: "store.addresses",
+  input: z.array(z.string()),
+  run: (_, { input }) =>
+    [
+      ...new Set(
+        input.flatMap((text) =>
+          [...text.matchAll(/[\w.+'-]+@[\w-]+(?:\.[\w-]+)+/g)].map((m) => m[0].toLowerCase()),
+        ),
+      ),
+    ].join(","),
+});
 
 const accountRow = z.object({
   id: z.string(),
@@ -121,6 +141,7 @@ const messageRow = z.object({
   unread: z.number(),
   starred: z.number(),
   attach: z.number(),
+  rcpt: z.string(),
 });
 
 export const foldText = operation({
@@ -147,15 +168,24 @@ export const loadAccounts = operation({
   label: "store.accounts.load",
   input: z.object({}),
   depends: { listAccounts },
-  run: ({ listAccounts }): Account[] =>
-    listAccounts.run().map((a) => ({
-      id: a.id,
-      provider: a.provider,
-      email: a.email,
-      name: a.name,
-      syncedAt: a.synced_at,
-      error: a.error,
-    })),
+  run: ({ listAccounts }): Account[] => {
+    const list = listAccounts.run();
+    const domains = list.map((a) => a.email.slice(a.email.indexOf("@") + 1));
+    return list.map((a, i) => {
+      const domain = domains[i] ?? "";
+      const shared = domains.filter((d) => d === domain).length > 1;
+      return {
+        id: a.id,
+        provider: a.provider,
+        email: a.email,
+        name: a.name,
+        syncedAt: a.synced_at,
+        error: a.error,
+        hue: i % 5,
+        label: shared ? a.email.slice(0, a.email.indexOf("@")) : domain,
+      };
+    });
+  },
 });
 
 export const saveAccount = operation({
@@ -224,7 +254,7 @@ export const applySync = operation({
 
     const put = db.query(
       `insert or replace into messages values ($account, $folder, $pid, $thread, $fromName,
-       $fromAddr, $subject, $snippet, $date, $unread, $starred, $attach)`,
+       $fromAddr, $subject, $snippet, $date, $unread, $starred, $attach, $rcpt)`,
     );
     const drop = db.query(
       "delete from messages where account = $account and folder = $folder and pid = $pid",
@@ -251,6 +281,7 @@ export const applySync = operation({
           $unread: Number(m.unread),
           $starred: Number(m.starred),
           $attach: Number(m.attach),
+          $rcpt: m.rcpt,
         });
       }
       input.rows.forEach((m, i) => {
@@ -267,11 +298,55 @@ export const applySync = operation({
   },
 });
 
+export const ownAddresses = operation({
+  label: "store.own",
+  depends: { db: store },
+  run: ({ db }) => {
+    const found = z.array(z.object({ account: z.string(), addr: z.string() })).parse(
+      db
+        .query(
+          `select id as account, lower(email) as addr from accounts
+             union select m.account, lower(m.from_addr) from messages m
+             join folders f on f.account = m.account and f.id = m.folder where f.kind = 'sent'`,
+        )
+        .all(),
+    );
+    const own = new Map<string, string[]>();
+    for (const f of found) own.set(f.account, [...(own.get(f.account) ?? []), f.addr]);
+    return own;
+  },
+});
+
+export const aliasOf = operation({
+  label: "store.alias",
+  input: z.object({ email: z.string(), own: z.array(z.string()), rcpt: z.string() }),
+  run: (_, { input }) => {
+    const email = input.email.toLowerCase();
+    const list = input.rcpt.split(",").filter(Boolean);
+    if (list.includes(email)) return "";
+
+    const at = email.lastIndexOf("@");
+    const plus = `${email.slice(0, at)}+`;
+    const domain = email.slice(at);
+    return (
+      list.find((a) => input.own.includes(a) || (a.startsWith(plus) && a.endsWith(domain))) ?? ""
+    );
+  },
+});
+
 const rowsOf = operation({
   label: "store.rows",
   input: z.object({ box: z.string(), found: z.array(messageRow) }),
-  run: (_, { input }): Row[] =>
-    input.found.map((m) => ({
+  depends: { db: store, ownAddresses, aliasOf },
+  run: ({ db, ownAddresses, aliasOf }, { input }): Row[] => {
+    const own = ownAddresses.run();
+    const emails = new Map(
+      z
+        .array(z.object({ id: z.string(), email: z.string() }))
+        .parse(db.query("select id, email from accounts").all())
+        .map((a) => [a.id, a.email]),
+    );
+    return input.found.map((m) => ({
       box: input.box,
       id: `${m.account}:${m.pid}`,
       account: m.account,
@@ -284,24 +359,146 @@ const rowsOf = operation({
       unread: m.unread === 1,
       starred: m.starred === 1,
       attach: m.attach === 1,
-    })),
+      alias: aliasOf.run({
+        input: { email: emails.get(m.account) ?? "", own: own.get(m.account) ?? [], rcpt: m.rcpt },
+      }),
+    }));
+  },
+});
+
+const matchOf = operation({
+  label: "store.match",
+  input: z.string(),
+  depends: { foldText },
+  run: ({ foldText }, { input }) => {
+    const [folded = ""] = foldText.run({ input: [input] });
+    const words = folded.split(/[^\p{L}\p{N}@._-]+/u).filter(Boolean);
+    return words.map((w) => `"${w}"*`).join(" ");
+  },
 });
 
 const searchMessages = operation({
   label: "store.search",
   input: z.object({ q: z.string(), limit: z.number() }),
-  depends: { db: store, foldText },
-  run: ({ db, foldText }, { input }): unknown[] => {
-    const [folded = ""] = foldText.run({ input: [input.q] });
-    const words = folded.split(/[^\p{L}\p{N}@._-]+/u).filter(Boolean);
-    if (words.length === 0) return [];
+  depends: { db: store, matchOf },
+  run: ({ db, matchOf }, { input }): unknown[] => {
+    const match = matchOf.run({ input: input.q });
+    if (match === "") return [];
 
     return db
       .query(
         `select m.* from search s join messages m on m.account = s.account and m.pid = s.pid
          where search match $match group by m.account, m.pid order by m.date desc limit $limit`,
       )
-      .all({ $match: words.map((w) => `"${w}"*`).join(" "), $limit: input.limit });
+      .all({ $match: match, $limit: input.limit });
+  },
+});
+
+const filter = z.object({
+  account: z.string().nullable(),
+  folder: z.string().nullable(),
+  since: z.number().optional(),
+  until: z.number().optional(),
+  from: z.string().optional(),
+  unread: z.boolean().optional(),
+  q: z.string().optional(),
+});
+
+export type MailFilter = z.input<typeof filter>;
+
+const filterWhere = tag<string>({
+  label: "store.filterWhere",
+  default: `($anyAccount or m.account = $account) and ($anyFolder or m.folder = $folder)
+    and m.date >= $since and m.date < $until
+    and ($from = '' or lower(m.from_addr) like $from or lower(m.from_name) like $from)
+    and ($unread = 0 or m.unread = 1)
+    and ($match = '' or exists (select 1 from search s
+      where s.account = m.account and s.pid = m.pid and search match $match))`,
+});
+
+const placeParams = operation({
+  label: "store.placeParams",
+  input: filter.pick({ account: true, folder: true }),
+  run: (_, { input }) => ({
+    $anyAccount: Number(input.account === null),
+    $account: input.account ?? "",
+    $anyFolder: Number(input.folder === null),
+    $folder: input.folder ?? "",
+  }),
+});
+
+const filterParams = operation({
+  label: "store.filterParams",
+  input: filter,
+  depends: { matchOf, placeParams },
+  run: ({ matchOf, placeParams }, { input }) => ({
+    ...placeParams.run({ input }),
+    $since: input.since ?? 0,
+    $until: input.until ?? Number.MAX_SAFE_INTEGER,
+    $from: input.from ? `%${input.from.toLowerCase()}%` : "",
+    $unread: Number(input.unread ?? false),
+    $match: input.q ? matchOf.run({ input: input.q }) || '""' : "",
+  }),
+});
+
+export const windowMessages = operation({
+  label: "store.window",
+  input: z.object({ filter, limit: z.number().int().min(1).max(500) }),
+  depends: { db: store, filterParams, filterWhere, rowsOf },
+  run: ({ db, filterParams, filterWhere, rowsOf }, { input }) => {
+    const found = db
+      .query(
+        `select m.* from messages m where ${filterWhere}
+         group by m.account, m.pid order by m.date desc limit $limit`,
+      )
+      .all({ ...filterParams.run({ input: input.filter }), $limit: input.limit + 1 });
+    const rows = rowsOf.run({ input: { box: "", found: z.array(messageRow).parse(found) } });
+    return { rows: rows.slice(0, input.limit), more: rows.length > input.limit };
+  },
+});
+
+const senderRow = z.object({
+  from_addr: z.string(),
+  from_name: z.string(),
+  count: z.number(),
+  unread: z.number(),
+  latest: z.number(),
+  subject: z.string(),
+});
+
+export const overviewMessages = operation({
+  label: "store.overview",
+  input: z.object({ filter, senders: z.number().int().min(1).max(200) }),
+  depends: { db: store, filterParams, filterWhere },
+  run: ({ db, filterParams, filterWhere }, { input }) => {
+    const params = filterParams.run({ input: input.filter });
+
+    const scoped = `with f as (select m.* from messages m where ${filterWhere}
+      group by m.account, m.pid)`;
+    const totals = z
+      .object({ total: z.number(), unread: z.number().nullable() })
+      .parse(db.query(`${scoped} select count(*) total, sum(unread) unread from f`).get(params));
+    const accounts = z
+      .array(z.object({ account: z.string(), count: z.number(), unread: z.number() }))
+      .parse(
+        db
+          .query(
+            `${scoped} select account, count(*) count, sum(unread) unread from f
+             group by account order by count desc`,
+          )
+          .all(params),
+      );
+    const senders = z.array(senderRow).parse(
+      db
+        .query(
+          `${scoped} select from_addr, max(from_name) from_name, count(*) count,
+             sum(unread) unread, max(date) latest,
+             (select subject from f g where g.from_addr = f.from_addr order by date desc limit 1) subject
+           from f group by lower(from_addr) order by count desc, latest desc limit $senders`,
+        )
+        .all({ ...params, $senders: input.senders }),
+    );
+    return { total: totals.total, unread: totals.unread ?? 0, accounts, senders };
   },
 });
 
@@ -471,13 +668,70 @@ export const findMessage = operation({
   run: ({ db }, { input }) => {
     const found = db
       .query(
-        "select unread, starred, from_addr from messages where account = $account and pid = $pid",
+        `select unread, starred, from_addr, thread, folder, date from messages
+         where account = $account and pid = $pid order by folder = 'INBOX' desc limit 1`,
       )
       .get({ $account: input.account, $pid: input.pid });
     return found === null
       ? null
-      : z.object({ unread: z.number(), starred: z.number(), from_addr: z.string() }).parse(found);
+      : z
+          .object({
+            unread: z.number(),
+            starred: z.number(),
+            from_addr: z.string(),
+            thread: z.string(),
+            folder: z.string(),
+            date: z.number(),
+          })
+          .parse(found);
   },
+});
+
+export const newerIn = operation({
+  label: "store.newerIn",
+  input: z.object({ account: z.string().nullable(), folder: z.string(), date: z.number() }),
+  depends: { db: store },
+  run: ({ db }, { input }) =>
+    z.object({ n: z.number() }).parse(
+      db
+        .query(
+          `select count(*) n from messages where folder = $folder
+             and ($all or account = $account) and date > $date`,
+        )
+        .get({
+          $all: Number(input.account === null),
+          $account: input.account ?? "",
+          $folder: input.folder,
+          $date: input.date,
+        }),
+    ).n,
+});
+
+const threadLimit = tag<number>({ label: "store.threadLimit", default: 30 });
+
+export const threadRows = operation({
+  label: "store.thread",
+  input: z.object({ account: z.string(), thread: z.string() }),
+  depends: { db: store, threadLimit },
+  run: ({ db, threadLimit }, { input }) =>
+    z
+      .array(
+        z.object({
+          pid: z.string(),
+          from_name: z.string(),
+          from_addr: z.string(),
+          date: z.number(),
+          unread: z.number(),
+        }),
+      )
+      .parse(
+        db
+          .query(
+            `select pid, from_name, from_addr, max(date) as date, max(unread) as unread from messages
+             where account = $account and thread = $thread group by pid order by date asc limit $limit`,
+          )
+          .all({ $account: input.account, $thread: input.thread, $limit: threadLimit }),
+      ),
 });
 
 export const flagMessage = operation({
@@ -488,7 +742,7 @@ export const flagMessage = operation({
     db.query("update messages set unread = $unread where account = $account and pid = $pid").run({
       $account: input.account,
       $pid: input.pid,
-      $unread: Number(input.unread),
+      $unread: Number(input.unread ?? false),
     });
   },
 });

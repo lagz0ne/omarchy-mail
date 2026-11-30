@@ -28,10 +28,11 @@ function Pick({ item, on }: { item: Item; on: boolean }) {
   const theme = useRun(themeApi["theme.choose"]);
 
   return (
-    <li>
+    <li data-ui="palette-item" data-key={item.id}>
       <button
         type="button"
         className={on ? "pick on" : "pick"}
+        data-ui="pick"
         onClick={() => {
           const act = item.act;
           if (act.kind === "go") {
@@ -79,11 +80,25 @@ function Picks({ query }: { query: string }) {
     },
     ...boxes,
     {
-      id: "accounts",
-      label: "Accounts",
+      id: "settings",
+      label: "Settings",
       icon: <GearIcon />,
-      act: { kind: "go", to: ["accounts"] },
+      act: { kind: "go", to: ["settings", "accounts"] },
     },
+    ...(
+      [
+        ["appearance", "Appearance: Theme", "theme"],
+        ["appearance", "Appearance: Font", "font"],
+        ["appearance", "Appearance: Grouping", "grouping"],
+        ["appearance", "Appearance: Conversations", "conversations"],
+        ["privacy", "Privacy", ""],
+      ] as const
+    ).map(([tab, name, part]) => ({
+      id: `settings:${tab}:${part}`,
+      label: `Settings: ${name}`,
+      icon: <GearIcon />,
+      act: { kind: "go" as const, to: part ? ["settings", tab, part] : ["settings", tab] },
+    })),
     { id: "rail", label: "Fold the sidebar", icon: <PanelIcon open />, act: { kind: "rail" } },
     ...themes.map((t) => ({
       id: `theme:${t.name}`,
@@ -98,11 +113,15 @@ function Picks({ query }: { query: string }) {
   const chosen = Math.min(at, Math.max(0, items.length - 1));
 
   return (
-    <ul className="picks" role="listbox" data-count={items.length}>
+    <ul className="picks" role="listbox" data-count={items.length} data-ui="palette-items">
       {items.map((item, i) => (
         <Pick key={item.id} item={item} on={i === chosen} />
       ))}
-      {items.length === 0 && <li className="quiet flat">Nothing matches.</li>}
+      {items.length === 0 && (
+        <li className="quiet flat" data-ui="nothing">
+          Nothing matches.
+        </li>
+      )}
     </ul>
   );
 }
@@ -116,9 +135,15 @@ export function Palette() {
   if (!open) return null;
 
   return (
-    <div className="veil" role="presentation" onClick={() => close.run({ input: { open: false } })}>
+    <div
+      className="veil"
+      role="presentation"
+      data-ui="veil"
+      onClick={() => close.run({ input: { open: false } })}
+    >
       <form
         className="palette"
+        data-ui="palette"
         role="dialog"
         aria-label="Command palette"
         onClick={(event) => event.stopPropagation()}
@@ -127,13 +152,14 @@ export function Palette() {
           event.currentTarget.querySelector<HTMLButtonElement>(".pick.on")?.click();
         }}
       >
-        <div className="palette-input">
+        <div className="palette-input" data-ui="palette-input">
           <SearchIcon />
           <input
             autoFocus
             value={text}
             placeholder="Go to a mailbox, search mail, switch theme…"
             aria-label="Command"
+            data-ui="search-input"
             onChange={(event) => {
               query.set(event.target.value);
               at.set(0);

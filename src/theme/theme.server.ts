@@ -3,7 +3,8 @@ import { readdir } from "node:fs/promises";
 import { capsule, namespace, operation, tag } from "@tinkered/core";
 import { z } from "zod";
 
-import { type Swatch, themeApi, themeChoice, themeCss } from "./contract";
+import { fontCss, type Swatch, themeApi, themeChoice, themeCss } from "./contract";
+import { chooseFont, loadFonts } from "./font.server";
 
 const colorsFile = tag<string>({ label: "theme.file" });
 
@@ -124,32 +125,45 @@ const fileOf = operation({
   },
 });
 
+const swatchOf = operation({
+  label: "theme.swatch",
+  input: z.object({ name: z.string(), colors: z.string(), hypr: z.string() }),
+  depends: { colorsOf, sheetOf, shapeOf },
+  run: ({ colorsOf, sheetOf, shapeOf }, { input }): Swatch | null => {
+    const c = colorsOf.run({ input: input.colors });
+    const shape = shapeOf.run({ input: [input.hypr] });
+    const sheet = sheetOf.run({ input: { colors: input.colors, shape } });
+    if (c === null || sheet === null) return null;
+
+    return {
+      name: input.name,
+      title: input.name.replaceAll(/[-_]/g, " ").replace(/\b\w/g, (m) => m.toUpperCase()),
+      mode: c.mode,
+      bg: c.background,
+      fg: c.foreground,
+      accent: c.accent,
+      warm: c.bright_red,
+      vars: sheet.slice(sheet.indexOf("{") + 1, -1),
+    };
+  },
+});
+
 export const loadThemes = operation({
   label: "theme.list.load",
   input: z.object({}),
-  depends: { themeDirs, fileOf, colorsOf },
-  run: async ({ themeDirs, fileOf, colorsOf }): Promise<Swatch[]> => {
+  depends: { themeDirs, fileOf, swatchOf },
+  run: async ({ themeDirs, fileOf, swatchOf }): Promise<Swatch[]> => {
     const names = new Set<string>();
     for (const dir of themeDirs) {
       const found = await readdir(dir).catch(() => []);
       for (const name of z.array(z.string()).parse(found)) names.add(name);
     }
+
     const out: Swatch[] = [];
     for (const name of [...names].sort((a, b) => a.localeCompare(b))) {
       const found = /^[\w.-]+$/.test(name) ? await fileOf.run({ input: { name } }) : null;
-      const c = found === null ? null : colorsOf.run({ input: found.colors });
-      const title = name.replaceAll(/[-_]/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
-      if (c) {
-        out.push({
-          name,
-          title,
-          mode: c.mode,
-          bg: c.background,
-          fg: c.foreground,
-          accent: c.accent,
-          warm: c.bright_red,
-        });
-      }
+      const swatch = found && swatchOf.run({ input: { name, ...found } });
+      if (swatch) out.push(swatch);
     }
     return out;
   },
@@ -170,7 +184,7 @@ export const loadSheet = operation({
   },
 });
 
-export const themeLoads = { themes: loadThemes } as const;
+export const themeLoads = { themes: loadThemes, fonts: loadFonts } as const;
 
 const desktopSheet = operation({
   label: "theme.desktop",
@@ -225,13 +239,15 @@ export const chooseTheme = operation({
   },
 });
 
-export const themeOps = { "theme.choose": chooseTheme } as const;
+export const themeOps = { "theme.choose": chooseTheme, "font.choose": chooseFont } as const;
 
 export const themeSheetRoute = operation({
   label: "route.themeSheet",
-  depends: { css: themeCss },
-  run: ({ css }) =>
-    new Response(css, { headers: { "content-type": "text/css", "cache-control": "no-store" } }),
+  depends: { css: themeCss, font: fontCss },
+  run: ({ css, font }) =>
+    new Response(font ? `${css}\n${font}` : css, {
+      headers: { "content-type": "text/css", "cache-control": "no-store" },
+    }),
 });
 
 const quiet = namespace({ observe: false });
@@ -240,7 +256,7 @@ export const themeServer = capsule({
   label: "theme.server",
   config: { file: colorsFile.required, every, dirs: themeDirs, looknfeel, rounding, choiceFile },
   hooks: {
-    async start({ config, next, run, signal, load }) {
+    async start({ config, next, run, closing, load }) {
       await next();
       const saved = config.choiceFile
         ? await Bun.file(config.choiceFile)
@@ -258,7 +274,7 @@ export const themeServer = capsule({
       await run(refreshTheme, { ns: quiet }, worker);
 
       const timer = setInterval(() => void run(refreshTheme, { ns: quiet }, worker), config.every);
-      signal.addEventListener("abort", () => clearInterval(timer));
+      closing.addEventListener("abort", () => clearInterval(timer));
     },
   },
 });

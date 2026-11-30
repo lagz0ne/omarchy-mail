@@ -16,11 +16,12 @@ export function Grip({ pane }: { pane: "rail" | "list" }) {
     <div
       className={`grip grip-${pane}`}
       data-pane={pane}
+      data-ui={`grip-${pane}`}
       role="separator"
       aria-orientation="vertical"
       aria-label={label}
       title={`${label} (double-click to reset)`}
-      onDoubleClick={() => save.run({ input: { ...sizes, [pane]: pane === "rail" ? 224 : 400 } })}
+      onDoubleClick={() => save.run({ input: { ...sizes, [pane]: pane === "rail" ? 168 : 400 } })}
     />
   );
 }

@@ -62,3 +62,21 @@ a browser test.
 An exception to a rule goes in `tinker.json`,
 with its reason.
 Do not add one to make a check pass.
+
+## Every component has an id
+
+Every component's root element, and every container
+inside it (list, toolbar, header, pane, section,
+menu), has `data-ui="<short-name>"`. Each entry of a
+list also has `data-key="<its key>"`. Controls a
+person may point at get one too. Names are short,
+kebab-case, and local to their parent: the inspector
+joins them, as `inbox / rows / row[<mail id>] / star`.
+
+Hold Alt+Shift in the app to see the address of the
+part under the pointer; click to copy it. The user
+pastes these addresses to say what they mean, so
+grep `data-ui="<name>"` to find the code.
+
+`data-id` is the mail id on a row (peek reads it),
+not a component id.

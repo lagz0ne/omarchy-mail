@@ -1,29 +1,133 @@
 import { useData, useRun } from "@tinkered/react";
+import type { ReactNode } from "react";
 
 import { type Swatch, themeApi, themeBoard } from "@/theme/contract";
-import { ui } from "@/ui";
-import { PlusIcon, TrashIcon } from "@/ui/icons";
+import { type Grouping, groupings, ui } from "@/ui";
+import { Go } from "@/ui/go";
+import { GroupIcon, PlusIcon, StackIcon, SwatchIcon, TrashIcon, TypeIcon } from "@/ui/icons";
 
 import { type Account, mailApi, mailBoard } from "./contract";
 import { When } from "./inbox";
+import { Look } from "./look";
 
-export function Accounts() {
+export const tabs = ["accounts", "appearance", "privacy"] as const;
+
+export type Tab = (typeof tabs)[number];
+
+export const parts = ["theme", "font", "grouping", "conversations"] as const;
+
+export type Part = (typeof parts)[number];
+
+const tabNames: Record<Tab, string> = {
+  accounts: "Accounts",
+  appearance: "Appearance",
+  privacy: "Privacy",
+};
+
+const partNames: Record<Part, string> = {
+  theme: "Theme",
+  font: "Font",
+  grouping: "Grouping",
+  conversations: "Conversations",
+};
+
+const partIcons: Record<Part, ReactNode> = {
+  theme: <SwatchIcon />,
+  font: <TypeIcon />,
+  grouping: <GroupIcon />,
+  conversations: <StackIcon />,
+};
+
+export function Settings({ tab, part }: { tab: Tab; part: Part }) {
+  return (
+    <section className="page settings-page" aria-label="Settings" data-ui="settings">
+      <header className="page-head" data-ui="settings-head">
+        <h1>Settings</h1>
+        <nav className="tabs" role="tablist" aria-label="Settings" data-ui="tabs">
+          {tabs.map((t) => (
+            <Go
+              key={t}
+              to={["settings", t]}
+              className="tab"
+              data={{ "data-tab": t, "data-ui": "tab", "data-key": t }}
+            >
+              {tabNames[t]}
+            </Go>
+          ))}
+        </nav>
+      </header>
+      <div className="tab-body" role="tabpanel" key={tab} data-ui="tab-body" data-key={tab}>
+        <TabBody tab={tab} part={part} />
+      </div>
+    </section>
+  );
+}
+
+function TabBody({ tab, part }: { tab: Tab; part: Part }) {
+  switch (tab) {
+    case "accounts":
+      return <Accounts />;
+    case "appearance":
+      return <Customize part={part} />;
+    case "privacy":
+      return <Trusted />;
+  }
+}
+
+function Customize({ part }: { part: Part }) {
+  return (
+    <div className="customize" data-ui="appearance">
+      <nav className="parts" aria-label="Appearance" data-ui="categories">
+        {parts.map((p) => (
+          <Go
+            key={p}
+            to={["settings", "appearance", p]}
+            className="part"
+            title={partNames[p]}
+            data={{ "data-part": p, "data-ui": "category", "data-key": p }}
+          >
+            {partIcons[p]}
+          </Go>
+        ))}
+      </nav>
+      <section className="gallery" aria-label={partNames[part]} data-ui="gallery" data-key={part}>
+        <PartOptions part={part} />
+      </section>
+      <Look />
+    </div>
+  );
+}
+
+function PartOptions({ part }: { part: Part }) {
+  switch (part) {
+    case "theme":
+      return <Appearance />;
+    case "font":
+      return <Fonts />;
+    case "grouping":
+      return <GroupBy />;
+    case "conversations":
+      return <Stacking />;
+  }
+}
+
+function Accounts() {
   const list = useData(mailBoard.accounts.where({}));
   const leave = useRun(ui.leave);
 
   return (
-    <section className="page" aria-label="Accounts">
-      <small className="label">Mail · {list.length} accounts</small>
-      <h1>Accounts</h1>
-      <ul className="accounts">
+    <section className="settings" aria-label="Accounts" data-ui="accounts">
+      <small className="label">{list.length} accounts</small>
+      <ul className="accounts" data-ui="list">
         {list.map((a) => (
           <AccountRow key={a.id} account={a} />
         ))}
       </ul>
-      <div className="actions">
+      <div className="actions" data-ui="actions">
         <button
           type="button"
           className="key"
+          data-ui="add-gmail"
           onClick={() => leave.run({ input: { url: "/oauth/start/google", away: false } })}
         >
           <PlusIcon />
@@ -32,15 +136,256 @@ export function Accounts() {
         <button
           type="button"
           className="key"
+          data-ui="add-outlook"
           onClick={() => leave.run({ input: { url: "/oauth/start/microsoft", away: false } })}
         >
           <PlusIcon />
           Outlook
         </button>
       </div>
-      <Appearance />
-      <Trusted />
     </section>
+  );
+}
+
+const groupNames: Record<Grouping, { name: string; note: string }> = {
+  day: { name: "By day", note: "Today, Yesterday, weekdays, then months" },
+  week: { name: "By week", note: "This week, Last week, Week of…" },
+  month: { name: "By month", note: "This month, then each month" },
+  sender: { name: "By sender", note: "Each sender's mail together, latest first" },
+  off: { name: "None", note: "One plain list" },
+};
+
+const groupHeads: Record<Grouping, readonly number[]> = {
+  day: [0, 2, 4],
+  week: [0, 3],
+  month: [0],
+  sender: [],
+  off: [],
+};
+
+function Gallery({
+  name,
+  label,
+  id,
+  children,
+}: {
+  name: string;
+  label: ReactNode;
+  id: string;
+  children: ReactNode;
+}) {
+  const tryLook = useRun(ui.tryLook);
+
+  return (
+    <section className="settings picker-wrap" aria-label={name} data-ui={id}>
+      <small className="label">{label}</small>
+      <ul
+        className="picker strip column"
+        role="listbox"
+        aria-label={name}
+        data-ui="list"
+        onPointerLeave={() => tryLook.run({ input: {} })}
+        onBlur={() => tryLook.run({ input: {} })}
+      >
+        {children}
+      </ul>
+    </section>
+  );
+}
+
+function Tile({
+  id,
+  item,
+  name,
+  note,
+  on,
+  disabled,
+  face,
+  onTry,
+  onPick,
+  children,
+}: {
+  id: string;
+  item: string;
+  name: string;
+  note?: string;
+  on: boolean;
+  disabled?: boolean;
+  face?: string;
+  onTry: () => void;
+  onPick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <li data-ui={id} data-key={item}>
+      <button
+        type="button"
+        role="option"
+        aria-selected={on}
+        data-ui="choose"
+        className={on ? "pick-row on" : "pick-row"}
+        title={note}
+        disabled={disabled}
+        onPointerEnter={onTry}
+        onFocus={onTry}
+        onClick={onPick}
+      >
+        {children}
+        <b style={face ? { fontFamily: face } : undefined}>{name}</b>
+      </button>
+    </li>
+  );
+}
+
+function GroupArt({ by }: { by: Grouping }) {
+  const heads = groupHeads[by];
+  const rows = [0, 1, 2, 3, 4, 5];
+
+  return (
+    <svg className="swatch art" viewBox="0 0 40 30" aria-hidden="true">
+      {rows.map((r) =>
+        heads.includes(r) ? (
+          <rect
+            key={r}
+            x="4"
+            y={3 + r * 4.4}
+            width="12"
+            height="2.2"
+            rx="1.1"
+            className="art-warm"
+          />
+        ) : (
+          <g key={r}>
+            {by === "sender" && r % 3 === 0 && (
+              <circle cx="6" cy={4.1 + r * 4.4} r="1.8" className="art-warm" />
+            )}
+            <rect
+              x={by === "sender" ? 10 : 4}
+              y={3 + r * 4.4}
+              width={by === "sender" ? 26 : 32}
+              height="2.2"
+              rx="1.1"
+              className="art-line"
+            />
+          </g>
+        ),
+      )}
+    </svg>
+  );
+}
+
+function StackArt({ on }: { on: boolean }) {
+  return (
+    <svg className="swatch art" viewBox="0 0 40 30" aria-hidden="true">
+      {on ? (
+        <>
+          <rect x="8" y="5" width="26" height="8" rx="2" className="art-line" />
+          <rect x="6" y="8" width="26" height="8" rx="2" className="art-line" />
+          <rect x="4" y="11" width="26" height="8" rx="2" className="art-card" />
+          <circle cx="31" cy="15" r="3.4" className="art-warm" />
+        </>
+      ) : (
+        [4, 12, 20].map((y) => (
+          <rect key={y} x="4" y={y} width="32" height="6" rx="2" className="art-card" />
+        ))
+      )}
+    </svg>
+  );
+}
+
+function GroupBy() {
+  const by = useData(ui.grouping);
+  const set = useRun(ui.setGrouping);
+  const tryLook = useRun(ui.tryLook);
+
+  return (
+    <Gallery name="Grouping" label="Group the mail list" id="grouping">
+      {groupings.map((g) => (
+        <Tile
+          key={g}
+          id="choice"
+          item={g}
+          name={groupNames[g].name}
+          note={groupNames[g].note}
+          on={by === g}
+          onTry={() => tryLook.run({ input: { group: g } })}
+          onPick={() => set.run({ input: { by: g } })}
+        >
+          <GroupArt by={g} />
+        </Tile>
+      ))}
+    </Gallery>
+  );
+}
+
+const stackings = [
+  {
+    on: true,
+    key: "on",
+    name: "One per conversation",
+    note: "Replies fold under the newest, with a count",
+  },
+  { on: false, key: "off", name: "Every mail", note: "Each mail on its own row" },
+] as const;
+
+function Stacking() {
+  const on = useData(ui.stacked);
+  const set = useRun(ui.setStacked);
+  const tryLook = useRun(ui.tryLook);
+
+  return (
+    <Gallery name="Conversations" label="Conversations" id="conversations">
+      {stackings.map((o) => (
+        <Tile
+          key={o.key}
+          id="choice"
+          item={o.key}
+          name={o.name}
+          note={o.note}
+          on={on === o.on}
+          onTry={() => tryLook.run({ input: { stack: o.key } })}
+          onPick={() => set.run({ input: { on: o.on } })}
+        >
+          <StackArt on={o.on} />
+        </Tile>
+      ))}
+    </Gallery>
+  );
+}
+
+function Fonts() {
+  const list = useData(themeBoard.fonts.where({}));
+  const choice = useData(themeBoard.fontChoice);
+  const choose = useRun(themeApi["font.choose"]);
+  const tryLook = useRun(ui.tryLook);
+  const failed = choose.data?.kind === "unreachable";
+
+  return (
+    <Gallery
+      name="Font"
+      id="fonts"
+      label={`Font${choose.isPending ? " · loading…" : ""}${failed ? " · Google Fonts unreachable" : ""}`}
+    >
+      {list.map((f) => (
+        <Tile
+          key={f.name}
+          id="font"
+          item={f.name}
+          name={f.family}
+          note={f.note}
+          on={choice === f.name}
+          disabled={choose.isPending}
+          face={`"${f.family}", var(--font)`}
+          onTry={() => tryLook.run({ input: { font: f.name } })}
+          onPick={() => choose.run({ input: { name: f.name } })}
+        >
+          {f.name !== "system" && <link rel="stylesheet" href={`/api/font/preview/${f.name}`} />}
+          <span className="aa" style={{ fontFamily: `"${f.family}", var(--font)` }}>
+            Aa
+          </span>
+        </Tile>
+      ))}
+    </Gallery>
   );
 }
 
@@ -48,7 +393,7 @@ function AccountRow({ account }: { account: Account }) {
   const remove = useRun(mailApi["account.remove"]);
 
   return (
-    <li>
+    <li data-ui="account" data-key={account.id}>
       <span>
         <strong>{account.name}</strong> {account.email}
       </span>
@@ -67,6 +412,7 @@ function AccountRow({ account }: { account: Account }) {
         className="icon-key"
         title={`Remove ${account.email}`}
         aria-label={`Remove ${account.email}`}
+        data-ui="remove"
         disabled={remove.isPending}
         onClick={() => remove.run({ input: { id: account.id } })}
       >
@@ -80,47 +426,47 @@ function Appearance() {
   const list = useData(themeBoard.themes.where({}));
   const choice = useData(themeBoard.themeChoice);
   const choose = useRun(themeApi["theme.choose"]);
+  const tryLook = useRun(ui.tryLook);
 
   return (
-    <section className="settings" aria-label="Appearance">
-      <small className="label">Appearance · {list.length} Omarchy themes</small>
-      <div className="themes">
-        <button
-          type="button"
-          className={choice === "desktop" ? "theme on" : "theme"}
-          aria-pressed={choice === "desktop"}
-          onClick={() => choose.run({ input: { name: "desktop" } })}
+    <Gallery name="Theme" label={`Theme · ${list.length} from Omarchy`} id="themes">
+      <Tile
+        id="theme"
+        item="desktop"
+        name="Follow desktop"
+        note="The theme Omarchy is using now"
+        on={choice === "desktop"}
+        onTry={() => tryLook.run({ input: {} })}
+        onPick={() => choose.run({ input: { name: "desktop" } })}
+      >
+        <span className="swatch desktop" />
+      </Tile>
+      {list.map((t) => (
+        <Tile
+          key={t.name}
+          id="theme"
+          item={t.name}
+          name={t.title}
+          note={`${t.title} · ${t.mode}`}
+          on={choice === t.name}
+          onTry={() => tryLook.run({ input: { theme: t.name } })}
+          onPick={() => choose.run({ input: { name: t.name } })}
         >
-          <span className="swatch desktop" />
-          <span>Follow desktop</span>
-        </button>
-        {list.map((t) => (
-          <ThemeTile key={t.name} swatch={t} on={choice === t.name} />
-        ))}
-      </div>
-    </section>
+          <ThemeSwatch swatch={t} />
+        </Tile>
+      ))}
+    </Gallery>
   );
 }
 
-function ThemeTile({ swatch, on }: { swatch: Swatch; on: boolean }) {
-  const choose = useRun(themeApi["theme.choose"]);
-
+function ThemeSwatch({ swatch }: { swatch: Swatch }) {
   return (
-    <button
-      type="button"
-      className={on ? "theme on" : "theme"}
-      aria-pressed={on}
-      title={`${swatch.title} (${swatch.mode})`}
-      onClick={() => choose.run({ input: { name: swatch.name } })}
-    >
-      <svg className="swatch" viewBox="0 0 40 24" aria-hidden="true">
-        <rect width="40" height="24" rx="5" fill={swatch.bg} />
-        <rect x="6" y="7" width="16" height="3" rx="1.5" fill={swatch.fg} />
-        <rect x="6" y="14" width="10" height="3" rx="1.5" fill={swatch.accent} />
-        <circle cx="31" cy="12" r="3.5" fill={swatch.warm} />
-      </svg>
-      <span>{swatch.title}</span>
-    </button>
+    <svg className="swatch" viewBox="0 0 40 24" aria-hidden="true">
+      <rect width="40" height="24" rx="5" fill={swatch.bg} />
+      <rect x="6" y="7" width="16" height="3" rx="1.5" fill={swatch.fg} />
+      <rect x="6" y="14" width="10" height="3" rx="1.5" fill={swatch.accent} />
+      <circle cx="31" cy="12" r="3.5" fill={swatch.warm} />
+    </svg>
   );
 }
 
@@ -129,16 +475,16 @@ function Trusted() {
   const trust = useRun(mailApi["image.trust"]);
 
   return (
-    <section className="settings" aria-label="Trusted senders">
+    <section className="settings" aria-label="Trusted senders" data-ui="trusted">
       <small className="label">Images load by themselves from · {list.length}</small>
       {list.length === 0 && (
-        <p className="quiet flat">
+        <p className="quiet flat" data-ui="empty">
           None yet. Open a mail with images and press the shield to trust its sender's domain.
         </p>
       )}
-      <ul className="accounts">
+      <ul className="accounts" data-ui="list">
         {list.map((t) => (
-          <li key={t.domain}>
+          <li key={t.domain} data-ui="sender" data-key={t.domain}>
             <span>{t.domain}</span>
             <small className="label">
               since <When at={t.at} />
@@ -148,6 +494,7 @@ function Trusted() {
               className="icon-key"
               title={`Stop trusting ${t.domain}`}
               aria-label={`Stop trusting ${t.domain}`}
+              data-ui="remove"
               onClick={() => trust.run({ input: { domain: t.domain, trust: false } })}
             >
               <TrashIcon />

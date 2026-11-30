@@ -15,7 +15,7 @@ export const mailServer = capsule({
     firstSync,
   },
   hooks: {
-    async start({ config, next, run, signal }) {
+    async start({ config, next, run, closing }) {
       await next();
       if (config.syncEvery <= 0) return;
 
@@ -23,9 +23,9 @@ export const mailServer = capsule({
       let timer: ReturnType<typeof setTimeout> | undefined;
       const tick = async () => {
         await run(syncAll, {}, worker).catch(() => undefined);
-        if (!signal.aborted) timer = setTimeout(tick, config.syncEvery);
+        if (!closing.aborted) timer = setTimeout(tick, config.syncEvery);
       };
-      signal.addEventListener("abort", () => clearTimeout(timer));
+      closing.addEventListener("abort", () => clearTimeout(timer));
       timer = setTimeout(tick, config.firstSync);
     },
   },

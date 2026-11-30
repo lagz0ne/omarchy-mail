@@ -15,7 +15,7 @@ test("a grip drags its pane's width, within limits, and keeps it on release", as
     window.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: 50, bubbles: true }));
 
   at("pointermove", 300);
-  expect(app.resolve(layout)).toEqual({ rail: 224, list: 400 });
+  expect(app.resolve(layout)).toEqual({ rail: 168, list: 400 });
 
   at("pointerdown", 105);
   expect(document.querySelector(".app")?.hasAttribute("data-dragging")).toBe(true);
@@ -26,7 +26,7 @@ test("a grip drags its pane's width, within limits, and keeps it on release", as
   at("pointerup", 5_000);
   await new Promise((r) => setTimeout(r, 20));
   expect(app.resolve(layout).list).toBe(640);
-  expect(localStorage.getItem("mail.layout")).toBe('{"rail":224,"list":640}');
+  expect(localStorage.getItem("mail.layout")).toBe('{"rail":168,"list":640}');
   expect(document.querySelector(".app")?.hasAttribute("data-dragging")).toBe(false);
 
   at("pointerdown", 20);

@@ -1,4 +1,4 @@
-import { capsule, tag } from "@tinkered/core";
+import { capsule, data, tag } from "@tinkered/core";
 import type { Operation } from "@tinkered/core";
 
 export type Rule = { readonly concurrent: number; readonly perSecond: number };
@@ -10,7 +10,10 @@ export type Job = {
   readonly family: string;
   readonly priority: number;
   readonly task: unknown;
+  readonly keep?: boolean;
 };
+
+type Drain = (work: (job: Job) => Promise<unknown>) => Promise<void>;
 
 const worker = tag<Operation.Handle<unknown, Job>>({ label: "throttle.work" });
 
@@ -19,6 +22,14 @@ const jobsPerFamily = tag<number>({ label: "throttle.jobsPerFamily", default: 1 
 const slow = tag<number>({ label: "throttle.slow", default: 5_000 });
 
 const timeout = tag<number>({ label: "throttle.timeout", default: 30_000 });
+
+const drainFor = tag<number>({ label: "throttle.drainFor", default: 5_000 });
+
+const drainer = data<Drain | null>({ label: "throttle.drainer", initial: null });
+
+const held = { role: "state", explain: "Finishes the kept jobs when the server stops" } as const;
+
+const finisher = { role: "worker", explain: "Runs a kept job before the server stops" } as const;
 
 const families = tag<Readonly<Record<string, string>>>({
   label: "throttle.families",
@@ -46,13 +57,23 @@ const fallback = tag<Rule>({
 
 export const throttle = capsule({
   label: "throttle",
-  config: { families, rules, fallback, work: worker.optional, jobsPerFamily, slow, timeout },
+  config: {
+    families,
+    rules,
+    fallback,
+    work: worker.optional,
+    jobsPerFamily,
+    slow,
+    timeout,
+    drainFor,
+  },
   hooks: {
-    async start({ config, next, signal, run, log, raise }) {
+    async start({ config, next, signal, closing, run, load, log, raise }) {
       await next();
       const lanes = new Map<string, Lane>();
       const pending = new Map<string, Job>();
       const running = new Map<string, Job | null>();
+      const flights = new Map<string, { job: Job; done: Promise<void> }>();
       const busyFamilies = new Map<string, number>();
       let order = 0;
       const seq = new Map<string, number>();
@@ -146,7 +167,7 @@ export const throttle = capsule({
             const wait = lane.until - Date.now();
             if (wait > 0) setTimeout(limiter.pump, wait);
             const room = (busyFamilies.get(job.family) ?? 0) < config.jobsPerFamily;
-            if (wait <= 0 && room && config.work.present && !signal.aborted) {
+            if (wait <= 0 && room && config.work.present && !closing.aborted) {
               limiter.start(job, config.work.value);
             }
           }
@@ -158,15 +179,48 @@ export const throttle = capsule({
 
           busyFamilies.set(job.family, (busyFamilies.get(job.family) ?? 0) + 1);
           const meta = { role: "worker", explain: `Runs the queued job ${job.key}` } as const;
-          void run(work, { input: job, signal }, meta)
-            .catch(() => undefined)
+          const done = run(work, { input: job, signal }, meta)
+            .then(
+              () => undefined,
+              () => undefined,
+            )
             .finally(() => {
               const again = running.get(job.key);
               running.delete(job.key);
+              flights.delete(job.key);
               busyFamilies.set(job.family, (busyFamilies.get(job.family) ?? 1) - 1);
               if (again) limiter.enqueue(again);
               else limiter.pump();
             });
+          flights.set(job.key, { job, done });
+        },
+        kept: () =>
+          [...pending.values()]
+            .filter((job) => job.keep)
+            .sort((a, b) => (seq.get(a.key) ?? 0) - (seq.get(b.key) ?? 0)),
+        flying: () =>
+          [...flights.values()].filter((f) => f.job.keep || running.get(f.job.key)?.keep === true),
+        drain: async (work: (job: Job) => Promise<unknown>) => {
+          const deadline = AbortSignal.timeout(config.drainFor);
+          const late = new Promise<void>((done) =>
+            deadline.addEventListener("abort", () => done(), { once: true }),
+          );
+
+          while (!deadline.aborted) {
+            const job = limiter.kept()[0];
+            const wait = limiter.flying();
+            if (!job && wait.length === 0) return;
+
+            if (!job) {
+              await Promise.race([Promise.all(wait.map((f) => f.done)), late]);
+              continue;
+            }
+
+            pending.delete(job.key);
+            seq.delete(job.key);
+            await Promise.race([work(job).catch(() => undefined), late]);
+          }
+          log.warn("throttle.unfinished", { jobs: limiter.kept().map((job) => job.key) });
         },
         state: (target: string) => {
           const lane = limiter.laneOf(limiter.familyOf(target));
@@ -176,7 +230,14 @@ export const throttle = capsule({
       signal.addEventListener("abort", () => {
         for (const lane of lanes.values()) for (const done of lane.waiting.splice(0)) done();
       });
+      load(drainer, held).set(limiter.drain);
       return limiter;
+    },
+    async close({ config, next, load, run }) {
+      const drain = load(drainer, held).get();
+      const work = config.work;
+      if (drain && work.present) await drain((job) => run(work.value, { input: job }, finisher));
+      return next();
     },
   },
 });

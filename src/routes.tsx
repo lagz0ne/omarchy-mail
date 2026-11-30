@@ -1,25 +1,32 @@
 import { createRootRouteWithContext, createRoute, Outlet, redirect } from "@tanstack/react-router";
 import type { Scope } from "@tinkered/core";
+import { useData } from "@tinkered/react";
 import { z } from "zod";
 
 import { mail } from "@/mail";
-import { Accounts } from "@/mail/accounts";
+import { parts, Settings, tabs } from "@/mail/accounts";
 import { Box, Idle, Rail } from "@/mail/inbox";
 import { Palette } from "@/mail/palette";
 import { OpenFailed, Reader } from "@/mail/reader";
 import { ThemeStyle } from "@/theme/theme-style";
+import { ui } from "@/ui";
 import { PaneSizes } from "@/ui/panes";
 
-const root = createRootRouteWithContext<{ scope: Scope.Handle }>()({
-  component: () => (
-    <div className="app">
+function App() {
+  const wide = useData(ui.wide);
+  return (
+    <div className={wide ? "app wide" : "app"} data-ui="app">
       <ThemeStyle />
       <PaneSizes />
       <Palette />
       <Rail />
       <Outlet />
     </div>
-  ),
+  );
+}
+
+const root = createRootRouteWithContext<{ scope: Scope.Handle }>()({
+  component: App,
 });
 
 const index = createRoute({
@@ -33,6 +40,7 @@ const index = createRoute({
 const box = createRoute({
   getParentRoute: () => root,
   path: "/box/$box",
+  gcTime: 0,
   loader: ({ context, params }) => {
     void context.scope.settle(mail.api["mail.pull"], { input: { box: params.box } });
   },
@@ -64,7 +72,58 @@ const message = createRoute({
 const accounts = createRoute({
   getParentRoute: () => root,
   path: "/accounts",
-  component: Accounts,
+  beforeLoad: () => {
+    throw redirect({ to: "/settings/$tab", params: { tab: "accounts" } });
+  },
 });
 
-export const routeTree = root.addChildren([index, box.addChildren([idle, message]), accounts]);
+const settingsIndex = createRoute({
+  getParentRoute: () => root,
+  path: "/settings",
+  beforeLoad: () => {
+    throw redirect({ to: "/settings/$tab", params: { tab: "accounts" } });
+  },
+});
+
+const settings = createRoute({
+  getParentRoute: () => root,
+  path: "/settings/$tab",
+  beforeLoad: ({ params }) => {
+    if (params.tab === "inbox") {
+      throw redirect({
+        to: "/settings/$tab/$part",
+        params: { tab: "appearance", part: "grouping" },
+      });
+    }
+    if (params.tab === "appearance") {
+      throw redirect({ to: "/settings/$tab/$part", params: { tab: "appearance", part: "theme" } });
+    }
+  },
+  component: () => {
+    const { tab } = settings.useParams();
+    return <Settings tab={z.enum(tabs).catch("accounts").parse(tab)} part="theme" />;
+  },
+});
+
+const settingsPart = createRoute({
+  getParentRoute: () => root,
+  path: "/settings/$tab/$part",
+  component: () => {
+    const { tab, part } = settingsPart.useParams();
+    return (
+      <Settings
+        tab={z.enum(tabs).catch("accounts").parse(tab)}
+        part={z.enum(parts).catch("theme").parse(part)}
+      />
+    );
+  },
+});
+
+export const routeTree = root.addChildren([
+  index,
+  box.addChildren([idle, message]),
+  accounts,
+  settingsIndex,
+  settings,
+  settingsPart,
+]);

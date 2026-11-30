@@ -11,6 +11,8 @@ const account = z.object({
   name: z.string(),
   syncedAt: z.number(),
   error: z.string(),
+  hue: z.number(),
+  label: z.string(),
 });
 
 export type Account = z.infer<typeof account>;
@@ -28,6 +30,7 @@ const row = z.object({
   unread: z.boolean(),
   starred: z.boolean(),
   attach: z.boolean(),
+  alias: z.string(),
 });
 
 export type Row = z.infer<typeof row>;
@@ -83,7 +86,9 @@ export const trusted = data({
 
 export const syncing = data({ label: "mail.syncing", initial: { busy: false, at: 0 } });
 
-export const mailBoard = remoteData({ accounts, messages, folders, syncing, trusted });
+export const goto = data({ label: "mail.goto", initial: { to: "", at: 0 } });
+
+export const mailBoard = remoteData({ accounts, messages, folders, syncing, trusted, goto });
 
 export const mailAction = z.enum(["archive", "trash", "spam", "inbox", "star", "unstar", "move"]);
 
@@ -111,6 +116,17 @@ export type Attachment = z.infer<typeof attachment>;
 const address = z.object({ name: z.string(), address: z.string() });
 export type Address = z.infer<typeof address>;
 
+const threadItem = z.object({
+  id: z.string(),
+  fromName: z.string(),
+  fromAddr: z.string(),
+  date: z.number(),
+  unread: z.boolean(),
+  text: z.string(),
+});
+
+export type ThreadItem = z.infer<typeof threadItem>;
+
 const opened = z.object({
   kind: z.literal("message"),
   id: z.string(),
@@ -124,7 +140,9 @@ const opened = z.object({
   starred: z.boolean(),
   domain: z.string(),
   trusted: z.boolean(),
+  alias: z.string(),
   attachments: z.array(attachment),
+  thread: z.array(threadItem),
 });
 
 export type Opened = z.infer<typeof opened>;
@@ -133,6 +151,20 @@ export const mailApi = rpc({
   "mail.open": {
     input: z.object({ id: z.string(), images: z.boolean() }),
     output: z.discriminatedUnion("kind", [opened, gone]),
+  },
+  "mail.brief": {
+    input: z.object({ id: z.string() }),
+    output: z.discriminatedUnion("kind", [
+      z.object({
+        kind: z.literal("brief"),
+        id: z.string(),
+        subject: z.string(),
+        from: address,
+        text: z.string(),
+        files: z.number(),
+      }),
+      gone,
+    ]),
   },
   "mail.mark": {
     input: z.object({ id: z.string(), unread: z.boolean() }),

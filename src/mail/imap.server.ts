@@ -15,8 +15,8 @@ export type ImapSession = {
     limit: number,
   ) => Promise<{ readonly validity: string; readonly rows: unknown[] }>;
   readonly sources: (box: string, uids: readonly string[]) => Promise<unknown[]>;
-  readonly flag: (box: string, uid: string, flag: string, on: boolean) => Promise<void>;
-  readonly move: (box: string, uid: string, to: string) => Promise<void>;
+  readonly flag: (box: string, uids: readonly string[], flag: string, on: boolean) => Promise<void>;
+  readonly move: (box: string, uids: readonly string[], to: string) => Promise<void>;
   readonly close: () => Promise<void>;
 };
 
@@ -75,19 +75,20 @@ const opener = tag<OpenImap>({
           lock.release();
         }
       },
-      flag: async (box, uid, flag, on) => {
+      flag: async (box, uids, flag, on) => {
         const lock = await client.getMailboxLock(box);
         try {
-          if (on) await client.messageFlagsAdd(uid, [flag], { uid: true });
-          else await client.messageFlagsRemove(uid, [flag], { uid: true });
+          const set = uids.join(",");
+          if (on) await client.messageFlagsAdd(set, [flag], { uid: true });
+          else await client.messageFlagsRemove(set, [flag], { uid: true });
         } finally {
           lock.release();
         }
       },
-      move: async (box, uid, to) => {
+      move: async (box, uids, to) => {
         const lock = await client.getMailboxLock(box);
         try {
-          await client.messageMove(uid, to, { uid: true });
+          await client.messageMove(uids.join(","), to, { uid: true });
         } finally {
           lock.release();
         }
@@ -103,17 +104,20 @@ export const outlookImap = capsule({
   label: "imap",
   config: { host, port, open: opener },
   hooks: {
-    async start({ config, next, signal }) {
+    async start({ config, next, defer }) {
       await next();
       const sessions = new Map<string, Promise<ImapSession>>();
-      signal.addEventListener("abort", () => {
-        for (const session of sessions.values()) {
-          void session.then(
-            (s) => s.close(),
-            () => undefined,
-          );
-        }
+      defer(async () => {
+        const open = [...sessions.values()];
         sessions.clear();
+        await Promise.all(
+          open.map((session) =>
+            session.then(
+              (s) => s.close(),
+              () => undefined,
+            ),
+          ),
+        );
       });
 
       const door = {
@@ -157,14 +161,18 @@ export const outlookImap = capsule({
         flag: (
           input: ImapLogin & {
             readonly box: string;
-            readonly uid: string;
+            readonly uids: readonly string[];
             readonly flag: string;
             readonly on: boolean;
           },
-        ) => door.using(input, (s) => s.flag(input.box, input.uid, input.flag, input.on)),
+        ) => door.using(input, (s) => s.flag(input.box, input.uids, input.flag, input.on)),
         move: (
-          input: ImapLogin & { readonly box: string; readonly uid: string; readonly to: string },
-        ) => door.using(input, (s) => s.move(input.box, input.uid, input.to)),
+          input: ImapLogin & {
+            readonly box: string;
+            readonly uids: readonly string[];
+            readonly to: string;
+          },
+        ) => door.using(input, (s) => s.move(input.box, input.uids, input.to)),
       };
       return door;
     },

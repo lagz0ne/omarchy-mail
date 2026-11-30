@@ -3,7 +3,16 @@ import { createScope } from "@tinkered/core";
 import { expect, test } from "vite-plus/test";
 
 import {
+  accountOrder,
+  setStacked,
+  stacked,
+  look,
+  tryLook,
+  grouping,
+  setGrouping,
   layout,
+  moveAccount,
+  saveOrder,
   leave,
   railOpen,
   saveLayout,
@@ -24,16 +33,16 @@ test("the sidebar opens as it was left, and a toggle is remembered", async () =>
   }).ready;
 
   expect(app.resolve(railOpen)).toBe(false);
-  expect(app.run(toggleRail)).toBe(true);
+  expect(await app.run(toggleRail)).toBe(true);
   expect(kept.get("mail.rail")).toBe("open");
-  expect(app.run(toggleRail)).toBe(false);
+  expect(await app.run(toggleRail)).toBe(false);
   expect(kept.get("mail.rail")).toBe("closed");
   await app.close();
 
   const fresh = await createScope({ capsules: [exits({ file: process.env.TINKER_EXITS }), ui()] })
     .ready;
   expect(fresh.resolve(railOpen)).toBe(true);
-  expect(fresh.run(toggleRail)).toBe(false);
+  expect(await fresh.run(toggleRail)).toBe(false);
   await fresh.close();
 });
 
@@ -72,7 +81,7 @@ test("pane widths are kept; widths stay within their limits", async () => {
     capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })],
   }).ready;
 
-  expect(app.resolve(layout)).toEqual({ rail: 224, list: 400 });
+  expect(app.resolve(layout)).toEqual({ rail: 168, list: 400 });
   expect(app.run(saveLayout, { input: { rail: 999, list: 10.4 } })).toEqual({
     rail: 360,
     list: 260,
@@ -108,4 +117,88 @@ test("leaving goes through the window it was given: away in a new tab, or here",
     .ready;
   expect(bare.run(leave, { input: { url: "/x", away: true } })).toBe("nowhere");
   await bare.close();
+});
+
+test("accounts keep the order they were dragged into; a broken memory is ignored", async () => {
+  const kept = new Map<string, string>([["mail.order", "{nope"]]);
+  const memory = {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+  };
+  const app = await createScope({
+    capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })],
+  }).ready;
+
+  expect(app.resolve(accountOrder)).toEqual([]);
+  expect(app.run(moveAccount, { input: { order: ["b", "a"] } })).toEqual(["b", "a"]);
+  expect(kept.get("mail.order")).toBe("{nope");
+  expect(app.run(saveOrder)).toEqual(["b", "a"]);
+  expect(kept.get("mail.order")).toBe('["b","a"]');
+  await app.close();
+
+  const fresh = await createScope({
+    capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })],
+  }).ready;
+  expect(fresh.resolve(accountOrder)).toEqual(["b", "a"]);
+  await fresh.close();
+});
+
+test("the mail list grouping is remembered; a broken memory falls back to days", async () => {
+  const kept = new Map<string, string>([["mail.group", "fortnight"]]);
+  const memory = {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+  };
+  const app = await createScope({
+    capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })],
+  }).ready;
+
+  expect(app.resolve(grouping)).toBe("day");
+  expect(app.run(setGrouping, { input: { by: "week" } })).toBe("week");
+  expect(kept.get("mail.group")).toBe("week");
+  await app.close();
+
+  const fresh = await createScope({
+    capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })],
+  }).ready;
+  expect(fresh.resolve(grouping)).toBe("week");
+  await fresh.close();
+});
+
+test("trying a look previews it until it is let go", async () => {
+  const app = await createScope({ capsules: [exits({ file: process.env.TINKER_EXITS }), ui()] })
+    .ready;
+
+  expect(app.run(tryLook, { input: { font: "inter" } })).toEqual({
+    theme: "",
+    font: "inter",
+    group: "",
+    stack: "",
+  });
+  expect(app.resolve(look).font).toBe("inter");
+  app.run(tryLook, { input: {} });
+  expect(app.resolve(look)).toEqual({ theme: "", font: "", group: "", stack: "" });
+  await app.close();
+});
+
+test("conversations stack by default; the choice is remembered", async () => {
+  const kept = new Map<string, string>();
+  const memory = {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+  };
+  const app = await createScope({
+    capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })],
+  }).ready;
+
+  expect(app.resolve(stacked)).toBe(true);
+  expect(app.run(setStacked, { input: { on: false } })).toBe(false);
+  expect(kept.get("mail.stack")).toBe("off");
+  await app.close();
+
+  const fresh = await createScope({
+    capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })],
+  }).ready;
+  expect(fresh.resolve(stacked)).toBe(false);
+  await fresh.close();
 });

@@ -17,11 +17,11 @@ export const drag = capsule({
   label: "drag",
   config: { window: host.required, limits, grip, surface },
   hooks: {
-    async start({ config, next, load, run, signal }) {
+    async start({ config, next, load, run, closing }) {
       await next();
       const w = config.window;
       const sizes = load(layout, { role: "state", explain: "The pane widths, while dragged" });
-      const listen = { signal };
+      const listen = { signal: closing };
       let held: { pane: "rail" | "list"; x: number; w: number } | null = null;
 
       w.addEventListener(

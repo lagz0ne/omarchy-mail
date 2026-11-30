@@ -6,7 +6,7 @@ import { mailAction } from "./contract";
 import { outlookImap } from "./imap.server";
 import { checkShape, sendJson } from "./net.server";
 import { refreshed, signedIn } from "./provider.server";
-import type { Folder, Meta } from "./store.server";
+import { addressesOf, type Folder, type Meta } from "./store.server";
 import { throttle } from "./throttle.server";
 
 const login = tag<string>({
@@ -61,8 +61,10 @@ const fetched = z.object({
         .array(z.object({ name: z.string().default(""), address: z.string().default("") }))
         .default([])
         .transform((list) => list[0] ?? { name: "", address: "" }),
+      to: z.array(z.object({ address: z.string().default("") })).default([]),
+      cc: z.array(z.object({ address: z.string().default("") })).default([]),
     })
-    .default({ messageId: "", subject: "", from: { name: "", address: "" } }),
+    .default({ messageId: "", subject: "", from: { name: "", address: "" }, to: [], cc: [] }),
   flags: z.instanceof(Set).default(new Set()),
   bodyStructure: z.object({ type: z.string() }).optional(),
 });
@@ -242,8 +244,8 @@ export const microsoftFolders = operation({
 export const microsoftPull = operation({
   label: "microsoft.pull",
   input: z.object({ access: z.string(), user: z.string(), folder: z.string() }),
-  depends: { imap: outlookImap, throttle, newest, checkShape },
-  run: async ({ imap, throttle, newest, checkShape }, { input }) => {
+  depends: { imap: outlookImap, throttle, newest, checkShape, addressesOf },
+  run: async ({ imap, throttle, newest, checkShape, addressesOf }, { input }) => {
     const box = await throttle.run("microsoft", (signal) =>
       imap.list({
         user: input.user,
@@ -260,7 +262,10 @@ export const microsoftPull = operation({
       )
       .map((m) => ({
         pid: `${input.folder}/${m.uid}`,
-        thread: m.envelope.messageId || `${input.folder}/${m.uid}`,
+        thread: `subj:${m.envelope.subject
+          .replace(/^(\s*(re|fw|fwd|aw|sv|tr)\s*(\[\d+\])?\s*:)+/i, "")
+          .trim()
+          .toLowerCase()}`,
         fromName: m.envelope.from.name || m.envelope.from.address,
         fromAddr: m.envelope.from.address,
         subject: m.envelope.subject,
@@ -269,6 +274,9 @@ export const microsoftPull = operation({
         unread: !m.flags.has("\\Seen"),
         starred: m.flags.has("\\Flagged"),
         attach: m.bodyStructure?.type === "multipart/mixed",
+        rcpt: addressesOf.run({
+          input: [...m.envelope.to, ...m.envelope.cc].map((p) => p.address),
+        }),
       }));
     return { kind: "full" as const, rows, removed: [], cursor: box.validity };
   },
@@ -319,23 +327,36 @@ export const microsoftRaws = operation({
   },
 });
 
+const placesBy = operation({
+  label: "microsoft.places",
+  input: z.array(z.string()),
+  depends: { placeOf },
+  run: ({ placeOf }, { input }) => {
+    const boxes = new Map<string, string[]>();
+    for (const pid of input) {
+      const { box, uid } = placeOf.run({ input: pid });
+      boxes.set(box, [...(boxes.get(box) ?? []), uid]);
+    }
+    return [...boxes].map(([box, uids]) => ({ box, uids }));
+  },
+});
+
 export const microsoftMark = operation({
   label: "microsoft.mark",
-  input: z.object({ access: z.string(), user: z.string(), pid: z.string(), unread: z.boolean() }),
-  depends: { imap: outlookImap, throttle, placeOf },
-  run: async ({ imap, throttle, placeOf }, { input }) => {
-    const { box, uid } = placeOf.run({ input: input.pid });
-    await throttle.run("microsoft", (signal) =>
-      imap.flag({
-        user: input.user,
-        access: input.access,
-        box,
-        uid,
-        flag: "\\Seen",
-        on: !input.unread,
-        signal,
-      }),
-    );
+  input: z.object({
+    access: z.string(),
+    user: z.string(),
+    pids: z.array(z.string()),
+    unread: z.boolean(),
+  }),
+  depends: { imap: outlookImap, throttle, placesBy },
+  run: async ({ imap, throttle, placesBy }, { input }) => {
+    const login = { user: input.user, access: input.access };
+    for (const { box, uids } of placesBy.run({ input: input.pids })) {
+      await throttle.run("microsoft", (signal) =>
+        imap.flag({ ...login, box, uids, flag: "\\Seen", on: !input.unread, signal }),
+      );
+    }
   },
 });
 
@@ -344,27 +365,32 @@ export const microsoftAct = operation({
   input: z.object({
     access: z.string(),
     user: z.string(),
-    pid: z.string(),
+    pids: z.array(z.string()),
     action: mailAction,
     to: z.string().optional(),
     places: z.record(z.string(), z.string()),
   }),
-  depends: { imap: outlookImap, throttle, placeOf },
-  run: async ({ imap, throttle, placeOf }, { input }) => {
-    const { box, uid } = placeOf.run({ input: input.pid });
+  depends: { imap: outlookImap, throttle, placesBy },
+  run: async ({ imap, throttle, placesBy }, { input }) => {
     const login = { user: input.user, access: input.access };
+    const groups = placesBy.run({ input: input.pids });
     if (input.action === "star" || input.action === "unstar") {
       const on = input.action === "star";
-      await throttle.run("microsoft", (signal) =>
-        imap.flag({ ...login, box, uid, flag: "\\Flagged", on, signal }),
-      );
+      for (const { box, uids } of groups) {
+        await throttle.run("microsoft", (signal) =>
+          imap.flag({ ...login, box, uids, flag: "\\Flagged", on, signal }),
+        );
+      }
       return "done" as const;
     }
 
     const to = input.action === "move" ? input.to : input.places[input.action];
-    if (!to || to === box) return "unsupported" as const;
+    const moving = groups.filter((g) => g.box !== to);
+    if (!to || moving.length === 0) return "unsupported" as const;
 
-    await throttle.run("microsoft", (signal) => imap.move({ ...login, box, uid, to, signal }));
+    for (const { box, uids } of moving) {
+      await throttle.run("microsoft", (signal) => imap.move({ ...login, box, uids, to, signal }));
+    }
     return "done" as const;
   },
 });

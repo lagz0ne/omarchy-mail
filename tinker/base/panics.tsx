@@ -3,7 +3,7 @@ export function ErrorDetails({ error, dev }: { error: unknown; dev: boolean }) {
   const detail = dev ? (error instanceof Error ? error.message : String(error)) : undefined;
 
   return (
-    <main>
+    <main data-ui="error">
       <h1>Something went wrong</h1>
       {detail !== undefined && <pre>{detail}</pre>}
     </main>

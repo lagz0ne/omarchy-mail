@@ -4,6 +4,7 @@ import { z } from "zod";
 import { beginSignIn, finishSignIn } from "./auth.server";
 import { origin } from "./config.server";
 import { provider } from "./contract";
+import { faceRoute } from "./face.server";
 import { net } from "./net.server";
 import { sourceOf, splitId } from "./ops.server";
 import { attachmentOf, proxyLink } from "./render.server";
@@ -170,4 +171,5 @@ export const mailRoutes = {
   "GET /api/att/{id}/cid/{cid}": cidRoute,
   "GET /api/att/{id}/{part}": attachmentRoute,
   "GET /api/img": imageRoute,
+  "GET /api/face/{address}": faceRoute,
 } as const;

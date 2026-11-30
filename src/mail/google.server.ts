@@ -5,7 +5,7 @@ import { clients, origin } from "./config.server";
 import { mailAction, type MailAction } from "./contract";
 import { checkShape, send, sendJson } from "./net.server";
 import { type Pulled, pullInput, refreshed, signedIn } from "./provider.server";
-import type { Folder, Meta } from "./store.server";
+import { addressesOf, type Folder, type Meta } from "./store.server";
 
 const authorize = tag<string>({
   label: "google.authorize",
@@ -175,7 +175,25 @@ const gmailMeta = z.object({
   id: z.string(),
   threadId: z.string(),
   labelIds: z.array(z.string()).default([]),
-  snippet: z.string().default(""),
+  snippet: z
+    .string()
+    .default("")
+    .transform((text) =>
+      text.replaceAll(/&(#\d+|#x[\da-f]+|amp|quot|lt|gt|apos|nbsp);/gi, (all, code: string) => {
+        const named: Record<string, string> = {
+          amp: "&",
+          quot: '"',
+          lt: "<",
+          gt: ">",
+          apos: "'",
+          nbsp: " ",
+        };
+        const low = code.toLowerCase();
+        if (low.startsWith("#x")) return String.fromCodePoint(parseInt(low.slice(2), 16));
+        if (low.startsWith("#")) return String.fromCodePoint(Number(low.slice(1)));
+        return named[low] ?? all;
+      }),
+    ),
   internalDate: z.string(),
   payload: z.object({ mimeType: z.string().default(""), headers: z.array(header).default([]) }),
 });
@@ -194,10 +212,14 @@ export const splitFrom = operation({
 const googleMeta = operation({
   label: "google.meta",
   input: z.object({ access: z.string(), pid: z.string(), label: z.string() }),
-  depends: { send, splitFrom, api, checkShape },
-  run: async ({ send, splitFrom, api, checkShape }, { input }): Promise<Meta | null> => {
+  depends: { send, splitFrom, addressesOf, api, checkShape },
+  run: async (
+    { send, splitFrom, addressesOf, api, checkShape },
+    { input },
+  ): Promise<Meta | null> => {
     const url = new URL(`${api}/messages/${input.pid}`);
-    url.search = "format=metadata&metadataHeaders=From&metadataHeaders=Subject";
+    url.search =
+      "format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=To&metadataHeaders=Cc";
     const res = await send.run({ input: { url: url.href, token: input.access } });
     if (res.status === 404) return null;
 
@@ -224,6 +246,7 @@ const googleMeta = operation({
       unread: m.labelIds.includes("UNREAD"),
       starred: m.labelIds.includes("STARRED"),
       attach: m.payload.mimeType === "multipart/mixed",
+      rcpt: addressesOf.run({ input: [head.get("to") ?? "", head.get("cc") ?? ""] }),
     };
   },
 });
@@ -387,20 +410,39 @@ export const googleRaws = operation({
   },
 });
 
+const batchMax = tag<number>({ label: "google.batchMax", default: 1000 });
+
+const batchModify = operation({
+  label: "google.batchModify",
+  input: z.object({
+    access: z.string(),
+    pids: z.array(z.string()),
+    add: z.array(z.string()),
+    remove: z.array(z.string()),
+  }),
+  depends: { sendJson, api, batchMax },
+  run: async ({ sendJson, api, batchMax }, { input }) => {
+    for (let at = 0; at < input.pids.length; at += batchMax) {
+      const json = {
+        ids: input.pids.slice(at, at + batchMax),
+        addLabelIds: input.add,
+        removeLabelIds: input.remove,
+      };
+      await sendJson.run({
+        input: { url: `${api}/messages/batchModify`, method: "POST", token: input.access, json },
+      });
+    }
+  },
+});
+
 export const googleMark = operation({
   label: "google.mark",
-  input: z.object({ access: z.string(), pid: z.string(), unread: z.boolean() }),
-  depends: { sendJson, api },
-  run: async ({ sendJson, api }, { input }) => {
-    const change = { [input.unread ? "addLabelIds" : "removeLabelIds"]: ["UNREAD"] };
-    await sendJson.run({
-      input: {
-        url: `${api}/messages/${input.pid}/modify`,
-        method: "POST",
-        token: input.access,
-        json: change,
-      },
-    });
+  input: z.object({ access: z.string(), pids: z.array(z.string()), unread: z.boolean() }),
+  depends: { batchModify },
+  run: async ({ batchModify }, { input }) => {
+    const labels = ["UNREAD"];
+    const change = input.unread ? { add: labels, remove: [] } : { add: [], remove: labels };
+    await batchModify.run({ input: { access: input.access, pids: input.pids, ...change } });
   },
 });
 
@@ -453,11 +495,12 @@ export const googleFolderPull = operation({
 });
 
 const labelChanges = tag<
-  Readonly<Record<Exclude<MailAction, "trash" | "move">, { add: string[]; remove: string[] }>>
+  Readonly<Record<Exclude<MailAction, "move">, { add: string[]; remove: string[] }>>
 >({
   label: "google.labelChanges",
   default: {
     archive: { add: [], remove: ["INBOX"] },
+    trash: { add: ["TRASH"], remove: [] },
     spam: { add: ["SPAM"], remove: ["INBOX"] },
     inbox: { add: ["INBOX"], remove: ["SPAM", "TRASH"] },
     star: { add: ["STARRED"], remove: [] },
@@ -469,26 +512,18 @@ export const googleAct = operation({
   label: "google.act",
   input: z.object({
     access: z.string(),
-    pid: z.string(),
+    pids: z.array(z.string()),
     action: mailAction,
     from: z.string(),
     to: z.string().optional(),
   }),
-  depends: { sendJson, api, labelChanges },
-  run: async ({ sendJson, api, labelChanges }, { input }) => {
-    const at = `${api}/messages/${input.pid}`;
-    const token = input.access;
-    if (input.action === "trash") {
-      await sendJson.run({ input: { url: `${at}/trash`, method: "POST", token } });
-      return "done" as const;
-    }
-
+  depends: { batchModify, labelChanges },
+  run: async ({ batchModify, labelChanges }, { input }) => {
     const change =
       input.action === "move"
         ? { add: input.to ? [input.to] : [], remove: [input.from] }
         : labelChanges[input.action];
-    const json = { addLabelIds: change.add, removeLabelIds: change.remove };
-    await sendJson.run({ input: { url: `${at}/modify`, method: "POST", token, json } });
+    await batchModify.run({ input: { access: input.access, pids: input.pids, ...change } });
     return "done" as const;
   },
 });

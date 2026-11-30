@@ -27,6 +27,7 @@ import {
   meta,
   applySync,
   boxOf,
+  flagMessage,
   listAccounts,
   missingSources,
   noteSync,
@@ -67,13 +68,13 @@ export const markBy = operation({
     provider,
     access: z.string(),
     user: z.string(),
-    pid: z.string(),
+    pids: z.array(z.string()),
     unread: z.boolean(),
   }),
   depends: { googleMark, microsoftMark },
   run: async ({ googleMark, microsoftMark }, { input }) => {
-    const { access, user, pid, unread } = input;
-    const call = { input: { access, user, pid, unread } };
+    const { access, user, pids, unread } = input;
+    const call = { input: { access, user, pids, unread } };
     await (input.provider === "google" ? googleMark.run(call) : microsoftMark.run(call));
   },
 });
@@ -84,7 +85,7 @@ export const actBy = operation({
     provider,
     access: z.string(),
     user: z.string(),
-    pid: z.string(),
+    pids: z.array(z.string()),
     action: mailAction,
     from: z.string(),
     to: z.string().optional(),
@@ -232,26 +233,40 @@ const priorities = tag<Readonly<Record<"view" | "inbox" | "ahead", number>>>({
   default: { view: 0, inbox: 1, ahead: 2 },
 });
 
+const keepOnClose = tag<readonly string[]>({ label: "sync.keepOnClose", default: ["mark"] });
+
 const task = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("inbox"), account: z.string() }),
   z.object({ kind: z.literal("box"), account: z.string(), folder: z.string() }),
   z.object({ kind: z.literal("ahead"), account: z.string() }),
+  z.object({
+    kind: z.literal("mark"),
+    account: z.string(),
+    pids: z.array(z.string()),
+    unread: z.boolean(),
+  }),
 ]);
 
 export const queueTask = operation({
   label: "sync.queue",
   input: z.object({ task, priority: z.enum(["view", "inbox", "ahead"]) }),
-  depends: { listAccounts, throttle, priorities },
-  run: ({ listAccounts, throttle, priorities }, { input }) => {
+  depends: { listAccounts, throttle, priorities, keepOnClose },
+  run: ({ listAccounts, throttle, priorities, keepOnClose }, { input }) => {
     const owner = listAccounts.run().find((a) => a.id === input.task.account);
     if (!owner) return "gone" as const;
 
-    const where = input.task.kind === "box" ? `:${input.task.folder}` : "";
+    const where =
+      input.task.kind === "box"
+        ? `:${input.task.folder}`
+        : input.task.kind === "mark"
+          ? `:${input.task.pids.join(",")}:${input.task.unread ? 1 : 0}`
+          : "";
     return throttle.enqueue({
       key: `${input.task.kind}:${owner.id}${where}`,
       family: owner.provider,
       priority: priorities[input.priority],
       task: input.task,
+      keep: keepOnClose.includes(input.task.kind),
     });
   },
 });
@@ -339,6 +354,32 @@ const fetchAhead = operation({
   },
 });
 
+export const markRemote = operation({
+  label: "sync.markRemote",
+  input: z.object({ account: z.string(), pids: z.array(z.string()), unread: z.boolean() }),
+  depends: { listAccounts, accessToken, markBy, flagMessage, invalidate: mailBoard.invalidate },
+  run: async (deps, { input }) => {
+    const owner = deps.listAccounts.run().find((a) => a.id === input.account);
+    if (!owner) return "gone";
+
+    const done = await deps.accessToken
+      .run({ input: { account: owner.id, provider: owner.provider } })
+      .then((access) =>
+        deps.markBy.settle({
+          input: { ...input, provider: owner.provider, access, user: owner.email },
+        }),
+      )
+      .catch(() => null);
+    if (done?.status === "success") return "";
+
+    for (const pid of input.pids) {
+      deps.flagMessage.run({ input: { account: input.account, pid, unread: !input.unread } });
+    }
+    await deps.invalidate.run({ input: { messages: {} } });
+    return "failed";
+  },
+});
+
 export const runJob = operation({
   label: "sync.job",
   input: z.custom<Job>(),
@@ -346,6 +387,7 @@ export const runJob = operation({
     syncInbox,
     syncBox,
     fetchAhead,
+    markRemote,
     throttle,
     status: syncing.controller,
     invalidate: mailBoard.invalidate,
@@ -363,6 +405,8 @@ export const runJob = operation({
           return "";
         case "ahead":
           return await deps.fetchAhead.run({ input: job });
+        case "mark":
+          return await deps.markRemote.run({ input: job });
       }
     } finally {
       deps.status.set({ busy: deps.throttle.size() > 1, at: clock.currentTimeMillis() });

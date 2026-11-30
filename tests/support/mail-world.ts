@@ -1,13 +1,16 @@
 import { exits } from "@tinkered/cli/test";
-import { createScope } from "@tinkered/core";
+import { createScope, type Tag } from "@tinkered/core";
 import { makeTestClock, memory } from "@tinkered/core/testing";
+import { z } from "zod";
 
 import { routes } from "~/components/requests/index.server";
 
+import { launcher } from "@/app/launcher.server";
 import { mail } from "@/mail";
 import { outlookImap, type OpenImap } from "@/mail/imap.server";
 import { mailServer } from "@/mail/index.server";
 import { keyring, type SecretStore } from "@/mail/keyring.server";
+import { mcpRoutes } from "@/mail/mcp.server";
 import { backoff, net, type Http } from "@/mail/net.server";
 import { type Note, notifier } from "@/mail/notify.server";
 import { mailLoads, mailOps } from "@/mail/ops.server";
@@ -34,7 +37,7 @@ export const mime = [
   "Content-Type: text/html; charset=utf-8",
   "",
   '<p onclick="steal()">Hi <b>there</b></p><script>alert(1)</script>',
-  '<img src="cid:logo@x"><img src="https://img.example/a.png"><a href="https://x.org">link</a>',
+  '<img src="cid:logo@x"><img src="https://img.example/a.png" width="600" height="200" alt="Banner"><img src="https://t.example/p.gif" width="1" height="1"><a href="https://x.org">link</a>',
   "--rel",
   "Content-Type: image/png",
   "Content-ID: <logo@x>",
@@ -67,7 +70,7 @@ const gmeta = (id: string, labels: string[]) =>
     id,
     threadId: `t-${id}`,
     labelIds: labels,
-    snippet: `snippet ${id}`,
+    snippet: `snippet ${id} it&#39;s &amp; more`,
     internalDate: String(Date.UTC(2026, 10, 20) + Number(id.slice(1)) * 1000),
     payload: {
       mimeType: id === "m1" ? "multipart/mixed" : "text/plain",
@@ -92,6 +95,8 @@ export type World = {
   logs: { message: string; attributes: Record<string, unknown> }[];
   notes: Note[];
   extra: number;
+  window: boolean;
+  commands: string[];
 };
 
 type Fake = [
@@ -228,7 +233,10 @@ const fakes: Fake[] = [
       }),
   ],
   [at("gmail.googleapis.com", `${gmail}/history`), historyPage],
-  [at("gmail.googleapis.com", /\/modify$/), (world) => json({}, world.markFails ? 500 : 200)],
+  [
+    at("gmail.googleapis.com", /\/(modify|batchModify)$/),
+    (world) => json({}, world.markFails ? 500 : 200),
+  ],
   [at("gmail.googleapis.com", /\/trash$/), () => json({})],
   [at("gmail.googleapis.com", /\/messages\/\w+$/), (_w, url) => gmailMessage(url)],
   [at("login.microsoftonline.com"), microsoftTokens],
@@ -237,13 +245,32 @@ const fakes: Fake[] = [
     () => new Response(new Uint8Array([137, 80]), { headers: { "content-type": "image/png" } }),
   ],
   [at("img.example"), () => new Response("<html>", { headers: { "content-type": "text/html" } })],
+  [
+    at("shop.example", "/"),
+    () =>
+      new Response(
+        `<html><head><link rel="shortcut icon" href="/i.png" sizes="32x32"><link rel=stylesheet href=/s.css><link rel="mask-icon" href="/m.svg"></head></html>`,
+        { headers: { "content-type": "text/html" } },
+      ),
+  ],
+  [
+    at("shop.example", "/i.png"),
+    () => new Response(new Uint8Array(100).fill(7), { headers: { "content-type": "image/png" } }),
+  ],
 ];
+
+const batchBody = z.object({
+  ids: z.array(z.string()),
+  addLabelIds: z.array(z.string()),
+  removeLabelIds: z.array(z.string()),
+});
 
 export async function boot(
   options: {
     clients?: "both" | "none";
     syncEvery?: number;
     clock?: ReturnType<typeof makeTestClock>;
+    tags?: readonly Tag.Binding<unknown>[];
   } = {},
 ) {
   const world: World = {
@@ -260,6 +287,8 @@ export async function boot(
     logs: [],
     notes: [],
     extra: 0,
+    window: false,
+    commands: [],
   };
   const kept = new Map<string, string>();
   const http: Http = async (request) => {
@@ -332,12 +361,12 @@ export async function boot(
           : uids.filter((uid) => rowsIn(box).some((r) => String(r.uid) === uid));
         return known.map((uid) => ({ uid: Number(uid), source: new TextEncoder().encode(plain) }));
       },
-      flag: async (box, uid, flag, on) => {
+      flag: async (box, uids, flag, on) => {
         const what = flag === "\\Seen" ? "flag" : "flagged";
-        world.imap.push(`${what}:${uid}:${on}${where(box)}`);
+        world.imap.push(`${what}:${uids.join(",")}:${on}${where(box)}`);
       },
-      move: async (box, uid, to) => {
-        world.imap.push(`move:${uid}${where(box)}>${to}`);
+      move: async (box, uids, to) => {
+        world.imap.push(`move:${uids.join(",")}${where(box)}>${to}`);
       },
       close: async () => {
         usable = false;
@@ -353,7 +382,7 @@ export async function boot(
       : { google: { id: "g-id", secret: "g-secret" }, microsoft: { id: "m-id" } };
   const server = await createScope({
     clock: options.clock,
-    tags: [backoff(1)],
+    tags: [backoff(1), ...(options.tags ?? [])],
     observe: {
       log: (entry) =>
         void world.logs.push({ message: entry.message, attributes: entry.attributes }),
@@ -366,6 +395,21 @@ export async function boot(
       keyring({ store: secrets }),
       outlookImap({ open }),
       notifier({ send: async (note) => void world.notes.push(note) }),
+      launcher({
+        origin,
+        profileDir: "/tmp/mail-window",
+        run: async (argv) => {
+          world.commands.push(argv.join(" "));
+          if (argv[0] === "hyprctl" && argv[1] === "clients") {
+            const out = world.window
+              ? [{ class: "chrome-127.0.0.1__-OmarchyMail", address: "0xabc" }]
+              : [];
+            return { code: 0, out: JSON.stringify(out) };
+          }
+          return { code: argv[0] === "which" && argv[1] !== "chromium" ? 1 : 0, out: "" };
+        },
+        spawn: (argv) => void world.commands.push(`spawn ${argv[0]} ${argv[1]}`),
+      }),
       mailServer({
         clients,
         origin,
@@ -374,7 +418,7 @@ export async function boot(
       }),
       mail.board({ serve: true, load: mailLoads }),
       mail.api({ implement: mailOps }),
-      routes({ stop: stop.signal, table: mailRoutes }),
+      routes({ stop: stop.signal, table: { ...mailRoutes, ...mcpRoutes } }),
       memory.server({ services: [mail.board, mail.api] }),
     ],
   }).ready;
@@ -388,8 +432,8 @@ export async function boot(
   }).ready;
 
   const fetchRoute = server.resolve(routes).fetch;
-  const get = async (path: string) => {
-    const reply = await fetchRoute(new Request(new URL(path, origin)), server);
+  const get = async (path: string, init?: RequestInit) => {
+    const reply = await fetchRoute(new Request(new URL(path, origin), init), server);
     if (!reply) throw new Error(`no route: ${path}`);
     return reply;
   };
@@ -411,7 +455,14 @@ export async function boot(
     await server.close();
   };
 
-  return { world, kept, server, tab, get, signIn, close };
+  const batches = async () =>
+    Promise.all(
+      world.requests
+        .filter((r) => r.url.endsWith("/messages/batchModify"))
+        .map(async (r) => batchBody.parse(await r.clone().json())),
+    );
+
+  return { world, kept, server, tab, get, signIn, close, batches };
 }
 
 export async function until(ok: () => boolean, ms = 3000) {

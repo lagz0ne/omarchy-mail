@@ -169,3 +169,19 @@ test("jobs wait while their family is paused", async () => {
   expect(Date.now() - t0).toBeGreaterThanOrEqual(100);
   await app.close();
 });
+
+test("a graceful close runs the kept jobs still queued, and drops the rest", async () => {
+  done.length = 0;
+  const app = await queue();
+  const limiter = app.resolve(throttle);
+  gates.set("busy", Promise.withResolvers());
+  limiter.enqueue({ key: "busy", family: "google", priority: 0, task: null });
+  await until(() => limiter.jobs().running.includes("busy"));
+  limiter.enqueue({ key: "sync", family: "google", priority: 1, task: null });
+  limiter.enqueue({ key: "mark", family: "google", priority: 2, task: null, keep: true });
+
+  const closed = app.close({ graceful: true });
+  gates.get("busy")?.resolve();
+  expect((await closed).status).toBe("success");
+  expect(done.toSorted()).toEqual(["busy", "mark"]);
+});

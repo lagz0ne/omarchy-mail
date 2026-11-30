@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export function Icon({ children, size = 16 }: { children: ReactNode; size?: number }) {
+export function Icon({ children, size = 14 }: { children: ReactNode; size?: number }) {
   return (
     <svg
       className="icon"
@@ -9,7 +9,7 @@ export function Icon({ children, size = 16 }: { children: ReactNode; size?: numb
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.75}
+      strokeWidth={1.6}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -166,7 +166,7 @@ export function ImageIcon() {
 
 export function ClipIcon() {
   return (
-    <Icon size={13}>
+    <Icon size={12}>
       <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
     </Icon>
   );
@@ -192,8 +192,16 @@ export function PlusIcon() {
 
 export function ChevronIcon({ open }: { open: boolean }) {
   return (
-    <Icon size={12}>
+    <Icon size={11}>
       <path d={open ? "m6 9 6 6 6-6" : "m9 6 6 6-6 6"} />
+    </Icon>
+  );
+}
+
+export function StepIcon({ back }: { back: boolean }) {
+  return (
+    <Icon size={12}>
+      <path d={back ? "m15 6-6 6 6 6" : "m9 6 6 6-6 6"} />
     </Icon>
   );
 }
@@ -223,6 +231,40 @@ export function SwatchIcon() {
       <circle cx="8.5" cy="7.5" r="1.5" />
       <circle cx="6.5" cy="12.5" r="1.5" />
       <path d="M12 2a10 10 0 0 0 0 20c1 0 2-.8 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.3A4.7 4.7 0 0 0 22 10.7C22 5.9 17.5 2 12 2z" />
+    </Icon>
+  );
+}
+
+export function WideIcon({ on }: { on: boolean }) {
+  return (
+    <Icon>
+      <path
+        d={
+          on ? "M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" : "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"
+        }
+      />
+    </Icon>
+  );
+}
+
+export function TypeIcon() {
+  return (
+    <Icon>
+      <path d="M4 7V4h16v3" />
+      <path d="M9 20h6" />
+      <path d="M12 4v16" />
+    </Icon>
+  );
+}
+
+export function GroupIcon() {
+  return (
+    <Icon>
+      <path d="M3 5h6" />
+      <path d="M7 9h14" />
+      <path d="M7 13h14" />
+      <path d="M3 17h6" />
+      <path d="M7 21h14" />
     </Icon>
   );
 }
