@@ -33,6 +33,12 @@ jobs:
       - run: bun run build:server
       - run: bun install --frozen-lockfile
         working-directory: desktop
+      - name: OAuth clients from secrets
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          MICROSOFT_CLIENT_ID: ${{ secrets.MICROSOFT_CLIENT_ID }}
+        run: bun -e 'const keys = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "MICROSOFT_CLIENT_ID"]; const set = Object.fromEntries(keys.filter((k) => process.env[k]).map((k) => [k, process.env[k]])); await Bun.write("desktop/oauth.json", JSON.stringify(set)); console.log("oauth.json keys:", Object.keys(set).join(", ") || "none")'
       - run: bunx electron-builder --dir --publish never
         working-directory: desktop
         env:

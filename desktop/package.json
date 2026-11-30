@@ -5,16 +5,33 @@
   "description": "Mail",
   "author": "lagz0ne",
   "main": "main.cjs",
-  "trustedDependencies": ["electron"],
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
   "build": {
     "appId": "io.github.lagz0ne.omarchymail",
     "productName": "Mail",
-    "files": ["main.cjs"],
-    "extraResources": [{
-      "from": "../dist",
-      "to": ".",
-      "filter": ["server", "server.exe"]
-    }],
+    "files": [
+      "main.cjs"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist",
+        "to": ".",
+        "filter": [
+          "server",
+          "server.exe"
+        ]
+      },
+      {
+        "from": ".",
+        "to": ".",
+        "filter": [
+          "oauth.json"
+        ]
+      }
+    ],
     "linux": {
       "target": "dir"
     },
@@ -26,8 +43,7 @@
       "target": "dir"
     }
   },
-  "devDependencies": {
-    "electron": "^45.5.0",
-    "electron-builder": "^26.18.0"
-  }
+  "trustedDependencies": [
+    "electron"
+  ]
 }

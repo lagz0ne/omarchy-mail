@@ -13,10 +13,16 @@ const exe = {
 
 const shot = join(import.meta.dir, `smoke-${process.platform}.png`);
 const started = performance.now();
+
 const child = Bun.spawn(exe, {
   env: { ...process.env, MAIL_SMOKE: shot, LOG_LEVEL: process.env.LOG_LEVEL ?? "40" },
   stdio: ["ignore", "inherit", "inherit"],
 });
+
 const code = await child.exited;
-console.log(`smoke: ${process.platform} exit ${code} after ${Math.round(performance.now() - started)}ms, screenshot ${shot}`);
+
+console.log(
+  `smoke: ${process.platform} exit ${code} after ${Math.round(performance.now() - started)}ms, screenshot ${shot}`,
+);
+
 process.exit(code);

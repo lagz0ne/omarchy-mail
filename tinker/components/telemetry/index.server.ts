@@ -29,6 +29,14 @@ const sends = {
   console: consoleOutput,
 } as const;
 
+/** On this thread the URLs may be absent: then the records stay on the console and go nowhere else. */
+const local = {
+  service: telemetryService.required,
+  tracesUrl: tracesUrl.optional,
+  logsUrl: logsUrl.optional,
+  console: consoleOutput,
+} as const;
+
 const records = { level: logLevel, history: spanHistory, origin: telemetryOrigin } as const;
 
 /**
@@ -40,7 +48,7 @@ const records = { level: logLevel, history: spanHistory, origin: telemetryOrigin
 export const telemetry = {
   server: capsule({
     label: "telemetry",
-    config: { ...sends, ...records },
+    config: { ...local, ...records },
     tags: [telemetrySide("server"), routes.ns({ op: telemetryRoute, ns: quiet })],
     exports: { route: telemetryRoute },
     hooks: queueSink,

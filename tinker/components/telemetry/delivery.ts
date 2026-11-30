@@ -15,13 +15,10 @@ export const delivery = resource({
     logsUrl: logsUrl.optional,
     backend: httpBackend,
   },
-  factory: ({ side, service, tracesUrl, logsUrl, backend }, ctx) => {
+  factory: ({ side, service, tracesUrl, logsUrl, backend }) => {
     let traces: URL | undefined;
     let logs: URL | undefined;
-    if (side !== "browser") {
-      if (!tracesUrl.present) return ctx.raise("MissingTag", { label: "telemetry.tracesUrl" });
-      if (!logsUrl.present) return ctx.raise("MissingTag", { label: "telemetry.logsUrl" });
-
+    if (side !== "browser" && tracesUrl.present && logsUrl.present) {
       traces = tracesUrl.value;
       logs = new URL(logsUrl.value);
       logs.searchParams.set("_time_field", "time");
@@ -47,6 +44,8 @@ export const delivery = resource({
               contentType: "application/json",
             },
           ];
+        } else if (!traces || !logs) {
+          return { traces: true, logs: true };
         } else {
           const groups = ["server", "browser", "ssr", "worker"].flatMap((side) => {
             const spans = records
@@ -69,12 +68,12 @@ export const delivery = resource({
             .map((record) => record.json);
           batches = [
             {
-              url: traces!.href,
+              url: traces.href,
               body: groups.length ? `{"resourceSpans":[${groups.join(",")}]}` : undefined,
               contentType: "application/json",
             },
             {
-              url: logs!.href,
+              url: logs.href,
               body: lines.length ? lines.join("\n") : undefined,
               contentType: "application/stream+json",
             },
