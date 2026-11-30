@@ -2,7 +2,7 @@ import { operation, tag } from "@tinkered/core";
 import { z } from "zod";
 
 import { accessToken, forgetTokens } from "./auth.server";
-import { mailAction, mailApi, mailBoard } from "./contract";
+import { mailAction, mailApi, mailBoard, provider } from "./contract";
 import { briefOf, renderMessage } from "./render.server";
 import { keepSource } from "./source.server";
 import {
@@ -64,7 +64,7 @@ export const sourceOf = operation({
   label: "mail.source",
   input: z.object({
     account: z.string(),
-    provider: z.enum(["google", "microsoft"]),
+    provider,
     user: z.string(),
     pid: z.string(),
   }),
@@ -257,7 +257,7 @@ const actGroup = operation({
   label: "mail.act.group",
   input: z.object({
     account: z.string(),
-    provider: z.enum(["google", "microsoft"]),
+    provider,
     user: z.string(),
     pids: z.array(z.string()),
     from: z.string(),

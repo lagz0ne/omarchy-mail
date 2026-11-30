@@ -12,14 +12,7 @@ import {
   googleRaw,
   googleRaws,
 } from "./google.server";
-import {
-  microsoftFolders,
-  microsoftMark,
-  microsoftPull,
-  microsoftAct,
-  microsoftRaw,
-  microsoftRaws,
-} from "./microsoft.server";
+import { imapAct, imapFolderList, imapMark, imapPull, imapRaw, imapRaws } from "./imapmail.server";
 import { announce } from "./notify.server";
 import type { Pulled } from "./provider.server";
 import { keepSource } from "./source.server";
@@ -45,20 +38,24 @@ const pullBy = operation({
     user: z.string(),
     cursor: z.string().nullable(),
   }),
-  depends: { googlePull, microsoftPull },
-  run: async ({ googlePull, microsoftPull }, { input }): Promise<Pulled> =>
-    input.provider === "google"
-      ? googlePull.run({ input: { access: input.access, cursor: input.cursor } })
-      : microsoftPull.run({ input: { access: input.access, user: input.user, folder: "INBOX" } }),
+  depends: { googlePull, imapPull },
+  run: async ({ googlePull, imapPull }, { input }): Promise<Pulled> => {
+    const { provider, access, user } = input;
+    if (provider === "google") return googlePull.run({ input: { access, cursor: input.cursor } });
+
+    return imapPull.run({ input: { provider, access, user, folder: "INBOX" } });
+  },
 });
 
 export const rawBy = operation({
   label: "sync.rawBy",
   input: z.object({ provider, access: z.string(), user: z.string(), pid: z.string() }),
-  depends: { googleRaw, microsoftRaw },
-  run: async ({ googleRaw, microsoftRaw }, { input }) => {
-    const call = { input: { access: input.access, user: input.user, pid: input.pid } };
-    return input.provider === "google" ? googleRaw.run(call) : microsoftRaw.run(call);
+  depends: { googleRaw, imapRaw },
+  run: async ({ googleRaw, imapRaw }, { input }) => {
+    const { provider, access, user, pid } = input;
+    if (provider === "google") return googleRaw.run({ input: { access, pid } });
+
+    return imapRaw.run({ input: { provider, access, user, pid } });
   },
 });
 
@@ -71,11 +68,11 @@ export const markBy = operation({
     pids: z.array(z.string()),
     unread: z.boolean(),
   }),
-  depends: { googleMark, microsoftMark },
-  run: async ({ googleMark, microsoftMark }, { input }) => {
-    const { access, user, pids, unread } = input;
-    const call = { input: { access, user, pids, unread } };
-    await (input.provider === "google" ? googleMark.run(call) : microsoftMark.run(call));
+  depends: { googleMark, imapMark },
+  run: async ({ googleMark, imapMark }, { input }) => {
+    const { provider, access, user, pids, unread } = input;
+    if (provider === "google") await googleMark.run({ input: { access, pids, unread } });
+    else await imapMark.run({ input: { provider, access, user, pids, unread } });
   },
 });
 
@@ -91,9 +88,13 @@ export const actBy = operation({
     to: z.string().optional(),
     places: z.record(z.string(), z.string()),
   }),
-  depends: { googleAct, microsoftAct },
-  run: async ({ googleAct, microsoftAct }, { input }) =>
-    input.provider === "google" ? googleAct.run({ input }) : microsoftAct.run({ input }),
+  depends: { googleAct, imapAct },
+  run: async ({ googleAct, imapAct }, { input }) => {
+    const { provider } = input;
+    if (provider === "google") return googleAct.run({ input });
+
+    return imapAct.run({ input: { ...input, provider } });
+  },
 });
 
 const keepPull = operation({
@@ -132,21 +133,25 @@ const keepPull = operation({
 const foldersBy = operation({
   label: "sync.foldersBy",
   input: z.object({ provider, access: z.string(), user: z.string() }),
-  depends: { googleFolders, microsoftFolders },
-  run: async ({ googleFolders, microsoftFolders }, { input }) =>
-    input.provider === "google"
-      ? googleFolders.run({ input: { access: input.access } })
-      : microsoftFolders.run({ input: { access: input.access, user: input.user } }),
+  depends: { googleFolders, imapFolderList },
+  run: async ({ googleFolders, imapFolderList }, { input }) => {
+    const { provider, access, user } = input;
+    if (provider === "google") return googleFolders.run({ input: { access } });
+
+    return imapFolderList.run({ input: { provider, access, user } });
+  },
 });
 
 const folderPullBy = operation({
   label: "sync.folderPullBy",
   input: z.object({ provider, access: z.string(), user: z.string(), folder: z.string() }),
-  depends: { googleFolderPull, microsoftPull },
-  run: async ({ googleFolderPull, microsoftPull }, { input }) =>
-    input.provider === "google"
-      ? googleFolderPull.run({ input: { access: input.access, folder: input.folder } })
-      : (await microsoftPull.run({ input })).rows,
+  depends: { googleFolderPull, imapPull },
+  run: async ({ googleFolderPull, imapPull }, { input }) => {
+    const { provider, access, user, folder } = input;
+    if (provider === "google") return googleFolderPull.run({ input: { access, folder } });
+
+    return (await imapPull.run({ input: { provider, access, user, folder } })).rows;
+  },
 });
 
 export const syncAccount = operation({
@@ -200,11 +205,13 @@ const ahead = tag<number>({ label: "sync.ahead", default: 50 });
 const rawsBy = operation({
   label: "sync.rawsBy",
   input: z.object({ provider, access: z.string(), user: z.string(), pids: z.array(z.string()) }),
-  depends: { googleRaws, microsoftRaws },
-  run: async ({ googleRaws, microsoftRaws }, { input }) =>
-    input.provider === "google"
-      ? googleRaws.run({ input: { access: input.access, pids: input.pids } })
-      : microsoftRaws.run({ input }),
+  depends: { googleRaws, imapRaws },
+  run: async ({ googleRaws, imapRaws }, { input }) => {
+    const { provider, access, user, pids } = input;
+    if (provider === "google") return googleRaws.run({ input: { access, pids } });
+
+    return imapRaws.run({ input: { provider, access, user, pids } });
+  },
 });
 
 const prefetchAccount = operation({

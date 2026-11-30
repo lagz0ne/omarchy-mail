@@ -39,6 +39,8 @@ const families = tag<Readonly<Record<string, string>>>({
     "openidconnect.googleapis.com": "google",
     "login.microsoftonline.com": "microsoft",
     "outlook.office365.com": "microsoft",
+    "www.googleapis.com": "gmail",
+    "imap.gmail.com": "gmail",
   },
 });
 
@@ -47,6 +49,7 @@ const rules = tag<Readonly<Record<string, Rule>>>({
   default: {
     google: { concurrent: 4, perSecond: 20 },
     microsoft: { concurrent: 2, perSecond: 5 },
+    gmail: { concurrent: 2, perSecond: 5 },
   },
 });
 

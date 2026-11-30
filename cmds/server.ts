@@ -13,7 +13,7 @@ import { telemetry } from "~/components/telemetry/index.server";
 
 import { launcher } from "@/app/launcher.server";
 import { mail } from "@/mail";
-import { outlookImap } from "@/mail/imap.server";
+import { imapClient } from "@/mail/imap.server";
 import { mailServer } from "@/mail/index.server";
 import { keyring } from "@/mail/keyring.server";
 import { mcpRoutes } from "@/mail/mcp.server";
@@ -154,7 +154,7 @@ export default defineMain(async ({ env, args, signal, stdout, stderr, exit }) =>
       throttle({ work: runJob }),
       net(),
       keyring(),
-      outlookImap(),
+      imapClient(),
       notifier(),
       launcher({ origin, profileDir: join(own.dataDir, "window") }),
       mailServer({

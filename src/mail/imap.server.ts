@@ -2,6 +2,7 @@ import { capsule, tag } from "@tinkered/core";
 import { ImapFlow } from "imapflow";
 
 export type ImapLogin = {
+  readonly host: string;
   readonly user: string;
   readonly access: string;
   readonly signal?: AbortSignal;
@@ -20,11 +21,7 @@ export type ImapSession = {
   readonly close: () => Promise<void>;
 };
 
-export type OpenImap = (
-  login: ImapLogin & { readonly host: string; readonly port: number },
-) => Promise<ImapSession>;
-
-const host = tag<string>({ label: "imap.host", default: "outlook.office365.com" });
+export type OpenImap = (login: ImapLogin & { readonly port: number }) => Promise<ImapSession>;
 
 const port = tag<number>({ label: "imap.port", default: 993 });
 
@@ -100,9 +97,9 @@ const opener = tag<OpenImap>({
   },
 });
 
-export const outlookImap = capsule({
+export const imapClient = capsule({
   label: "imap",
-  config: { host, port, open: opener },
+  config: { port, open: opener },
   hooks: {
     async start({ config, next, defer }) {
       await next();
@@ -122,24 +119,26 @@ export const outlookImap = capsule({
 
       const door = {
         session: async (login: ImapLogin) => {
-          const kept = sessions.get(login.user);
+          const key = `${login.host} ${login.user}`;
+          const kept = sessions.get(key);
           const live = kept ? await kept.catch(() => undefined) : undefined;
           if (live?.usable()) return live;
 
           const fresh = config.open({
             user: login.user,
             access: login.access,
-            host: config.host,
+            host: login.host,
             port: config.port,
           });
-          sessions.set(login.user, fresh);
-          fresh.catch(() => sessions.delete(login.user));
+          sessions.set(key, fresh);
+          fresh.catch(() => sessions.delete(key));
           return fresh;
         },
         using: async <T>(login: ImapLogin, work: (session: ImapSession) => Promise<T>) => {
           const session = await door.session(login);
+          const key = `${login.host} ${login.user}`;
           const drop = () => {
-            if (sessions.get(login.user)) sessions.delete(login.user);
+            if (sessions.get(key)) sessions.delete(key);
             void session.close().catch(() => undefined);
           };
           login.signal?.addEventListener("abort", drop, { once: true });

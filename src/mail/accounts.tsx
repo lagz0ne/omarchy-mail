@@ -128,7 +128,7 @@ function Accounts() {
           type="button"
           className="key"
           data-ui="add-gmail"
-          onClick={() => leave.run({ input: { url: "/oauth/start/google", away: false } })}
+          onClick={() => leave.run({ input: { url: "/oauth/start/gmail", away: false } })}
         >
           <PlusIcon />
           Gmail
@@ -398,7 +398,7 @@ function AccountRow({ account }: { account: Account }) {
         <strong>{account.name}</strong> {account.email}
       </span>
       <small className="label">
-        {account.provider === "google" ? "Gmail" : "Outlook"} ·{" "}
+        {account.provider === "microsoft" ? "Outlook" : "Gmail"} ·{" "}
         {account.error ? (
           `Error: ${account.error}`
         ) : account.syncedAt ? (

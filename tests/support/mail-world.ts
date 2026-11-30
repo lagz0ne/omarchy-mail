@@ -7,7 +7,7 @@ import { routes } from "~/components/requests/index.server";
 
 import { launcher } from "@/app/launcher.server";
 import { mail } from "@/mail";
-import { outlookImap, type OpenImap } from "@/mail/imap.server";
+import { imapClient, type OpenImap } from "@/mail/imap.server";
 import { mailServer } from "@/mail/index.server";
 import { keyring, type SecretStore } from "@/mail/keyring.server";
 import { mcpRoutes } from "@/mail/mcp.server";
@@ -164,6 +164,26 @@ const microsoftTokens = (world: World, url: URL, body: string) => {
   });
 };
 
+const gmailTokens = (world: World, url: URL, body: string) => {
+  const answer = tokens("t")(world, url, body);
+  if (body.includes("grant_type=refresh_token")) return answer;
+  return json({
+    access_token: "t-at",
+    expires_in: 3600,
+    refresh_token: world.noRefresh ? undefined : "t-rt",
+    id_token: idToken({ email: "cy@gmail.com", name: "Cy" }),
+  });
+};
+
+const gmailFolders = [
+  { path: "INBOX", name: "INBOX", specialUse: "\\Inbox", flags: new Set() },
+  { path: "[Gmail]", name: "[Gmail]", flags: new Set(["\\Noselect"]) },
+  { path: "[Gmail]/All Mail", name: "All Mail", specialUse: "\\All", flags: new Set() },
+  { path: "[Gmail]/Sent Mail", name: "Sent Mail", specialUse: "\\Sent", flags: new Set() },
+  { path: "[Gmail]/Spam", name: "Spam", specialUse: "\\Junk", flags: new Set() },
+  { path: "[Gmail]/Trash", name: "Trash", specialUse: "\\Trash", flags: new Set() },
+];
+
 const imapFolders = [
   { path: "INBOX", name: "INBOX", specialUse: "\\Inbox", flags: new Set() },
   { path: "Sent Items", name: "Sent Items", specialUse: "\\Sent", flags: new Set() },
@@ -240,6 +260,7 @@ const fakes: Fake[] = [
   [at("gmail.googleapis.com", /\/trash$/), () => json({})],
   [at("gmail.googleapis.com", /\/messages\/\w+$/), (_w, url) => gmailMessage(url)],
   [at("login.microsoftonline.com"), microsoftTokens],
+  [at("www.googleapis.com", "/oauth2/v3/token"), gmailTokens],
   [
     at("img.example", "/a.png"),
     () => new Response(new Uint8Array([137, 80]), { headers: { "content-type": "image/png" } }),
@@ -333,7 +354,9 @@ export async function boot(
     delete: async ({ name }) => kept.delete(name),
   };
   const open: OpenImap = async (login) => {
-    if (world.imapDown || login.user !== "bo@outlook.com") throw new Error("AUTHENTICATE failed");
+    const known = { "outlook.office365.com": "bo@outlook.com", "imap.gmail.com": "cy@gmail.com" };
+    const owner = Object.entries(known).find(([host]) => host === login.host)?.[1];
+    if (world.imapDown || login.user !== owner) throw new Error("AUTHENTICATE failed");
     world.imap.push(`login:${login.host}`);
     let usable = true;
 
@@ -342,7 +365,7 @@ export async function boot(
       box === "INBOX" ? imapRows : box === "Sent Items" ? sentRows : [];
     return {
       usable: () => usable,
-      folders: async () => imapFolders,
+      folders: async () => (login.host === "imap.gmail.com" ? gmailFolders : imapFolders),
       list: async (box, limit) => {
         world.imap.push(`list${where(box)}`);
         if (world.imapDown) throw new Error("connection lost");
@@ -393,7 +416,7 @@ export async function boot(
       throttle({ work: runJob, slow: 150, timeout: 300 }),
       net({ fetch: http }),
       keyring({ store: secrets }),
-      outlookImap({ open }),
+      imapClient({ open }),
       notifier({ send: async (note) => void world.notes.push(note) }),
       launcher({
         origin,
@@ -438,7 +461,7 @@ export async function boot(
     return reply;
   };
 
-  const signIn = async (provider: "google" | "microsoft") => {
+  const signIn = async (provider: "google" | "microsoft" | "gmail") => {
     const start = await get(`/oauth/start/${provider}`);
     const state = new URL(start.headers.get("location") ?? "").searchParams.get("state");
     const path = provider === "google" ? "/oauth/callback" : "/";

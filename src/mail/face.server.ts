@@ -29,7 +29,7 @@ const freeMail = tag<readonly string[]>({
 
 const brands = tag<Readonly<Record<string, string>>>({
   label: "face.brands",
-  default: { google: "mail.google.com", microsoft: "outlook.live.com" },
+  default: { google: "mail.google.com", gmail: "mail.google.com", microsoft: "outlook.live.com" },
 });
 
 const secondLevels = tag<readonly string[]>({

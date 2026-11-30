@@ -2,6 +2,7 @@ import { data, operation, tag } from "@tinkered/core";
 import { z } from "zod";
 
 import { provider } from "./contract";
+import { gmailAuthUrl, gmailExchange, gmailRefresh } from "./gmail.server";
 import { googleAuthUrl, googleExchange, googleRefresh } from "./google.server";
 import { keyring } from "./keyring.server";
 import { microsoftAuthUrl, microsoftExchange, microsoftRefresh } from "./microsoft.server";
@@ -36,18 +37,48 @@ export const beginSignIn = operation({
     challengeOf,
     googleAuthUrl,
     microsoftAuthUrl,
+    gmailAuthUrl,
   },
-  run: ({ list, challengeOf, googleAuthUrl, microsoftAuthUrl }, { input, random, clock }) => {
+  run: (
+    { list, challengeOf, googleAuthUrl, microsoftAuthUrl, gmailAuthUrl },
+    { input, random, clock },
+  ) => {
     const state = random.uuid();
     const verifier = `${random.uuid()}-${random.uuid()}`;
     const challenge = challengeOf.run({ input: verifier });
 
-    const url =
-      input.provider === "google"
-        ? googleAuthUrl.run({ input: { state, challenge } })
-        : microsoftAuthUrl.run({ input: { state, challenge } });
+    const call = { input: { state, challenge } };
+    let url: string;
+    switch (input.provider) {
+      case "google":
+        url = googleAuthUrl.run(call);
+        break;
+      case "microsoft":
+        url = microsoftAuthUrl.run(call);
+        break;
+      case "gmail":
+        url = gmailAuthUrl.run(call);
+        break;
+    }
     list.set({ state, provider: input.provider, verifier, at: clock.currentTimeMillis() });
     return url;
+  },
+});
+
+const exchangeBy = operation({
+  label: "auth.exchangeBy",
+  input: z.object({ provider, code: z.string(), verifier: z.string() }),
+  depends: { googleExchange, microsoftExchange, gmailExchange },
+  run: async ({ googleExchange, microsoftExchange, gmailExchange }, { input }) => {
+    const call = { input: { code: input.code, verifier: input.verifier } };
+    switch (input.provider) {
+      case "google":
+        return googleExchange.run(call);
+      case "microsoft":
+        return microsoftExchange.run(call);
+      case "gmail":
+        return gmailExchange.run(call);
+    }
   },
 });
 
@@ -58,8 +89,7 @@ export const finishSignIn = operation({
     list: pending.atScope.controller,
     tokens: access.atScope.controller,
     vault: keyring,
-    googleExchange,
-    microsoftExchange,
+    exchangeBy,
     pendingFor,
   },
   run: async (deps, { input, clock }) => {
@@ -69,11 +99,9 @@ export const finishSignIn = operation({
     if (clock.currentTimeMillis() - found.at > deps.pendingFor) return { kind: "unknown" as const };
     const call = { input: { code: input.code, verifier: found.verifier } };
 
-    const got =
-      found.provider === "google"
-        ? await deps.googleExchange.run(call)
-        : await deps.microsoftExchange.run(call);
-    const id = `${found.provider === "google" ? "g" : "m"}-${new Bun.CryptoHasher("sha256")
+    const got = await deps.exchangeBy.run({ input: { provider: found.provider, ...call.input } });
+    const prefix = { google: "g", microsoft: "m", gmail: "t" }[found.provider];
+    const id = `${prefix}-${new Bun.CryptoHasher("sha256")
       .update(got.email.toLowerCase())
       .digest("hex")
       .slice(0, 10)}`;
@@ -92,10 +120,17 @@ export const finishSignIn = operation({
 const refreshBy = operation({
   label: "auth.refreshBy",
   input: z.object({ provider, refresh: z.string() }),
-  depends: { googleRefresh, microsoftRefresh },
-  run: async ({ googleRefresh, microsoftRefresh }, { input }) => {
+  depends: { googleRefresh, microsoftRefresh, gmailRefresh },
+  run: async ({ googleRefresh, microsoftRefresh, gmailRefresh }, { input }) => {
     const call = { input: { refresh: input.refresh } };
-    return input.provider === "google" ? googleRefresh.run(call) : microsoftRefresh.run(call);
+    switch (input.provider) {
+      case "google":
+        return googleRefresh.run(call);
+      case "microsoft":
+        return microsoftRefresh.run(call);
+      case "gmail":
+        return gmailRefresh.run(call);
+    }
   },
 });
 

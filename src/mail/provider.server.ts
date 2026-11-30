@@ -1,3 +1,4 @@
+import { operation } from "@tinkered/core";
 import { z } from "zod";
 
 import { meta } from "./store.server";
@@ -35,3 +36,22 @@ export const pulled = z.discriminatedUnion("kind", [
 export type Pulled = z.infer<typeof pulled>;
 
 export const pullInput = z.object({ access: z.string(), cursor: z.string().nullable() });
+
+const claims = z.object({
+  email: z.string().optional(),
+  preferred_username: z.string().optional(),
+  name: z.string().optional(),
+});
+
+export const whoFrom = operation({
+  label: "oauth.who",
+  input: z.object({ token: z.string(), provider: z.string() }),
+  run: (_, { input, raise }) => {
+    const part = input.token.split(".")[1] ?? "";
+    const found = claims.safeParse(JSON.parse(Buffer.from(part, "base64url").toString() || "{}"));
+    const email = found.success ? (found.data.email ?? found.data.preferred_username) : undefined;
+    if (!email) return raise("NoIdentity", { provider: input.provider });
+
+    return { email, name: (found.success && found.data.name) || email };
+  },
+});

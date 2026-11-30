@@ -291,6 +291,44 @@ test("Outlook: sign in at the root, IMAP fills the inbox, open and flag over IMA
   await until(() => w.world.imap.at(-1) === "logout");
 });
 
+test("Gmail with Thunderbird's client: sign in at the root, IMAP on imap.gmail.com, Gmail folders", async () => {
+  const w = await world();
+  const all = w.box("all");
+  const seen = w.accounts();
+  const folders = w.tab.resolve(mail.board.folders.where({}));
+  folders.watch(() => undefined);
+  const { start, back } = await w.signIn("gmail");
+  const auth = new URL(start.headers.get("location") ?? "");
+  expect(auth.host).toBe("accounts.google.com");
+  expect(auth.searchParams.get("client_id")).toMatch(/^406964657835-/);
+  expect(auth.searchParams.get("redirect_uri")).toBe("http://127.0.0.1:6245");
+  expect(auth.searchParams.get("scope")).toContain("https://mail.google.com/");
+  expect(auth.searchParams.get("code_challenge_method")).toBe("S256");
+  expect(back.headers.get("location")).toMatch(/\/box\/t-/);
+
+  await until(() => all.rows().length === 2 && folders.get().length === 5);
+  expect(seen.list()).toMatchObject([{ provider: "gmail", email: "cy@gmail.com", name: "Cy" }]);
+  expect(w.world.imap[0]).toBe("login:imap.gmail.com");
+  const kinds = Object.fromEntries(folders.get().map((f) => [f.id, f.kind]));
+  expect(kinds).toEqual({
+    INBOX: "inbox",
+    "[Gmail]/All Mail": "archive",
+    "[Gmail]/Sent Mail": "sent",
+    "[Gmail]/Spam": "spam",
+    "[Gmail]/Trash": "trash",
+  });
+
+  const tid = seen.list()[0]?.id ?? "";
+  const act = (target: string, action: MailAction) =>
+    w.tab.run(mail.api["mail.act"], { input: { id: target, box: tid, action } });
+  expect(await act(`${tid}:INBOX/11`, "archive")).toEqual({ kind: "done", action: "archive" });
+  expect(await act(`${tid}:INBOX/12`, "trash")).toEqual({ kind: "done", action: "trash" });
+  expect(w.world.imap.filter((step) => step.startsWith("move"))).toEqual([
+    "move:11>[Gmail]/All Mail",
+    "move:12>[Gmail]/Trash",
+  ]);
+});
+
 test("Outlook: a source the box no longer has is a failed open", async () => {
   const w = await world();
   const all = w.box("all");
@@ -620,13 +658,16 @@ test("tokens: an old access token is refreshed; Outlook turns its refresh token"
   const seen = w.accounts();
   await w.signIn("microsoft");
   await w.signIn("google");
-  await until(() => seen.list().length === 2 && seen.list().every((a) => a.syncedAt > 0));
+  await w.signIn("gmail");
+  await until(() => seen.list().length === 3 && seen.list().every((a) => a.syncedAt > 0));
 
   clock.advance(2 * 3600_000);
   w.world.noRefresh = true;
   await w.tab.run(mail.api["mail.sync"], { input: {} });
   const grants = w.world.requests.filter((r) => r.url.includes("token")).length;
-  expect(grants).toBeGreaterThanOrEqual(4);
+  expect(grants).toBeGreaterThanOrEqual(6);
+  const gmailAccount = seen.list().find((a) => a.provider === "gmail")?.id ?? "";
+  expect(w.kept.get(`refresh:${gmailAccount}`)).toBe("t-rt");
   const outlook = seen.list().find((a) => a.provider === "microsoft")?.id ?? "";
   expect(w.kept.get(`refresh:${outlook}`)).toBe("m-rt");
 });
@@ -648,6 +689,7 @@ test("sign-in that cannot go on: no code, a bad or old state, no refresh token, 
   w.world.noRefresh = true;
   expect((await w.signIn("google")).back.status).toBe(400);
   expect((await w.signIn("microsoft")).back.status).toBe(400);
+  expect((await w.signIn("gmail")).back.status).toBe(400);
 
   const bare = await world({ clients: "none" });
   expect((await bare.get("/oauth/start/google")).status).toBe(501);

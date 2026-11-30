@@ -1,7 +1,7 @@
 import { data, remoteData, rpc } from "@tinkered/core";
 import { z } from "zod";
 
-export const provider = z.enum(["google", "microsoft"]);
+export const provider = z.enum(["google", "microsoft", "gmail"]);
 export type Provider = z.infer<typeof provider>;
 
 const account = z.object({
