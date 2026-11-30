@@ -76,6 +76,25 @@ const mailEnv = z
     syncEvery: e.MAIL_SYNC_MS === undefined ? undefined : Number(e.MAIL_SYNC_MS),
   }));
 
+const url = set.transform((v) => (v === undefined ? undefined : new URL(v)));
+const count = set.transform((v) => (v === undefined ? undefined : Number(v)));
+
+const telemetryEnv = z
+  .object({
+    OTEL_SERVICE_NAME: set,
+    VICTORIA_TRACES_URL: url,
+    VICTORIA_LOGS_URL: url,
+    LOG_LEVEL: count,
+    SPAN_HISTORY: count,
+  })
+  .transform((e) => ({
+    service: e.OTEL_SERVICE_NAME ?? "omarchy-mail",
+    tracesUrl: e.VICTORIA_TRACES_URL,
+    logsUrl: e.VICTORIA_LOGS_URL,
+    level: e.LOG_LEVEL,
+    history: e.SPAN_HISTORY,
+  }));
+
 export default defineMain(async ({ env, args, signal, stdout, stderr, exit }) => {
   if (args.some((arg) => arg !== "serve")) {
     stderr.write("Usage: omarchy-mail [serve]\n");
@@ -87,18 +106,16 @@ export default defineMain(async ({ env, args, signal, stdout, stderr, exit }) =>
   const origin = own.origin;
   mkdirSync(own.dataDir, { recursive: true });
 
-  const sends = {
-    service: env.OTEL_SERVICE_NAME,
-    tracesUrl: env.VICTORIA_TRACES_URL === undefined ? undefined : new URL(env.VICTORIA_TRACES_URL),
-    logsUrl: env.VICTORIA_LOGS_URL === undefined ? undefined : new URL(env.VICTORIA_LOGS_URL),
-    console: stdout,
-    level: env.LOG_LEVEL === undefined ? undefined : Number(env.LOG_LEVEL),
-    history: env.SPAN_HISTORY === undefined ? undefined : Number(env.SPAN_HISTORY),
-    origin,
-  };
+  const sends = { ...telemetryEnv.parse(env), console: stdout, origin };
+  const { tracesUrl, logsUrl } = sends;
   const sink =
-    env.NODE_ENV === "production"
-      ? telemetry.thread({ ...sends, worker: new URL("./telemetry-worker.js", import.meta.url) })
+    env.NODE_ENV === "production" && tracesUrl && logsUrl
+      ? telemetry.thread({
+          ...sends,
+          tracesUrl,
+          logsUrl,
+          worker: new URL("./telemetry-worker.js", import.meta.url),
+        })
       : telemetry.server(sends);
 
   const socket = ws.server({

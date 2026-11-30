@@ -7,7 +7,13 @@ import { Glob } from "bun";
  */
 const root = new URL("../dist/client/", import.meta.url);
 const exists = await Bun.file(new URL("index.html", root)).exists();
-const names = exists ? [...new Glob("**/*").scanSync(Bun.fileURLToPath(root))].sort() : [];
+
+const names = exists
+  ? [...new Glob("**/*").scanSync(Bun.fileURLToPath(root))]
+      .map((n) => n.replaceAll("\\", "/"))
+      .sort()
+  : [];
+
 const lines = names.map((n, i) => `import f${i} from "../dist/client/${n}" with { type: "file" };`);
 const table = names.map((n, i) => `  "/${n}": f${i},`);
 
