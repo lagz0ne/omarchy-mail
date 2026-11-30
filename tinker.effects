@@ -1,6 +1,7 @@
 # tinker.effects 1
 account.remove.do gone writes{}
 account.remove.do removed writes{auth.access}
+app.background.do value writes{}
 app.ensureServer value writes{}
 app.focus value writes{}
 app.open value writes{}
@@ -167,6 +168,7 @@ render.readMime value writes{}
 render.sizeOf value writes{}
 render.text value writes{}
 render.textOf value writes{}
+route.app value writes{}
 route.attachment value writes{}
 route.cid value writes{}
 route.face value writes{}
@@ -215,6 +217,8 @@ store.overview value writes{}
 store.own value writes{}
 store.placeParams value writes{}
 store.places value writes{}
+store.pref.set value writes{}
+store.prefs.load value writes{}
 store.raw.keep value writes{}
 store.raw.read value writes{}
 store.raws.missing value writes{}

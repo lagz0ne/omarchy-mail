@@ -30,6 +30,7 @@ create table if not exists folders (
   position integer not null, primary key (account, id)
 );
 create table if not exists trusted (domain text primary key, at integer not null);
+create table if not exists prefs (key text primary key, value text not null);
 create table if not exists icons (
   domain text primary key, type text not null, bytes blob not null, at integer not null
 );
@@ -809,6 +810,28 @@ export const loadTrusted = operation({
     z
       .array(z.object({ domain: z.string(), at: z.number() }))
       .parse(db.query("select domain, at from trusted order by domain").all()),
+});
+
+export const loadPrefs = operation({
+  label: "store.prefs.load",
+  input: z.object({}),
+  depends: { db: store },
+  run: ({ db }) =>
+    z
+      .array(z.object({ key: z.string(), value: z.string() }))
+      .parse(db.query("select key, value from prefs order by key").all()),
+});
+
+export const setPref = operation({
+  label: "store.pref.set",
+  input: z.object({ key: z.string().min(1), value: z.string() }),
+  depends: { db: store },
+  run: ({ db }, { input }) => {
+    db.query("insert or replace into prefs values ($key, $value)").run({
+      $key: input.key,
+      $value: input.value,
+    });
+  },
 });
 
 export const placesOf = operation({

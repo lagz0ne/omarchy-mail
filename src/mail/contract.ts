@@ -84,11 +84,26 @@ export const trusted = data({
   key: (t) => ({ domain: t.domain }),
 });
 
+export const prefs = data({
+  label: "mail.prefs",
+  mode: "keyed",
+  parse: z.object({ key: z.string(), value: z.string() }),
+  key: (p) => ({ key: p.key }),
+});
+
 export const syncing = data({ label: "mail.syncing", initial: { busy: false, at: 0 } });
 
 export const goto = data({ label: "mail.goto", initial: { to: "", at: 0 } });
 
-export const mailBoard = remoteData({ accounts, messages, folders, syncing, trusted, goto });
+export const mailBoard = remoteData({
+  accounts,
+  messages,
+  folders,
+  syncing,
+  trusted,
+  prefs,
+  goto,
+});
 
 export const mailAction = z.enum(["archive", "trash", "spam", "inbox", "star", "unstar", "move"]);
 
@@ -197,6 +212,10 @@ export const mailApi = rpc({
   "mail.sync": {
     input: z.object({}),
     output: z.object({ accounts: z.number() }),
+  },
+  "app.background": {
+    input: z.object({ on: z.boolean() }),
+    output: z.object({ on: z.boolean() }),
   },
   "account.remove": {
     input: z.object({ id: z.string() }),

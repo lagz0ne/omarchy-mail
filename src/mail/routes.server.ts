@@ -8,7 +8,7 @@ import { faceRoute } from "./face.server";
 import { net } from "./net.server";
 import { sourceOf, splitId } from "./ops.server";
 import { attachmentOf, proxyLink } from "./render.server";
-import { listAccounts, saveAccount } from "./store.server";
+import { listAccounts, loadPrefs, saveAccount } from "./store.server";
 import { queueTask } from "./sync.server";
 import { throttle } from "./throttle.server";
 
@@ -83,6 +83,19 @@ export const oauthCallback = operation({
     });
     deps.queueTask.run({ input: { task: { kind: "inbox", account: who.id }, priority: "view" } });
     return Response.redirect(`${deps.origin}/box/${who.id}`, 302);
+  },
+});
+
+export const appRoute = operation({
+  label: "route.app",
+  input: z.object({}),
+  depends: { loadPrefs },
+  run: ({ loadPrefs }) => {
+    const background = loadPrefs.run({ input: {} }).find((p) => p.key === "background");
+    return Response.json(
+      { background: background?.value !== "off" },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   },
 });
 
@@ -172,4 +185,5 @@ export const mailRoutes = {
   "GET /api/att/{id}/{part}": attachmentRoute,
   "GET /api/img": imageRoute,
   "GET /api/face/{address}": faceRoute,
+  "GET /api/app": appRoute,
 } as const;

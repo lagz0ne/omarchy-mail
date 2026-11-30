@@ -1,5 +1,6 @@
 # tinker.graph 3
 account.remove.do exits{gone,removed} faults{?} reads{} writes{} calls{?,auth.forget,store.account.drop} uses{}
+app.background.do exits{value} faults{?} reads{} writes{} calls{?,store.pref.set} uses{}
 app.ensureServer exits{value} faults{} reads{} writes{} calls{} uses{}
 app.focus exits{value} faults{} reads{} writes{} calls{} uses{}
 app.open exits{value} faults{} reads{} writes{} calls{app.ensureServer,app.focus,app.window} uses{}
@@ -131,6 +132,7 @@ render.readMime exits{value} faults{} reads{} writes{} calls{net.shape} uses{}
 render.sizeOf exits{value} faults{} reads{} writes{} calls{} uses{}
 render.text exits{value} faults{} reads{} writes{} calls{} uses{}
 render.textOf exits{value} faults{} reads{} writes{} calls{render.readMime} uses{}
+route.app exits{value} faults{} reads{} writes{} calls{store.prefs.load} uses{}
 route.attachment exits{value} faults{} reads{} writes{} calls{route.serveAttachment} uses{}
 route.cid exits{value} faults{} reads{} writes{} calls{route.serveAttachment} uses{}
 route.face exits{value} faults{} reads{} writes{} calls{face.draw,face.icon,face.sites} uses{}
@@ -171,6 +173,8 @@ store.overview exits{value} faults{} reads{} writes{} calls{store.filterParams} 
 store.own exits{value} faults{} reads{} writes{} calls{} uses{}
 store.placeParams exits{value} faults{} reads{} writes{} calls{} uses{}
 store.places exits{value} faults{} reads{} writes{} calls{} uses{}
+store.pref.set exits{value} faults{} reads{} writes{} calls{} uses{}
+store.prefs.load exits{value} faults{} reads{} writes{} calls{} uses{}
 store.raw.keep exits{value} faults{} reads{} writes{} calls{} uses{}
 store.raw.read exits{value} faults{} reads{} writes{} calls{} uses{}
 store.raws.missing exits{value} faults{} reads{} writes{} calls{} uses{}
@@ -226,6 +230,7 @@ ui.tryLook exits{value} faults{} reads{} writes{ui.look.set} calls{} uses{}
 view src/mail/accounts.tsx#AccountRow reads{} runs{?}
 view src/mail/accounts.tsx#Accounts reads{?} runs{ui.leave}
 view src/mail/accounts.tsx#Appearance reads{?} runs{?,ui.tryLook}
+view src/mail/accounts.tsx#Background reads{?} runs{?}
 view src/mail/accounts.tsx#Fonts reads{?} runs{?,ui.tryLook}
 view src/mail/accounts.tsx#Gallery reads{} runs{ui.tryLook}
 view src/mail/accounts.tsx#GroupBy reads{ui.grouping.get} runs{ui.setGrouping,ui.tryLook}

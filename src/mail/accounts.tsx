@@ -66,7 +66,12 @@ export function Settings({ tab, part }: { tab: Tab; part: Part }) {
 function TabBody({ tab, part }: { tab: Tab; part: Part }) {
   switch (tab) {
     case "accounts":
-      return <Accounts />;
+      return (
+        <>
+          <Accounts />
+          <Background />
+        </>
+      );
     case "appearance":
       return <Customize part={part} />;
     case "privacy":
@@ -467,6 +472,36 @@ function ThemeSwatch({ swatch }: { swatch: Swatch }) {
       <rect x="6" y="14" width="10" height="3" rx="1.5" fill={swatch.accent} />
       <circle cx="31" cy="12" r="3.5" fill={swatch.warm} />
     </svg>
+  );
+}
+
+function Background() {
+  const prefs = useData(mailBoard.prefs.where({}));
+  const set = useRun(mailApi["app.background"]);
+  const on = prefs.find((p) => p.key === "background")?.value !== "off";
+
+  return (
+    <section className="settings" aria-label="Background" data-ui="background">
+      <small className="label">When the window closes</small>
+      <p className="quiet flat" data-ui="note">
+        {on
+          ? "Mail keeps syncing, notifies you of new mail, and the mail MCP stays up."
+          : "Mail stops with the window: no sync, no notifications, no MCP until you open it."}
+      </p>
+      <div className="actions" data-ui="actions">
+        <button
+          type="button"
+          className="key"
+          role="switch"
+          aria-checked={on}
+          data-ui="toggle"
+          disabled={set.isPending}
+          onClick={() => set.run({ input: { on: !on } })}
+        >
+          {on ? "Keep syncing" : "Stop with the window"}
+        </button>
+      </div>
+    </section>
   );
 }
 

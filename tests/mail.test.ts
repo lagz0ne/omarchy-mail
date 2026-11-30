@@ -329,6 +329,23 @@ test("Gmail with Thunderbird's client: sign in at the root, IMAP on imap.gmail.c
   ]);
 });
 
+test("background: on by default; the switch is kept and the desktop shell reads it", async () => {
+  const w = await world();
+  const prefs = w.tab.resolve(mail.board.prefs.where({}));
+  prefs.watch(() => undefined);
+  const read = async () => (await (await w.get("/api/app")).json()).background;
+  expect(await read()).toBe(true);
+
+  expect(await w.tab.run(mail.api["app.background"], { input: { on: false } })).toEqual({
+    on: false,
+  });
+  expect(await read()).toBe(false);
+  await until(() => prefs.get().some((p) => p.key === "background" && p.value === "off"));
+
+  await w.tab.run(mail.api["app.background"], { input: { on: true } });
+  expect(await read()).toBe(true);
+});
+
 test("Outlook: a source the box no longer has is a failed open", async () => {
   const w = await world();
   const all = w.box("all");

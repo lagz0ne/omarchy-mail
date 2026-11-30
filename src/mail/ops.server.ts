@@ -15,7 +15,9 @@ import {
   placesOf,
   applyAct,
   boxOf,
+  loadPrefs,
   loadTrusted,
+  setPref,
   isTrusted,
   trustDomain,
   loadMessages,
@@ -346,6 +348,17 @@ export const trustImages = operation({
   },
 });
 
+export const setBackground = operation({
+  label: "app.background.do",
+  input: mailApi["app.background"].input,
+  depends: { setPref, invalidate: mailBoard.invalidate },
+  run: async ({ setPref, invalidate }, { input }) => {
+    setPref.run({ input: { key: "background", value: input.on ? "on" : "off" } });
+    await invalidate.run({ input: { prefs: {} } });
+    return { on: input.on };
+  },
+});
+
 export const syncNow = operation({
   label: "mail.sync.do",
   input: mailApi["mail.sync"].input,
@@ -373,6 +386,7 @@ export const mailOps = {
   "mail.sync": syncNow,
   "mail.pull": pullBox,
   "image.trust": trustImages,
+  "app.background": setBackground,
   "mail.act": actOn,
   "account.remove": removeAccount,
 } as const;
@@ -382,4 +396,5 @@ export const mailLoads = {
   messages: loadMessages,
   folders: loadFolders,
   trusted: loadTrusted,
+  prefs: loadPrefs,
 } as const;

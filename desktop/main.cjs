@@ -6,6 +6,7 @@ const { existsSync, readFileSync, writeFileSync } = require("node:fs");
 
 const smoke = process.env.MAIL_SMOKE;
 let server;
+let origin;
 
 const quit = (code) => {
   server?.kill();
@@ -50,7 +51,9 @@ const spawnServer = (port) => {
     },
     stdio: ["ignore", "inherit", "inherit"],
     windowsHide: true,
+    detached: true,
   });
+  server.unref();
   server.on("exit", (code) => console.log(`mail-desktop: server exited ${code}`));
 };
 
@@ -63,9 +66,21 @@ const waitAlive = async (origin) => {
   throw new Error(`server did not answer on ${origin}`);
 };
 
+const keepsRunning = (at) =>
+  fetch(`${at}/api/app`)
+    .then((res) => res.json())
+    .then((app) => app.background !== false)
+    .catch(() => false);
+
+const closeAll = async () => {
+  if (server && !(await keepsRunning(origin))) server.kill();
+
+  app.quit();
+};
+
 const startServer = async () => {
   const port = smoke ? await freePort() : Number(process.env.PORT ?? 6245);
-  const origin = `http://127.0.0.1:${port}`;
+  origin = `http://127.0.0.1:${port}`;
   if (await alive(origin)) return origin;
 
   spawnServer(port);
@@ -99,7 +114,9 @@ const runSmoke = async (win, origin) => {
     `mail-desktop: smoke title=${JSON.stringify(win.getTitle())} text=${text.length} chars`,
   );
   console.log(text.slice(0, 400));
-  const probes = await Promise.all(["google", "microsoft"].map((p) => probeOAuth(origin, p)));
+  const probes = await Promise.all(
+    ["google", "gmail", "microsoft"].map((p) => probeOAuth(origin, p)),
+  );
   console.log(`mail-desktop: oauth ${probes.join(" ")}`);
   quit(text.trim().length > 0 ? 0 : 1);
 };
@@ -108,7 +125,7 @@ const open = async () => {
   if (smoke) setTimeout(() => (console.error("mail-desktop: smoke timed out"), quit(1)), 90000);
 
   const started = Date.now();
-  const origin = await startServer();
+  await startServer();
   console.log(`mail-desktop: server ready in ${Date.now() - started}ms at ${origin}`);
 
   const win = new BrowserWindow({
@@ -142,7 +159,6 @@ void app
     quit(1);
   });
 
-app.on("window-all-closed", () => app.quit());
+app.on("window-all-closed", () => void closeAll());
 process.on("SIGTERM", () => app.quit());
 process.on("SIGINT", () => app.quit());
-app.on("will-quit", () => server?.kill());
