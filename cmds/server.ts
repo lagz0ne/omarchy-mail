@@ -48,6 +48,7 @@ const mailEnv = z
     GOOGLE_CLIENT_SECRET: set,
     MICROSOFT_CLIENT_ID: set,
     MAIL_SYNC_MS: set,
+    MAIL_SHELL: set.transform((by) => (by === undefined ? null : { by, pid: process.pid })),
   })
   .transform((e) => ({
     ...e,
@@ -74,6 +75,7 @@ const mailEnv = z
       microsoft: e.MICROSOFT_CLIENT_ID ? { id: e.MICROSOFT_CLIENT_ID } : undefined,
     },
     syncEvery: e.MAIL_SYNC_MS === undefined ? undefined : Number(e.MAIL_SYNC_MS),
+    shell: e.MAIL_SHELL,
   }));
 
 const url = set.transform((v) => (v === undefined ? undefined : new URL(v)));
@@ -162,6 +164,7 @@ export default defineMain(async ({ env, args, signal, stdout, stderr, exit }) =>
         origin,
         signer: crypto.randomUUID(),
         syncEvery: own.syncEvery,
+        shell: own.shell,
       }),
       mail.board({ serve: true, load: mailLoads }),
       mail.api({ implement: mailOps }),

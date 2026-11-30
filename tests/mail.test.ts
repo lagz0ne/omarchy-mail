@@ -335,6 +335,7 @@ test("background: on by default; the switch is kept and the desktop shell reads 
   prefs.watch(() => undefined);
   const read = async () => (await (await w.get("/api/app")).json()).background;
   expect(await read()).toBe(true);
+  expect(await (await w.get("/api/app")).json()).toMatchObject({ shell: null, pid: null });
 
   expect(await w.tab.run(mail.api["app.background"], { input: { on: false } })).toEqual({
     on: false,

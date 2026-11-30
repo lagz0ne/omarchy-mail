@@ -48,6 +48,7 @@ const spawnServer = (port) => {
       ...process.env,
       PORT: String(port),
       MAIL_HOME: join(app.getPath("userData"), "data"),
+      MAIL_SHELL: "desktop",
     },
     stdio: ["ignore", "inherit", "inherit"],
     windowsHide: true,
@@ -66,14 +67,14 @@ const waitAlive = async (origin) => {
   throw new Error(`server did not answer on ${origin}`);
 };
 
-const keepsRunning = (at) =>
+const settings = (at) =>
   fetch(`${at}/api/app`)
     .then((res) => res.json())
-    .then((app) => app.background !== false)
-    .catch(() => false);
+    .catch(() => ({ background: true, shell: null, pid: null }));
 
 const closeAll = async () => {
-  if (server && !(await keepsRunning(origin))) server.kill();
+  const now = await settings(origin);
+  if (!now.background && now.shell === "desktop" && now.pid) process.kill(now.pid);
 
   app.quit();
 };

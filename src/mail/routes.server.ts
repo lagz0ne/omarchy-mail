@@ -2,7 +2,7 @@ import { operation } from "@tinkered/core";
 import { z } from "zod";
 
 import { beginSignIn, finishSignIn } from "./auth.server";
-import { origin } from "./config.server";
+import { origin, shell } from "./config.server";
 import { provider } from "./contract";
 import { faceRoute } from "./face.server";
 import { net } from "./net.server";
@@ -89,11 +89,15 @@ export const oauthCallback = operation({
 export const appRoute = operation({
   label: "route.app",
   input: z.object({}),
-  depends: { loadPrefs },
-  run: ({ loadPrefs }) => {
+  depends: { loadPrefs, shell },
+  run: ({ loadPrefs, shell }) => {
     const background = loadPrefs.run({ input: {} }).find((p) => p.key === "background");
     return Response.json(
-      { background: background?.value !== "off" },
+      {
+        background: background?.value !== "off",
+        shell: shell?.by ?? null,
+        pid: shell?.pid ?? null,
+      },
       { headers: { "Cache-Control": "no-store" } },
     );
   },

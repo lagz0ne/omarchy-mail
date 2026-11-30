@@ -1,6 +1,6 @@
 import { capsule, tag } from "@tinkered/core";
 
-import { clients, origin, signer, syncEvery } from "./config.server";
+import { clients, origin, shell, signer, syncEvery } from "./config.server";
 import { syncAll } from "./sync.server";
 
 const firstSync = tag<number>({ label: "mail.firstSync", default: 1_000 });
@@ -13,6 +13,7 @@ export const mailServer = capsule({
     signer: signer.required,
     syncEvery,
     firstSync,
+    shell,
   },
   hooks: {
     async start({ config, next, run, closing }) {
