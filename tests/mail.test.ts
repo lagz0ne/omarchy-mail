@@ -197,6 +197,27 @@ test("Gmail delta: added, deleted and gone messages; a dead cursor pulls the who
   await until(() => seen.list()[0]?.error === "ProviderFailed 500");
 });
 
+test("sync on an idle queue marks it busy; a sync while that job runs adds nothing", async () => {
+  const w = await world();
+  const seen = w.accounts();
+  const all = w.box("all");
+  const syncing = w.tab.resolve(mail.board.syncing);
+  syncing.watch(() => undefined);
+  const queue = w.server.resolve(throttle);
+  const idle = () => queue.jobs().pending.length + queue.jobs().running.length === 0;
+  await w.signIn("google");
+  await until(() => all.rows().length === 2 && seen.list()[0]?.syncedAt !== 0 && idle());
+
+  w.world.broken = "stall";
+  expect(await w.tab.run(mail.api["mail.sync"], { input: {} })).toEqual({ accounts: 1 });
+  expect(queue.jobs().running).toEqual([`inbox:${seen.list()[0]?.id}`]);
+  await until(() => syncing.get().busy);
+
+  expect(await w.tab.run(mail.api["mail.sync"], { input: {} })).toEqual({ accounts: 1 });
+  expect(queue.jobs()).toEqual({ pending: [], running: [`inbox:${seen.list()[0]?.id}`] });
+  await until(() => seen.list()[0]?.error === "ProviderTimeout");
+});
+
 test("Gmail busy: a 429 is tried again with a pause; one that stays shows its status", async () => {
   const w = await world();
   const seen = w.accounts();
