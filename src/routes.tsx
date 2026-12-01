@@ -25,7 +25,7 @@ function App() {
   );
 }
 
-const root = createRootRouteWithContext<{ scope: Scope.Handle }>()({
+const root = createRootRouteWithContext<{ scope: Scope.Starting }>()({
   component: App,
 });
 
