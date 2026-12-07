@@ -9,10 +9,19 @@ import {
   googleMark,
   googlePull,
   googleAct,
+  googleCounts,
   googleRaw,
   googleRaws,
 } from "./google.server";
-import { imapAct, imapFolderList, imapMark, imapPull, imapRaw, imapRaws } from "./imapmail.server";
+import {
+  imapAct,
+  imapCounts,
+  imapFolderList,
+  imapMark,
+  imapPull,
+  imapRaw,
+  imapRaws,
+} from "./imapmail.server";
 import { announce } from "./notify.server";
 import type { Pulled } from "./provider.server";
 import { keepSource } from "./source.server";
@@ -22,8 +31,10 @@ import {
   boxOf,
   flagMessage,
   listAccounts,
+  loadFolders,
   missingSources,
   noteSync,
+  saveCounts,
   saveFolders,
   touchBox,
   watchedBoxes,
@@ -142,6 +153,35 @@ const foldersBy = operation({
   },
 });
 
+const countsBy = operation({
+  label: "sync.countsBy",
+  input: z.object({ provider, access: z.string(), user: z.string(), ids: z.array(z.string()) }),
+  depends: { googleCounts, imapCounts },
+  run: async ({ googleCounts, imapCounts }, { input }) => {
+    const { provider, access, user, ids } = input;
+    if (provider === "google") return googleCounts.run({ input: { access, ids } });
+
+    return imapCounts.run({ input: { provider, access, user, ids } });
+  },
+});
+
+export const countFolders = operation({
+  label: "sync.counts",
+  input: z.object({ account: z.string(), provider, access: z.string(), user: z.string() }),
+  depends: { loadFolders, countsBy, saveCounts },
+  run: async ({ loadFolders, countsBy, saveCounts }, { input }) => {
+    const ids = loadFolders
+      .run({ input: { account: input.account } })
+      .filter((f) => f.shown)
+      .map((f) => f.id);
+    const { provider, access, user } = input;
+
+    const counts = await countsBy.run({ input: { provider, access, user, ids } });
+    saveCounts.run({ input: { account: input.account, counts } });
+    return counts.length;
+  },
+});
+
 const folderPullBy = operation({
   label: "sync.folderPullBy",
   input: z.object({ provider, access: z.string(), user: z.string(), folder: z.string() }),
@@ -235,9 +275,9 @@ const prefetchAccount = operation({
   },
 });
 
-const priorities = tag<Readonly<Record<"view" | "inbox" | "ahead", number>>>({
+const priorities = tag<Readonly<Record<"view" | "inbox" | "ahead" | "later", number>>>({
   label: "sync.priorities",
-  default: { view: 0, inbox: 1, ahead: 2 },
+  default: { view: 0, inbox: 1, ahead: 2, later: 3 },
 });
 
 const keepOnClose = tag<readonly string[]>({ label: "sync.keepOnClose", default: ["mark"] });
@@ -246,6 +286,7 @@ const task = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("inbox"), account: z.string() }),
   z.object({ kind: z.literal("box"), account: z.string(), folder: z.string() }),
   z.object({ kind: z.literal("ahead"), account: z.string() }),
+  z.object({ kind: z.literal("counts"), account: z.string() }),
   z.object({
     kind: z.literal("mark"),
     account: z.string(),
@@ -256,7 +297,7 @@ const task = z.discriminatedUnion("kind", [
 
 export const queueTask = operation({
   label: "sync.queue",
-  input: z.object({ task, priority: z.enum(["view", "inbox", "ahead"]) }),
+  input: z.object({ task, priority: z.enum(["view", "inbox", "ahead", "later"]) }),
   depends: { listAccounts, throttle, priorities, keepOnClose },
   run: ({ listAccounts, throttle, priorities, keepOnClose }, { input }) => {
     const owner = listAccounts.run().find((a) => a.id === input.task.account);
@@ -340,6 +381,9 @@ const syncInbox = operation({
       deps.queueTask.run({
         input: { task: { kind: "ahead", account: owner.id }, priority: "ahead" },
       });
+      deps.queueTask.run({
+        input: { task: { kind: "counts", account: owner.id }, priority: "later" },
+      });
     }
     return error;
   },
@@ -358,6 +402,24 @@ const fetchAhead = operation({
     });
     if (fetched > 0) await invalidate.run({ input: { messages: {} } });
     return fetched;
+  },
+});
+
+const countLater = operation({
+  label: "sync.countLater",
+  input: z.object({ account: z.string() }),
+  depends: { listAccounts, accessToken, countFolders, invalidate: mailBoard.invalidate },
+  run: async ({ listAccounts, accessToken, countFolders, invalidate }, { input }) => {
+    const owner = listAccounts.run().find((a) => a.id === input.account);
+    if (!owner) return 0;
+
+    const { provider, email: user } = owner;
+    const access = await accessToken.run({ input: { account: owner.id, provider } });
+    const counted = await countFolders.run({
+      input: { account: owner.id, provider, access, user },
+    });
+    await invalidate.run({ input: { folders: {} } });
+    return counted;
   },
 });
 
@@ -382,7 +444,7 @@ export const markRemote = operation({
     for (const pid of input.pids) {
       deps.flagMessage.run({ input: { account: input.account, pid, unread: !input.unread } });
     }
-    await deps.invalidate.run({ input: { messages: {} } });
+    await deps.invalidate.run({ input: { messages: {}, folders: {} } });
     return "failed";
   },
 });
@@ -394,6 +456,7 @@ export const runJob = operation({
     syncInbox,
     syncBox,
     fetchAhead,
+    countLater,
     markRemote,
     throttle,
     status: syncing.controller,
@@ -412,6 +475,8 @@ export const runJob = operation({
           return "";
         case "ahead":
           return await deps.fetchAhead.run({ input: job });
+        case "counts":
+          return await deps.countLater.run({ input: job });
         case "mark":
           return await deps.markRemote.run({ input: job });
       }

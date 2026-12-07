@@ -17,6 +17,8 @@ import {
   SendIcon,
   SpamIcon,
   ChevronIcon,
+  EyeIcon,
+  SlidersIcon,
   StarIcon,
   SyncIcon,
   TagIcon,
@@ -24,9 +26,9 @@ import {
 } from "@/ui/icons";
 import { Grip } from "@/ui/panes";
 
-import { type Account, type FolderRow, mailBoard, type Row } from "./contract";
+import { type Account, type FolderRow, mailApi, mailBoard, type Row } from "./contract";
 import { AccountFace, Face } from "./face";
-import { peek } from "./peek";
+import { type Brief, peek } from "./peek";
 
 export const When = memo(function When({ at }: { at: number }) {
   const formats = useData(dates);
@@ -103,6 +105,9 @@ export function Rail() {
     (a, b) => (order.indexOf(a.id) >>> 0) - (order.indexOf(b.id) >>> 0),
   );
   const label = open ? "Collapse sidebar (Ctrl+\\)" : "Expand sidebar (Ctrl+\\)";
+  const unread = useData(mailBoard.folders.where({}))
+    .filter((f) => f.kind === "inbox")
+    .reduce((sum, f) => sum + f.unread, 0);
 
   return (
     <nav className={open ? "rail" : "rail shut"} aria-label="Boxes" data-ui="rail">
@@ -131,6 +136,7 @@ export function Rail() {
           ))}
         </span>
         {open && <span className="name">All inboxes</span>}
+        {open && <Count unread={unread} />}
       </Go>
       <div className="rail-boxes" data-ui="accounts">
         {list.map((account) => (
@@ -149,12 +155,35 @@ export function Rail() {
   );
 }
 
+export function Count({ unread, total }: { unread: number; total?: number }) {
+  if (unread <= 0) return null;
+  const what = total === undefined ? `${unread} unread` : `${unread} unread of ${total}`;
+
+  return (
+    <span className="unread-count" title={what} data-ui="unread">
+      {unread > 99 ? "99+" : unread}
+    </span>
+  );
+}
+
 function AccountBoxes({ account, open }: { account: Account; open: boolean }) {
   const folders = useData(mailBoard.folders.where({})).filter((f) => f.account === account.id);
   const shut = useData(ui.shutAccounts).includes(account.id);
-  const shown = folders.length
+  const editing = useData(ui.foldersEdited) === account.id;
+  const all: readonly FolderRow[] = folders.length
     ? folders
-    : [{ account: account.id, id: "INBOX", name: "Inbox", kind: "inbox" as const }];
+    : [
+        {
+          account: account.id,
+          id: "INBOX",
+          name: "Inbox",
+          kind: "inbox",
+          unread: 0,
+          total: 0,
+          shown: true,
+        },
+      ];
+  const shown = all.filter((f) => f.shown);
 
   if (!open) {
     return (
@@ -189,7 +218,11 @@ function AccountBoxes({ account, open }: { account: Account; open: boolean }) {
       <AccountHead account={account} shut={shut} />
       <div className="folders" inert={shut} data-ui="folders">
         <div className="folders-in">
-          <AccountFolders account={account} folders={shown} />
+          {editing ? (
+            <FolderPicker account={account} folders={all} />
+          ) : (
+            <AccountFolders account={account} folders={shown} hidden={all.length - shown.length} />
+          )}
         </div>
       </div>
     </section>
@@ -233,7 +266,17 @@ function AccountHead({ account, shut }: { account: Account; shut: boolean }) {
   );
 }
 
-function AccountFolders({ account, folders }: { account: Account; folders: readonly FolderRow[] }) {
+function AccountFolders({
+  account,
+  folders,
+  hidden,
+}: {
+  account: Account;
+  folders: readonly FolderRow[];
+  hidden: number;
+}) {
+  const edit = useRun(ui.editFolders);
+
   return (
     <>
       {folders.map((folder) => (
@@ -251,9 +294,69 @@ function AccountFolders({ account, folders }: { account: Account; folders: reado
         >
           <FolderIcon kind={folder.kind} />
           <span className="name">{folderNames[folder.kind] || folder.name}</span>
+          <Count unread={folder.unread} total={folder.total} />
         </Go>
       ))}
+      {hidden > 0 && (
+        <button
+          type="button"
+          className="box more"
+          title={`Choose which ${account.email} folders show here`}
+          data-ui="choose-folders"
+          onClick={() => edit.run({ input: { account: account.id } })}
+        >
+          <SlidersIcon />
+          <span className="name">{hidden} more</span>
+        </button>
+      )}
     </>
+  );
+}
+
+export function FolderSwitch({ folder }: { folder: FolderRow }) {
+  const show = useRun(mailApi["folder.show"]);
+  const on = folder.shown;
+  const fixed = folder.kind === "inbox";
+  const name = folderNames[folder.kind] || folder.name;
+
+  return (
+    <button
+      type="button"
+      className={on ? "box pick on" : "box pick"}
+      role="switch"
+      aria-checked={on}
+      disabled={fixed || show.isPending}
+      title={fixed ? "The inbox always shows" : on ? `Hide ${name}` : `Show ${name}`}
+      data-kind={folder.kind}
+      data-ui="folder-switch"
+      data-key={folder.id}
+      onClick={() => show.run({ input: { account: folder.account, id: folder.id, on: !on } })}
+    >
+      <FolderIcon kind={folder.kind} />
+      <span className="name">{name}</span>
+      <EyeIcon on={on} />
+    </button>
+  );
+}
+
+function FolderPicker({ account, folders }: { account: Account; folders: readonly FolderRow[] }) {
+  const edit = useRun(ui.editFolders);
+
+  return (
+    <div className="picker-list" role="group" aria-label="Folders to show" data-ui="folder-picker">
+      {folders.map((folder) => (
+        <FolderSwitch key={folder.id} folder={folder} />
+      ))}
+      <button
+        type="button"
+        className="box more"
+        data-ui="done"
+        onClick={() => edit.run({ input: { account: account.id } })}
+      >
+        <SlidersIcon />
+        <span className="name">Done</span>
+      </button>
+    </div>
   );
 }
 
@@ -266,10 +369,14 @@ function FolderName({ account, id, fallback }: { account: string; id: string; fa
   return <>{folderNames[folder.kind] || folder.name}</>;
 }
 
-function BoxTitle({ box, unread, count }: { box: string; unread: number; count: number }) {
+function BoxTitle({ box, count }: { box: string; count: number }) {
   const accounts = useData(mailBoard.accounts.where({}));
+  const folders = useData(mailBoard.folders.where({}));
   const [accountId = "", folderId = "INBOX"] = box.split("~");
   const own = accounts.find((a) => a.id === accountId);
+  const unread = folders
+    .filter((f) => (own ? f.account === own.id && f.id === folderId : f.kind === "inbox"))
+    .reduce((sum, f) => sum + f.unread, 0);
 
   if (box.startsWith("search:")) {
     return (
@@ -282,7 +389,7 @@ function BoxTitle({ box, unread, count }: { box: string; unread: number; count: 
   return (
     <>
       <small className="label">
-        {own ? own.email : "All inboxes"} · {unread} unread
+        {own ? own.email : "All inboxes"} · {unread.toLocaleString()} unread
       </small>
       <h1>
         <FolderName account={accountId} id={folderId} fallback={own ? own.name : "Inbox"} />
@@ -291,10 +398,10 @@ function BoxTitle({ box, unread, count }: { box: string; unread: number; count: 
   );
 }
 
-function BoxHead({ box, unread, count }: { box: string; unread: number; count: number }) {
+function BoxHead({ box, count }: { box: string; count: number }) {
   return (
     <header className="list-head" data-ui="list-head">
-      <BoxTitle box={box} unread={unread} count={count} />
+      <BoxTitle box={box} count={count} />
     </header>
   );
 }
@@ -374,7 +481,7 @@ export function Box({ box }: { box: string }) {
     <>
       <section className="list" aria-label="Messages" data-ui="list">
         <Grip pane="list" />
-        <BoxHead box={box} unread={list.filter((m) => m.unread).length} count={list.length} />
+        <BoxHead box={box} count={list.length} />
         <div className="list-card" key={box} data-ui="list-card">
           <BoxState state={state} empty={list.length === 0} searching={box.startsWith("search:")} />
           <ol className="rows" data-ui="rows">
@@ -427,13 +534,29 @@ function Peek() {
         </span>
       </header>
       <h3>{brief.subject || "(no subject)"}</h3>
-      <p>{brief.text || "No text in this mail."}</p>
+      <PeekPage brief={brief} />
       {brief.files > 0 && (
         <small className="label">
           <ClipIcon /> {brief.files} {brief.files === 1 ? "attachment" : "attachments"}
         </small>
       )}
     </aside>
+  );
+}
+
+function PeekPage({ brief }: { brief: Brief }) {
+  if (!brief.srcdoc) return <p>{brief.text || "No text in this mail."}</p>;
+
+  return (
+    <div className="peek-page" data-ui="page">
+      <iframe
+        title={brief.subject}
+        sandbox=""
+        referrerPolicy="no-referrer"
+        tabIndex={-1}
+        srcDoc={brief.srcdoc}
+      />
+    </div>
   );
 }
 

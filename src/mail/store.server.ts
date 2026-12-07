@@ -60,6 +60,8 @@ const migrations = tag<readonly string[]>({
     `alter table messages add column rcpt text not null default '';
      update accounts set cursor = null;`,
     `update accounts set cursor = null where provider = 'google';`,
+    `alter table folders add column unread integer not null default 0;
+     alter table folders add column total integer not null default 0;`,
   ],
 });
 
@@ -553,7 +555,19 @@ export const saveFolders = operation({
   input: z.object({ account: z.string(), folders: z.array(folder) }),
   depends: { db: store },
   run: ({ db }, { input }) => {
-    const put = db.query("insert into folders values ($account, $id, $name, $kind, $position)");
+    const kept = new Map(
+      z
+        .array(z.object({ id: z.string(), unread: z.number(), total: z.number() }))
+        .parse(
+          db
+            .query("select id, unread, total from folders where account = $account")
+            .all({ $account: input.account }),
+        )
+        .map((c) => [c.id, c]),
+    );
+    const put = db.query(
+      "insert into folders values ($account, $id, $name, $kind, $position, $unread, $total)",
+    );
     db.transaction(() => {
       db.query("delete from folders where account = $account").run({ $account: input.account });
       input.folders.forEach((f, position) =>
@@ -563,10 +577,42 @@ export const saveFolders = operation({
           $name: f.name,
           $kind: f.kind,
           $position: position,
+          $unread: kept.get(f.id)?.unread ?? 0,
+          $total: kept.get(f.id)?.total ?? 0,
         }),
       );
     })();
   },
+});
+
+export const folderCount = z.object({ id: z.string(), unread: z.number(), total: z.number() });
+
+export type FolderCount = z.infer<typeof folderCount>;
+
+export const saveCounts = operation({
+  label: "store.folders.counts",
+  input: z.object({ account: z.string(), counts: z.array(folderCount) }),
+  depends: { db: store },
+  run: ({ db }, { input }) => {
+    const put = db.query(
+      "update folders set unread = $unread, total = $total where account = $account and id = $id",
+    );
+    db.transaction(() =>
+      input.counts.forEach((c) =>
+        put.run({ $account: input.account, $id: c.id, $unread: c.unread, $total: c.total }),
+      ),
+    )();
+  },
+});
+
+const folderRow = z.object({
+  account: z.string(),
+  id: z.string(),
+  name: z.string(),
+  kind: folderKind,
+  unread: z.number(),
+  total: z.number(),
+  shown: z.number().transform((n) => n === 1),
 });
 
 export const loadFolders = operation({
@@ -574,16 +620,17 @@ export const loadFolders = operation({
   input: z.object({ account: z.string().optional() }),
   depends: { db: store },
   run: ({ db }, { input }): FolderRow[] =>
-    z
-      .array(z.object({ account: z.string(), id: z.string(), name: z.string(), kind: folderKind }))
-      .parse(
-        db
-          .query(
-            `select account, id, name, kind from folders where ($all or account = $account)
-             order by account, position`,
-          )
-          .all({ $all: Number(input.account === undefined), $account: input.account ?? "" }),
-      ),
+    z.array(folderRow).parse(
+      db
+        .query(
+          `select f.account, f.id, f.name, f.kind, f.unread, f.total,
+               case when f.kind = 'inbox' then 1
+                 else coalesce(p.value = 'on', f.kind = 'spam') end as shown
+             from folders f left join prefs p on p.key = 'folder:' || f.account || '~' || f.id
+             where ($all or f.account = $account) order by f.account, f.position`,
+        )
+        .all({ $all: Number(input.account === undefined), $account: input.account ?? "" }),
+    ),
 });
 
 export const touchBox = operation({
@@ -740,11 +787,18 @@ export const flagMessage = operation({
   input: z.object({ account: z.string(), pid: z.string(), unread: z.boolean() }),
   depends: { db: store },
   run: ({ db }, { input }) => {
-    db.query("update messages set unread = $unread where account = $account and pid = $pid").run({
-      $account: input.account,
-      $pid: input.pid,
-      $unread: Number(input.unread ?? false),
-    });
+    const params = { $account: input.account, $pid: input.pid, $unread: Number(input.unread) };
+    db.transaction(() => {
+      db.query(
+        `update folders set unread = max(0, unread + (case when $unread = 1 then 1 else -1 end))
+         where account = $account and id in (
+           select folder from messages where account = $account and pid = $pid and unread != $unread
+         )`,
+      ).run(params);
+      db.query("update messages set unread = $unread where account = $account and pid = $pid").run(
+        params,
+      );
+    })();
   },
 });
 

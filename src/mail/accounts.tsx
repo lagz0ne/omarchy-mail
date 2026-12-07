@@ -7,10 +7,10 @@ import { Go } from "@/ui/go";
 import { GroupIcon, PlusIcon, StackIcon, SwatchIcon, TrashIcon, TypeIcon } from "@/ui/icons";
 
 import { type Account, mailApi, mailBoard } from "./contract";
-import { When } from "./inbox";
+import { FolderSwitch, When } from "./inbox";
 import { Look } from "./look";
 
-export const tabs = ["accounts", "appearance", "privacy"] as const;
+export const tabs = ["accounts", "folders", "appearance", "privacy"] as const;
 
 export type Tab = (typeof tabs)[number];
 
@@ -20,6 +20,7 @@ export type Part = (typeof parts)[number];
 
 const tabNames: Record<Tab, string> = {
   accounts: "Accounts",
+  folders: "Folders",
   appearance: "Appearance",
   privacy: "Privacy",
 };
@@ -72,6 +73,8 @@ function TabBody({ tab, part }: { tab: Tab; part: Part }) {
           <Background />
         </>
       );
+    case "folders":
+      return <FolderChoices />;
     case "appearance":
       return <Customize part={part} />;
     case "privacy":
@@ -472,6 +475,41 @@ function ThemeSwatch({ swatch }: { swatch: Swatch }) {
       <rect x="6" y="14" width="10" height="3" rx="1.5" fill={swatch.accent} />
       <circle cx="31" cy="12" r="3.5" fill={swatch.warm} />
     </svg>
+  );
+}
+
+function FolderChoices() {
+  const order = useData(ui.accountOrder);
+  const list = useData(mailBoard.accounts.where({})).toSorted(
+    (a, b) => (order.indexOf(a.id) >>> 0) - (order.indexOf(b.id) >>> 0),
+  );
+  const folders = useData(mailBoard.folders.where({}));
+
+  return (
+    <>
+      <p className="quiet flat" data-ui="note">
+        The sidebar shows each inbox and its spam. Turn on any other folder you want there; the
+        number beside a folder is its unread mail.
+      </p>
+      {list.map((account) => (
+        <section
+          key={account.id}
+          className="settings"
+          aria-label={account.email}
+          data-ui="account-folders"
+          data-key={account.id}
+        >
+          <small className="label">{account.email}</small>
+          <div className="folder-grid" data-ui="list">
+            {folders
+              .filter((f) => f.account === account.id)
+              .map((folder) => (
+                <FolderSwitch key={folder.id} folder={folder} />
+              ))}
+          </div>
+        </section>
+      ))}
+    </>
   );
 }
 

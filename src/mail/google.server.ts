@@ -473,6 +473,28 @@ export const googleFolders = operation({
   },
 });
 
+const labelCount = z.object({
+  id: z.string(),
+  messagesTotal: z.number().default(0),
+  messagesUnread: z.number().default(0),
+});
+
+export const googleCounts = operation({
+  label: "google.counts",
+  input: z.object({ access: z.string(), ids: z.array(z.string()) }),
+  depends: { sendJson, api },
+  run: async ({ sendJson, api }, { input }) =>
+    Promise.all(
+      input.ids.map(async (id) => {
+        const url = `${api}/labels/${encodeURIComponent(id)}`;
+        const got = labelCount.parse(
+          await sendJson.run({ input: { shape: labelCount, url, token: input.access } }),
+        );
+        return { id, unread: got.messagesUnread, total: got.messagesTotal };
+      }),
+    ),
+});
+
 export const googleFolderPull = operation({
   label: "google.folderPull",
   input: z.object({ access: z.string(), folder: z.string() }),

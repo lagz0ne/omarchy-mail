@@ -94,7 +94,7 @@ const setUnread = operation({
       flagMessage.run({ input: { account: input.account, pid, unread: input.unread } });
     }
     queueTask.run({ input: { task: { kind: "mark", ...input }, priority: "view" } });
-    await invalidate.run({ input: { messages: {} } });
+    await invalidate.run({ input: { messages: {}, folders: {} } });
   },
 });
 
@@ -126,29 +126,57 @@ export const groupIds = operation({
 });
 
 const textMax = tag<number>({ label: "mail.threadText", default: 700 });
+const pageReach = tag<number>({ label: "mail.threadPages", default: 2 });
+
+const blank = { text: "", srcdoc: "", to: [], cc: [] };
+
+export const threadPage = operation({
+  label: "mail.threadPage",
+  input: z.object({
+    id: z.string(),
+    mime: z.instanceof(Uint8Array),
+    from: z.string(),
+    full: z.boolean(),
+  }),
+  depends: { briefOf, renderMessage, isTrusted, textMax },
+  run: async ({ briefOf, renderMessage, isTrusted, textMax }, { input }) => {
+    const brief = await briefOf.run({ input: { mime: input.mime } });
+    const text = brief.text.replaceAll(/\s+/g, " ").trim().slice(0, textMax);
+    if (!input.full) return { ...blank, text };
+
+    const domain = input.from.split("@").at(-1)?.toLowerCase() ?? "";
+    const images = domain !== "" && isTrusted.run({ input: { domain } });
+    const page = await renderMessage.run({ input: { id: input.id, mime: input.mime, images } });
+    return { text, srcdoc: page.srcdoc, to: page.to, cc: page.cc };
+  },
+});
 
 export const threadOf = operation({
   label: "mail.thread",
   input: z.object({ account: z.string(), pid: z.string(), thread: z.string() }),
-  depends: { threadRows, readRaw, briefOf, textMax },
-  run: async ({ threadRows, readRaw, briefOf, textMax }, { input }) => {
+  depends: { threadRows, readRaw, threadPage, pageReach },
+  run: async ({ threadRows, readRaw, threadPage, pageReach }, { input }) => {
     const rows = threadRows.run({ input: { account: input.account, thread: input.thread } });
     if (rows.length < 2) return [];
 
+    const at = rows.findIndex((r) => r.pid === input.pid);
     return Promise.all(
-      rows.map(async (r) => {
+      rows.map(async (r, i) => {
+        const id = `${input.account}:${r.pid}`;
         const mime =
-          r.pid === input.pid
-            ? null
-            : readRaw.run({ input: { account: input.account, pid: r.pid } });
-        const brief = mime ? await briefOf.run({ input: { mime } }) : null;
+          i === at ? null : readRaw.run({ input: { account: input.account, pid: r.pid } });
+        const page = mime
+          ? await threadPage.run({
+              input: { id, mime, from: r.from_addr, full: Math.abs(i - at) <= pageReach },
+            })
+          : blank;
         return {
-          id: `${input.account}:${r.pid}`,
+          id,
           fromName: r.from_name || r.from_addr,
           fromAddr: r.from_addr,
           date: r.date,
           unread: r.unread === 1,
-          text: brief ? brief.text.replaceAll(/\s+/g, " ").trim().slice(0, textMax) : "",
+          ...page,
         };
       }),
     );
@@ -218,16 +246,23 @@ export const openMessage = operation({
 export const briefMessage = operation({
   label: "mail.brief.do",
   input: mailApi["mail.brief"].input,
-  depends: { ownerOf, sourceOf, briefOf },
-  run: async ({ ownerOf, sourceOf, briefOf }, { input }) => {
+  depends: { ownerOf, sourceOf, briefOf, renderMessage, isTrusted },
+  run: async ({ ownerOf, sourceOf, briefOf, renderMessage, isTrusted }, { input }) => {
     const found = ownerOf.run({ input: input.id });
     if (!found) return { kind: "gone" as const, id: input.id };
 
-    const { owner, pid } = found;
+    const { owner, pid, domain } = found;
     const mime = await sourceOf.run({
       input: { account: owner.id, provider: owner.provider, user: owner.email, pid },
     });
-    return { kind: "brief" as const, id: input.id, ...(await briefOf.run({ input: { mime } })) };
+    const images = domain !== "" && isTrusted.run({ input: { domain } });
+    const page = await renderMessage.run({ input: { id: input.id, mime, images } });
+    return {
+      kind: "brief" as const,
+      id: input.id,
+      ...(await briefOf.run({ input: { mime } })),
+      srcdoc: page.srcdoc,
+    };
   },
 });
 
@@ -359,6 +394,30 @@ export const setBackground = operation({
   },
 });
 
+export const showFolder = operation({
+  label: "folder.show.do",
+  input: mailApi["folder.show"].input,
+  depends: { loadFolders, setPref, queueTask, invalidate: mailBoard.invalidate },
+  run: async ({ loadFolders, setPref, queueTask, invalidate }, { input }) => {
+    const found = loadFolders
+      .run({ input: { account: input.account } })
+      .find((f) => f.id === input.id);
+    if (!found) return { kind: "gone" as const, id: `${input.account}~${input.id}` };
+    if (found.kind === "inbox") return { kind: "fixed" as const };
+
+    setPref.run({
+      input: { key: `folder:${found.account}~${found.id}`, value: input.on ? "on" : "off" },
+    });
+    await invalidate.run({ input: { prefs: {}, folders: {} } });
+    if (input.on) {
+      queueTask.run({
+        input: { task: { kind: "counts", account: input.account }, priority: "inbox" },
+      });
+    }
+    return { kind: "shown" as const, on: input.on };
+  },
+});
+
 export const syncNow = operation({
   label: "mail.sync.do",
   input: mailApi["mail.sync"].input,
@@ -387,6 +446,7 @@ export const mailOps = {
   "mail.pull": pullBox,
   "image.trust": trustImages,
   "app.background": setBackground,
+  "folder.show": showFolder,
   "mail.act": actOn,
   "account.remove": removeAccount,
 } as const;

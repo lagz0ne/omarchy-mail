@@ -5,6 +5,7 @@ import { mail } from "@/mail";
 import type { Account, MailAction, Opened, Row } from "@/mail/contract";
 import { drawFace, orgOf } from "@/mail/face.server";
 import { announce } from "@/mail/notify.server";
+import { threadPage } from "@/mail/ops.server";
 import { aimPeek, hidePeek, peek, showPeek } from "@/mail/peek";
 import { proxyLink } from "@/mail/render.server";
 import { addressesOf, aliasOf, foldText } from "@/mail/store.server";
@@ -291,6 +292,7 @@ test("Outlook: sign in at the root, IMAP fills the inbox, open and flag over IMA
   await until(() => w.world.imap.includes("sources:11,12"));
   const opened = await w.open(one?.id ?? "");
   expect(opened.kind).toBe("message");
+  await until(() => w.world.imap.includes("flag:11:true"));
   expect(w.world.imap).toEqual([
     "login:outlook.office365.com",
     "list",
@@ -456,6 +458,32 @@ test("brief: the first lines of a mail, from its kept source; or gone", async ()
   });
 });
 
+test("thread page: a far mail's text only; a near mail's whole page, its images once trusted", async () => {
+  const w = await world();
+  const mime = new TextEncoder().encode(
+    [
+      "From: Ann <ann@shop.com>",
+      "To: Bo <bo@example.com>",
+      "Subject: Hi",
+      "Content-Type: text/html; charset=utf-8",
+      "",
+      '<p>Hello   there <img src="https://shop.com/a.png"></p>',
+    ].join("\r\n"),
+  );
+  const page = (full: boolean) =>
+    w.server.run(threadPage, { input: { id: "g-1:x", mime, from: "ann@shop.com", full } });
+
+  expect(await page(false)).toEqual({ text: "Hello there", srcdoc: "", to: [], cc: [] });
+  const near = await page(true);
+  expect(near).toMatchObject({ text: "Hello there", to: [{ address: "bo@example.com" }], cc: [] });
+  expect(near.srcdoc).not.toContain("/api/img?");
+
+  await w.tab.run(mail.api["image.trust"], { input: { domain: "shop.com", trust: true } });
+  const trusted = await page(true);
+  expect(trusted.srcdoc).toContain("Hello");
+  expect(trusted.srcdoc).toContain("/api/img?");
+});
+
 test("peek: aimed, shown once the brief is back, moved, hidden", async () => {
   const w = await world();
   const all = w.box("all");
@@ -548,6 +576,45 @@ test("folders: each provider's own, and a folder's mail once it is opened", asyn
   const before = w.world.imap.filter((step) => step === "list@Sent Items").length;
   await w.tab.run(mail.api["mail.sync"], { input: {} });
   await until(() => w.world.imap.filter((step) => step === "list@Sent Items").length > before);
+});
+
+test("folder counts: unread from the provider for each shown folder; inbox and spam show unless hidden", async () => {
+  const w = await world();
+  const reader = w.tab.resolve(mail.board.folders.where({}));
+  reader.watch(() => undefined);
+  const folder = (account: string, id: string) =>
+    reader.get().find((f) => f.account[0] === account && f.id === id);
+  const counted = (account: string, id: string) => {
+    const f = folder(account, id);
+    return f ? `${f.shown ? "shown" : "hidden"} ${f.unread}/${f.total}` : "none";
+  };
+  const show = (account: string, id: string, on: boolean) =>
+    w.tab.run(mail.api["folder.show"], { input: { account, id, on } });
+
+  await w.signIn("gmail");
+  await until(() => counted("t", "[Gmail]/Spam") === "shown 3/40");
+  expect(counted("t", "INBOX")).toBe("shown 4/42");
+  expect(counted("t", "[Gmail]/Trash")).toBe("hidden 0/0");
+  expect(counted("t", "[Gmail]/Sent Mail")).toBe("hidden 0/0");
+
+  await w.signIn("google");
+  await until(() => counted("g", "INBOX") === "shown 7/120");
+  expect(counted("g", "SENT")).toBe("hidden 0/0");
+  const gid = folder("g", "INBOX")?.account ?? "";
+
+  expect(await show(gid, "SENT", true)).toEqual({ kind: "shown", on: true });
+  await until(() => counted("g", "SENT") === "shown 2/120");
+  expect(await show(gid, "SENT", false)).toEqual({ kind: "shown", on: false });
+  await until(() => counted("g", "SENT") === "hidden 2/120");
+  expect(await show(gid, "INBOX", false)).toEqual({ kind: "fixed" });
+  expect(await show(gid, "Nope", true)).toEqual({ kind: "gone", id: `${gid}~Nope` });
+
+  await w.tab.run(mail.api["mail.mark"], { input: { id: `${gid}:m1`, unread: false } });
+  await until(() => counted("g", "INBOX") === "shown 6/120");
+  await w.tab.run(mail.api["mail.mark"], { input: { id: `${gid}:m1`, unread: false } });
+  expect(counted("g", "INBOX")).toBe("shown 6/120");
+  await w.tab.run(mail.api["mail.mark"], { input: { id: `${gid}:m1`, unread: true } });
+  await until(() => counted("g", "INBOX") === "shown 7/120");
 });
 
 test("notifications: none for a first sync, one for one new message, one for many", async () => {
@@ -703,8 +770,9 @@ test("tokens: an old access token is refreshed; Outlook turns its refresh token"
   clock.advance(2 * 3600_000);
   w.world.noRefresh = true;
   await w.tab.run(mail.api["mail.sync"], { input: {} });
-  const grants = w.world.requests.filter((r) => r.url.includes("token")).length;
-  expect(grants).toBeGreaterThanOrEqual(6);
+  const grants = () => w.world.requests.filter((r) => r.url.includes("token")).length;
+  await until(() => grants() >= 6);
+  expect(grants()).toBeGreaterThanOrEqual(6);
   const gmailAccount = seen.list().find((a) => a.provider === "gmail")?.id ?? "";
   expect(w.kept.get(`refresh:${gmailAccount}`)).toBe("t-rt");
   const outlook = seen.list().find((a) => a.provider === "microsoft")?.id ?? "";

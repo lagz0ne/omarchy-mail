@@ -4,6 +4,8 @@ import { expect, test } from "vite-plus/test";
 
 import {
   accountOrder,
+  editFolders,
+  foldersEdited,
   setStacked,
   stacked,
   look,
@@ -69,6 +71,18 @@ test("an account's folders fold and unfold, remembered; a broken memory is ignor
   expect(again.run(toggleAccount, { input: { id: "g-1" } })).toBe(true);
   expect(again.resolve(shutAccounts)).toEqual([]);
   await again.close();
+});
+
+test("one account's folder list is edited at a time; asking again closes it", async () => {
+  const app = await createScope({ capsules: [exits({ file: process.env.TINKER_EXITS }), ui()] })
+    .ready;
+
+  expect(app.resolve(foldersEdited)).toBe("");
+  expect(app.run(editFolders, { input: { account: "g-1" } })).toBe("g-1");
+  expect(app.run(editFolders, { input: { account: "m-1" } })).toBe("m-1");
+  expect(app.resolve(foldersEdited)).toBe("m-1");
+  expect(app.run(editFolders, { input: { account: "m-1" } })).toBe("");
+  await app.close();
 });
 
 test("pane widths are kept; widths stay within their limits", async () => {

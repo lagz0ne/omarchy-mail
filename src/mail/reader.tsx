@@ -93,7 +93,7 @@ export function Reader({ out, box, images }: { out: OpenAnswer; box: string; ima
         </section>
       );
     case "message":
-      return <Message key={out.id} message={out} box={box} images={images} />;
+      return <Message key={out.thread[0]?.id ?? out.id} message={out} box={box} images={images} />;
   }
 }
 
@@ -355,6 +355,17 @@ function Message({ message, box, images }: { message: Opened; box: string; image
   const mark = useData(mailBoard.accounts.where({})).find((a) => a.id === owner);
   const items = message.thread.some((t) => t.id === message.id) ? message.thread : [];
   const at = items.findIndex((t) => t.id === message.id);
+  const self: ThreadItem = {
+    id: message.id,
+    fromName: message.from.name,
+    fromAddr: message.from.address,
+    date: message.date,
+    unread: false,
+    text: "",
+    srcdoc: message.srcdoc,
+    to: message.to,
+    cc: message.cc,
+  };
 
   return (
     <section className="reader" aria-label="Message" data-ui="reader">
@@ -371,126 +382,136 @@ function Message({ message, box, images }: { message: Opened; box: string; image
           </Go>
           {message.subject || "(no subject)"}
         </h2>
-        <Tools message={message} box={box} />
+        <Tools key={message.id} message={message} box={box} />
       </header>
       <div
         className="pages"
         data-ui="pages"
         aria-label={items.length ? `Conversation of ${items.length} mails` : undefined}
       >
-        {items.length === 0 ? (
-          <Sheet message={message} box={box} images={images} mark={mark} n="" />
-        ) : (
-          items.map((item, i) =>
-            item.id === message.id ? (
-              <Sheet
-                key={item.id}
-                message={message}
-                box={box}
-                images={images}
-                mark={mark}
-                n={`${i + 1}/${items.length}`}
-              />
+        {(items.length === 0 ? [self] : items).map((item, i) => (
+          <Sheet
+            key={item.id}
+            item={item.id === message.id ? self : item}
+            on={item.id === message.id}
+            mark={mark}
+            alias={message.alias}
+            n={items.length ? `${i + 1}/${items.length}` : ""}
+          >
+            {item.id === message.id ? (
+              <Foot message={message} box={box} images={images} />
             ) : (
-              <SheetPeek
-                key={item.id}
-                item={item}
-                box={box}
-                n={`${i + 1}/${items.length}`}
-                act={i === at - 1 ? "thread-prev" : i === at + 1 ? "thread-next" : ""}
-              />
-            ),
-          )
-        )}
+              <SheetGo item={item} box={box} near={i - at} />
+            )}
+          </Sheet>
+        ))}
       </div>
     </section>
   );
 }
 
 function Sheet({
-  message,
-  box,
-  images,
+  item,
+  on,
   mark,
+  alias,
   n,
+  children,
 }: {
-  message: Opened;
-  box: string;
-  images: boolean;
+  item: ThreadItem;
+  on: boolean;
   mark: Account | undefined;
+  alias: string;
   n: string;
+  children: ReactNode;
 }) {
-  const sender = message.from.name || message.from.address;
+  const sender = item.fromName || item.fromAddr;
 
   return (
-    <article className="sheet on" aria-current="page" data-ui="page" data-key={message.id}>
-      <div className="who" data-ui="who">
-        <Face address={message.from.address} name={sender} size="lg" />
+    <article
+      className={`sheet${on ? " on" : ""}${item.unread ? " unread" : ""}`}
+      aria-current={on ? "page" : undefined}
+      data-ui="page"
+      data-key={item.id}
+    >
+      <div key="who" className="who" data-ui="who">
+        <Face address={item.fromAddr} name={sender} size="lg" />
         <div className="who-top" data-ui="from">
-          <b title={message.from.address}>{sender}</b>
-          <small>{message.from.address}</small>
-          <When at={message.date} />
+          <b title={item.fromAddr}>{sender}</b>
+          <small>{item.fromAddr}</small>
+          <When at={item.date} />
           {n && <small className="sheet-n">{n}</small>}
         </div>
-        <div className="who-to" data-hue={mark?.hue} data-ui="to">
-          <Dest mark={mark} alias="" />
-          <span className="to">
-            <People list={message.to} alias={message.alias} me={mark?.email.toLowerCase()} />
-            {message.cc.length > 0 && (
-              <span className="cc" data-ui="cc">
-                <small>cc</small>
-                <People list={message.cc} alias={message.alias} me={mark?.email.toLowerCase()} />
-              </span>
-            )}
-          </span>
-        </div>
+        <SheetTo item={item} mark={mark} alias={alias} />
       </div>
-      <iframe
-        className="body"
-        data-ui="body"
-        title={message.subject}
-        sandbox="allow-popups allow-popups-to-escape-sandbox"
-        referrerPolicy="no-referrer"
-        srcDoc={message.srcdoc}
-      />
-      <Foot message={message} box={box} images={images} />
+      <SheetBody key="body" item={item} on={on} />
+      {children}
     </article>
   );
 }
 
-function SheetPeek({
+function SheetTo({
   item,
-  box,
-  n,
-  act,
+  mark,
+  alias,
 }: {
   item: ThreadItem;
-  box: string;
-  n: string;
-  act: string;
+  mark: Account | undefined;
+  alias: string;
 }) {
+  if (item.to.length + item.cc.length === 0) return null;
+  const me = mark?.email.toLowerCase();
+
   return (
-    <article className={item.unread ? "sheet unread" : "sheet"} data-ui="page" data-key={item.id}>
-      <Go
-        to={["box", box, item.id]}
-        className="sheet-go"
-        title={`Open ${item.fromName}'s mail`}
-        data={act ? { "data-act": act, "data-ui": "open" } : { "data-ui": "open" }}
-      >
-        <span className="who" data-ui="who">
-          <Face address={item.fromAddr} name={item.fromName} size="lg" />
-          <span className="who-top" data-ui="from">
-            <b title={item.fromAddr}>{item.fromName}</b>
-            <small>{item.fromAddr}</small>
-            <When at={item.date} />
-            <small className="sheet-n">{n}</small>
+    <div className="who-to" data-hue={mark?.hue} data-ui="to">
+      <Dest mark={mark} alias="" />
+      <span className="to">
+        <People list={item.to} alias={alias} me={me} />
+        {item.cc.length > 0 && (
+          <span className="cc" data-ui="cc">
+            <small>cc</small>
+            <People list={item.cc} alias={alias} me={me} />
           </span>
-        </span>
-        <span className="sheet-text" data-ui="text">
-          {item.text || "Open to read this mail."}
-        </span>
-      </Go>
-    </article>
+        )}
+      </span>
+    </div>
+  );
+}
+
+function SheetGo({ item, box, near }: { item: ThreadItem; box: string; near: number }) {
+  const name = near === -1 ? "thread-prev" : near === 1 ? "thread-next" : "";
+
+  return (
+    <Go
+      to={["box", box, item.id]}
+      className="sheet-go"
+      title={`Open ${item.fromName}'s mail`}
+      data={name ? { "data-act": name, "data-ui": "open" } : { "data-ui": "open" }}
+    >
+      {null}
+    </Go>
+  );
+}
+
+function SheetBody({ item, on }: { item: ThreadItem; on: boolean }) {
+  if (!item.srcdoc) {
+    return (
+      <span className="sheet-text" data-ui="text">
+        {item.text || "Open to read this mail."}
+      </span>
+    );
+  }
+
+  return (
+    <iframe
+      className="body"
+      data-ui="body"
+      title={`${item.fromName || item.fromAddr}'s mail`}
+      sandbox="allow-popups allow-popups-to-escape-sandbox"
+      referrerPolicy="no-referrer"
+      tabIndex={on ? undefined : -1}
+      srcDoc={item.srcdoc}
+    />
   );
 }
 

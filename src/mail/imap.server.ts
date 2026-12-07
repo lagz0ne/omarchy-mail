@@ -11,6 +11,7 @@ export type ImapLogin = {
 export type ImapSession = {
   readonly usable: () => boolean;
   readonly folders: () => Promise<unknown[]>;
+  readonly status: (box: string) => Promise<unknown>;
   readonly list: (
     box: string,
     limit: number,
@@ -40,6 +41,7 @@ const opener = tag<OpenImap>({
     return {
       usable: () => client.usable,
       folders: async () => client.list(),
+      status: async (box) => client.status(box, { messages: true, unseen: true }),
       list: async (box, limit) => {
         const lock = await client.getMailboxLock(box, { readOnly: true });
         try {
@@ -153,6 +155,8 @@ export const imapClient = capsule({
           }
         },
         folders: (input: ImapLogin) => door.using(input, (s) => s.folders()),
+        status: (input: ImapLogin & { readonly box: string }) =>
+          door.using(input, (s) => s.status(input.box)),
         list: (input: ImapLogin & { readonly box: string; readonly limit: number }) =>
           door.using(input, (s) => s.list(input.box, input.limit)),
         sources: (input: ImapLogin & { readonly box: string; readonly uids: readonly string[] }) =>

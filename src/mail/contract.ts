@@ -66,6 +66,9 @@ const folderRow = z.object({
   id: z.string(),
   name: z.string(),
   kind: folderKind,
+  unread: z.number(),
+  total: z.number(),
+  shown: z.boolean(),
 });
 
 export type FolderRow = z.infer<typeof folderRow>;
@@ -138,6 +141,9 @@ const threadItem = z.object({
   date: z.number(),
   unread: z.boolean(),
   text: z.string(),
+  srcdoc: z.string(),
+  to: z.array(address),
+  cc: z.array(address),
 });
 
 export type ThreadItem = z.infer<typeof threadItem>;
@@ -177,6 +183,7 @@ export const mailApi = rpc({
         from: address,
         text: z.string(),
         files: z.number(),
+        srcdoc: z.string(),
       }),
       gone,
     ]),
@@ -216,6 +223,14 @@ export const mailApi = rpc({
   "app.background": {
     input: z.object({ on: z.boolean() }),
     output: z.object({ on: z.boolean() }),
+  },
+  "folder.show": {
+    input: z.object({ account: z.string(), id: z.string(), on: z.boolean() }),
+    output: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("shown"), on: z.boolean() }),
+      z.object({ kind: z.literal("fixed") }),
+      gone,
+    ]),
   },
   "account.remove": {
     input: z.object({ id: z.string() }),

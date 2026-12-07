@@ -268,3 +268,22 @@ export function GroupIcon() {
     </Icon>
   );
 }
+
+export function EyeIcon({ on }: { on: boolean }) {
+  return (
+    <Icon size={12}>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      {on ? <circle cx="12" cy="12" r="3" /> : <path d="m3 3 18 18" />}
+    </Icon>
+  );
+}
+
+export function SlidersIcon() {
+  return (
+    <Icon size={12}>
+      <path d="M4 6h10M18 6h2M4 18h4M12 18h8" />
+      <circle cx="16" cy="6" r="2" />
+      <circle cx="10" cy="18" r="2" />
+    </Icon>
+  );
+}

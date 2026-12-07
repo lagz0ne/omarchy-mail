@@ -119,6 +119,31 @@ export const imapFolderList = operation({
   },
 });
 
+const imapStatus = z.object({
+  messages: z.number().default(0),
+  unseen: z.number().default(0),
+});
+
+export const imapCounts = operation({
+  label: "imap.counts",
+  input: account.extend({ ids: z.array(z.string()) }),
+  depends: { imap: imapClient, loginOf, throttle, checkShape },
+  run: async ({ imap, loginOf, throttle, checkShape }, { input }) => {
+    const login = loginOf.run({ input });
+    const counts = [];
+    for (const id of input.ids) {
+      const raw = await throttle.run(input.provider, (signal) =>
+        imap.status({ ...login, box: id, signal }),
+      );
+      const got = imapStatus.parse(
+        await checkShape.run({ input: { source: "imap.status", value: raw, shape: imapStatus } }),
+      );
+      counts.push({ id, unread: got.unseen, total: got.messages });
+    }
+    return counts;
+  },
+});
+
 export const imapPull = operation({
   label: "imap.pull",
   input: account.extend({ folder: z.string() }),

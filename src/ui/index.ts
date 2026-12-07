@@ -80,6 +80,19 @@ export const railOpen = data({ label: "ui.railOpen", initial: true });
 
 export const shutAccounts = data<readonly string[]>({ label: "ui.shutAccounts", initial: [] });
 
+export const foldersEdited = data<string>({ label: "ui.foldersEdited", initial: "" });
+
+export const editFolders = operation({
+  label: "ui.editFolders",
+  input: z.object({ account: z.string() }),
+  depends: { edited: foldersEdited.atScope.controller },
+  run: ({ edited }, { input }) => {
+    const next = edited.get() === input.account ? "" : input.account;
+    edited.set(next);
+    return next;
+  },
+});
+
 export const accountOrder = data<readonly string[]>({ label: "ui.accountOrder", initial: [] });
 
 const layoutKey = tag<string>({ label: "ui.layoutKey", default: "mail.layout" });
@@ -258,6 +271,8 @@ export const ui = capsule({
     toggleRail,
     shutAccounts,
     toggleAccount,
+    foldersEdited,
+    editFolders,
     accountOrder,
     moveAccount,
     saveOrder,

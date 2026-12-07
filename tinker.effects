@@ -29,6 +29,10 @@ face.org value writes{}
 face.score value writes{}
 face.sites value writes{}
 face.style value writes{}
+folder.show.do fixed writes{}
+folder.show.do gone writes{}
+folder.show.do shown writes{mail.syncing}
+folder.show.do shown writes{}
 font.choose.do chosen writes{font.choice,font.css}
 font.choose.do unknown writes{}
 font.choose.do unreachable writes{}
@@ -45,6 +49,7 @@ google.act value writes{}
 google.authUrl value writes{}
 google.batchModify value writes{}
 google.client value writes{}
+google.counts value writes{}
 google.delta delta writes{}
 google.delta reset writes{}
 google.exchange value writes{}
@@ -63,6 +68,7 @@ google.refresh value writes{}
 image.trust.do trusted writes{}
 image.trust.do untrusted writes{}
 imap.act value writes{}
+imap.counts value writes{}
 imap.folders value writes{}
 imap.login value writes{}
 imap.mark value writes{}
@@ -104,6 +110,7 @@ mail.splitId value writes{}
 mail.sync.do value writes{mail.syncing}
 mail.sync.do value writes{}
 mail.thread value writes{}
+mail.threadPage value writes{}
 mcp.accounts value writes{}
 mcp.act value writes{}
 mcp.answer value writes{mail.goto}
@@ -207,6 +214,7 @@ store.box.touch value writes{}
 store.boxes.watched value writes{}
 store.filterParams value writes{}
 store.fold value writes{}
+store.folders.counts value writes{}
 store.folders.load value writes{}
 store.folders.save value writes{}
 store.match value writes{}
@@ -231,15 +239,21 @@ store.trust untrusted writes{}
 store.trusted.is value writes{}
 store.trusted.load value writes{}
 store.window value writes{}
+sync.account value writes{auth.access}
 sync.account value writes{}
 sync.actBy value writes{}
 sync.ahead value writes{}
 sync.all value writes{mail.syncing}
 sync.all value writes{}
 sync.box value writes{}
+sync.countLater value writes{}
+sync.counts value writes{}
+sync.countsBy value writes{}
 sync.folderPullBy value writes{}
 sync.foldersBy value writes{}
+sync.inbox value writes{auth.access}
 sync.inbox value writes{}
+sync.job value writes{auth.access,mail.syncing}
 sync.job value writes{mail.syncing}
 sync.keep value writes{}
 sync.markBy value writes{}
@@ -266,6 +280,7 @@ theme.sheet value writes{}
 theme.sheet.load value writes{}
 theme.swatch value writes{}
 theme.toml value writes{}
+ui.editFolders value writes{ui.foldersEdited}
 ui.flipRail value writes{ui.railOpen}
 ui.leave value writes{}
 ui.moveAccount value writes{ui.accountOrder}

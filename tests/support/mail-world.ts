@@ -252,6 +252,15 @@ const fakes: Fake[] = [
         ],
       }),
   ],
+  [
+    at("gmail.googleapis.com", /\/labels\/\w+$/),
+    (_w, url) =>
+      json({
+        id: url.pathname.split("/").at(-1),
+        messagesTotal: 120,
+        messagesUnread: url.pathname.endsWith("/INBOX") ? 7 : 2,
+      }),
+  ],
   [at("gmail.googleapis.com", `${gmail}/history`), historyPage],
   [
     at("gmail.googleapis.com", /\/(modify|batchModify)$/),
@@ -366,6 +375,11 @@ export async function boot(
     return {
       usable: () => usable,
       folders: async () => (login.host === "imap.gmail.com" ? gmailFolders : imapFolders),
+      status: async (box) => {
+        const rows = rowsIn(box);
+        const unseen = rows.filter((r) => !r.flags.has("\\Seen")).length;
+        return { path: box, messages: rows.length + 40, unseen: unseen + 3 };
+      },
       list: async (box, limit) => {
         world.imap.push(`list${where(box)}`);
         if (world.imapDown) throw new Error("connection lost");
