@@ -6,6 +6,14 @@ import {
   accountOrder,
   editFolders,
   foldersEdited,
+  arm,
+  armed,
+  draft,
+  startDraft,
+  editDraft,
+  closeDraft,
+  beginSend,
+  endSend,
   setStacked,
   stacked,
   look,
@@ -23,6 +31,7 @@ import {
   toggleRail,
   ui,
 } from "@/ui";
+import { groups } from "@/ui/group";
 
 test("the sidebar opens as it was left, and a toggle is remembered", async () => {
   const kept = new Map<string, string>([["mail.rail", "closed"]]);
@@ -82,6 +91,65 @@ test("one account's folder list is edited at a time; asking again closes it", as
   expect(app.run(editFolders, { input: { account: "m-1" } })).toBe("m-1");
   expect(app.resolve(foldersEdited)).toBe("m-1");
   expect(app.run(editFolders, { input: { account: "m-1" } })).toBe("");
+
+  expect(app.resolve(armed)).toBe("");
+  expect(app.run(arm, { input: { key: "/Today" } })).toBe("/Today");
+  expect(app.resolve(armed)).toBe("/Today");
+  expect(app.run(arm, { input: { key: "" } })).toBe("");
+  expect(app.resolve(armed)).toBe("");
+  await app.close();
+});
+
+test("a reply draft is a state machine: one send at a time, no edits or close while sending", async () => {
+  const app = await createScope({
+    capsules: [exits({ file: process.env.TINKER_EXITS }), ui()],
+  }).ready;
+  const open = (subject: string, reply = "g:m1") =>
+    app.run(startDraft, {
+      input: { mode: "reply", account: "g", reply, to: "ann@x.org", cc: "", subject },
+    });
+  const phase = () => app.resolve(draft).phase;
+
+  expect(app.run(beginSend)).toBeNull();
+  expect(open("Hello")).toMatchObject({ phase: "editing", subject: "Re: Hello", text: "" });
+  const key = app.resolve(draft).key;
+  expect(key.length).toBeGreaterThan(8);
+  expect(app.run(editDraft, { input: { text: "Hi Ann" } })).toMatchObject({ text: "Hi Ann" });
+  expect(open("Hello")).toMatchObject({ text: "Hi Ann", key });
+
+  expect(app.run(beginSend)).toMatchObject({ phase: "sending" });
+  expect(app.run(beginSend)).toBeNull();
+  expect(app.run(editDraft, { input: { text: "changed" } })).toMatchObject({ text: "Hi Ann" });
+  expect(app.run(closeDraft)).toMatchObject({ phase: "sending" });
+  expect(open("Other", "g:m2")).toMatchObject({ phase: "sending", reply: "g:m1" });
+  expect(app.run(endSend, { input: { key: "stale", error: "" } })).toMatchObject({
+    phase: "sending",
+  });
+
+  expect(app.run(endSend, { input: { key, error: "535" } })).toMatchObject({
+    phase: "failed",
+    error: "535",
+  });
+  expect(app.run(endSend, { input: { key, error: "" } })).toMatchObject({ phase: "failed" });
+  expect(app.run(editDraft, { input: { text: "Hi Ann!" } })).toMatchObject({
+    phase: "editing",
+    error: "",
+  });
+  expect(app.run(beginSend)).toMatchObject({ phase: "sending" });
+  expect(app.run(endSend, { input: { key, error: "" } })).toMatchObject({ phase: "closed" });
+  expect(open("RE: Hello", "g:m2")).toMatchObject({ subject: "RE: Hello", text: "" });
+  app.run(editDraft, { input: { html: "<p>kept</p>", text: "kept" } });
+  const forward = app.run(startDraft, {
+    input: { mode: "forward", account: "g", reply: "g:m2", to: "", cc: "", subject: "Hello" },
+  });
+  expect(forward).toMatchObject({ mode: "forward", subject: "Fwd: Hello", text: "kept" });
+  const fresh = app.run(startDraft, {
+    input: { mode: "new", account: "g", reply: "", to: "", cc: "", subject: "" },
+  });
+  expect(fresh).toMatchObject({ mode: "new", subject: "", text: "", quote: true });
+  expect(app.resolve(draft).key).not.toBe(key);
+  expect(app.run(closeDraft)).toMatchObject({ phase: "closed" });
+  expect(phase()).toBe("closed");
   await app.close();
 });
 
@@ -167,16 +235,70 @@ test("the mail list grouping is remembered; a broken memory falls back to days",
     capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })],
   }).ready;
 
-  expect(app.resolve(grouping)).toBe("day");
-  expect(app.run(setGrouping, { input: { by: "week" } })).toBe("week");
-  expect(kept.get("mail.group")).toBe("week");
+  expect(app.resolve(grouping)).toEqual(["day"]);
+  expect(app.run(setGrouping, { input: { by: ["sender", "week", "month", "sender"] } })).toEqual([
+    "sender",
+    "week",
+  ]);
+  expect(kept.get("mail.group")).toBe('["sender","week"]');
   await app.close();
 
   const fresh = await createScope({
     capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })],
   }).ready;
-  expect(fresh.resolve(grouping)).toBe("week");
+  expect(fresh.resolve(grouping)).toEqual(["sender", "week"]);
   await fresh.close();
+
+  kept.set("mail.group", "month");
+  const old = await createScope({
+    capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })],
+  }).ready;
+  expect(old.resolve(grouping)).toEqual(["month"]);
+  await old.close();
+
+  kept.set("mail.group", '["day","week"]');
+  const bad = await createScope({
+    capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })],
+  }).ready;
+  expect(bad.resolve(grouping)).toEqual(["day"]);
+  await bad.close();
+});
+
+test("picking a grouping adds it in order; a second date level replaces the first", async () => {
+  const app = await createScope({ capsules: [exits({ file: process.env.TINKER_EXITS }), ui()] })
+    .ready;
+  const { regroup, arrange } = app.resolve(groups).get();
+  expect(regroup(["day"], "sender")).toEqual(["day", "sender"]);
+  expect(regroup(["day", "sender"], "week")).toEqual(["week", "sender"]);
+  expect(regroup(["day", "sender"], "day")).toEqual(["sender"]);
+  expect(regroup(["sender"], "month")).toEqual(["sender", "month"]);
+  expect(regroup(["day", "sender"], "off")).toEqual([]);
+
+  const rows = [
+    { at: "today", from: "a" },
+    { at: "today", from: "b" },
+    { at: "today", from: "a" },
+    { at: "older", from: "b" },
+  ];
+  const items = arrange(rows, [
+    (r) => ({ key: r.at, label: r.at }),
+    (r) => ({ key: r.from, label: r.from.toUpperCase() }),
+  ]);
+  expect(
+    items.map((i) => (i.kind === "head" ? `${i.depth}:${i.label}` : `${i.row.at}/${i.row.from}`)),
+  ).toEqual([
+    "0:today",
+    "1:A",
+    "today/a",
+    "today/a",
+    "1:B",
+    "today/b",
+    "0:older",
+    "1:B",
+    "older/b",
+  ]);
+  expect(arrange(rows, [() => ({ key: "", label: "" })])).toHaveLength(4);
+  await app.close();
 });
 
 test("trying a look previews it until it is let go", async () => {

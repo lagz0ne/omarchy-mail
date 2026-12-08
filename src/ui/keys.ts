@@ -21,6 +21,10 @@ const targets = tag<{
     typing: "input, textarea",
     actions: {
       u: ['[aria-label="Mark unread"]'],
+      r: ['[data-act="reply"]'],
+      a: ['[data-act="reply-all"]:not(:disabled)'],
+      F: ['[data-act="forward"]'],
+      c: ['[data-act="compose"]'],
       e: ['[data-act="archive"]'],
       "#": ['[data-act="trash"]'],
       s: ['[data-act="star"]'],
@@ -128,6 +132,38 @@ export const keys = capsule({
             openPalette,
             { input: { open: true } },
             { role: "handler", explain: "Opens the palette" },
+          );
+        },
+        listen,
+      );
+
+      const heard = new WeakSet<Window>();
+      w.addEventListener(
+        "blur",
+        () => {
+          const frame = doc.activeElement;
+          const inner = frame instanceof HTMLIFrameElement ? frame.contentDocument : null;
+          const view = inner?.defaultView;
+          if (!inner || !view || heard.has(view)) return;
+          heard.add(view);
+
+          inner.addEventListener(
+            "keydown",
+            (event) => {
+              const copy = new KeyboardEvent("keydown", {
+                key: event.key,
+                code: event.code,
+                ctrlKey: event.ctrlKey,
+                altKey: event.altKey,
+                shiftKey: event.shiftKey,
+                metaKey: event.metaKey,
+                repeat: event.repeat,
+                bubbles: true,
+                cancelable: true,
+              });
+              if (!w.dispatchEvent(copy)) event.preventDefault();
+            },
+            listen,
           );
         },
         listen,

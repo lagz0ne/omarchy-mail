@@ -31,12 +31,36 @@ create table if not exists folders (
 );
 create table if not exists trusted (domain text primary key, at integer not null);
 create table if not exists prefs (key text primary key, value text not null);
+create table if not exists sends (key text primary key, state text not null, at integer not null);
 create table if not exists icons (
   domain text primary key, type text not null, bytes blob not null, at integer not null
+);
+create table if not exists hits (
+  q text not null, account text not null, pid text not null, at integer not null,
+  primary key (q, account, pid)
+);
+create table if not exists searches (
+  q text not null, account text not null, state text not null, found integer not null,
+  at integer not null, primary key (q, account)
+);
+create table if not exists chunks (
+  account text not null, pid text not null, seq integer not null, text text not null, vec blob,
+  primary key (account, pid, seq)
 );
 create table if not exists boxes (
   account text not null, folder text not null, synced_at integer not null default 0,
   viewed_at integer not null default 0, primary key (account, folder)
+);
+create table if not exists pages (box text primary key, depth integer not null);
+create table if not exists routes (
+  id text primary key, kind text not null, who text not null, host text not null,
+  target text not null, at integer not null, used integer not null default 0,
+  hits integer not null default 0
+);
+create table if not exists recipes (id text primary key, body text not null, at integer not null);
+create table if not exists fired (
+  account text not null, pid text not null, what text not null, at integer not null,
+  primary key (account, pid)
 );
 `,
 });
@@ -62,6 +86,7 @@ const migrations = tag<readonly string[]>({
     `update accounts set cursor = null where provider = 'google';`,
     `alter table folders add column unread integer not null default 0;
      alter table folders add column total integer not null default 0;`,
+    `alter table boxes add column older text not null default '';`,
   ],
 });
 
@@ -216,6 +241,9 @@ export const dropAccount = operation({
     db.query("delete from search where account = $id").run({ $id: input.id });
     db.query("delete from folders where account = $id").run({ $id: input.id });
     db.query("delete from boxes where account = $id").run({ $id: input.id });
+    db.query("delete from hits where account = $id").run({ $id: input.id });
+    db.query("delete from chunks where account = $id").run({ $id: input.id });
+    db.query("delete from searches where account = $id").run({ $id: input.id });
     return { kind: "removed" as const };
   },
 });
@@ -243,6 +271,7 @@ export const applySync = operation({
     account: z.string(),
     folder: z.string(),
     full: z.boolean(),
+    floor: z.number().optional(),
     rows: z.array(meta),
     removed: z.array(z.string()),
   }),
@@ -269,7 +298,9 @@ export const applySync = operation({
 
     db.transaction(() => {
       if (input.full) {
-        db.query("delete from messages where account = $account and folder = $folder").run(box);
+        db.query(
+          "delete from messages where account = $account and folder = $folder and date >= $floor",
+        ).run({ ...box, $floor: input.floor ?? 0 });
       }
       for (const m of input.rows) {
         put.run({
@@ -294,6 +325,11 @@ export const applySync = operation({
       for (const pid of input.removed) drop.run({ ...box, $pid: pid });
       db.query(
         `delete from search where account = $account
+         and pid not in (select pid from messages where account = $account)`,
+      ).run({ $account: input.account });
+
+      db.query(
+        `delete from chunks where account = $account
          and pid not in (select pid from messages where account = $account)`,
       ).run({ $account: input.account });
     })();
@@ -380,21 +416,89 @@ const matchOf = operation({
   },
 });
 
-const searchMessages = operation({
-  label: "store.search",
-  input: z.object({ q: z.string(), limit: z.number() }),
-  depends: { db: store, matchOf },
-  run: ({ db, matchOf }, { input }): unknown[] => {
-    const match = matchOf.run({ input: input.q });
-    if (match === "") return [];
+export const searchKey = operation({
+  label: "store.searchKey",
+  input: z.string(),
+  run: (_, { input }) => input.trim().replace(/\s+/g, " ").toLowerCase(),
+});
 
-    return db
-      .query(
-        `select m.* from search s join messages m on m.account = s.account and m.pid = s.pid
-         where search match $match group by m.account, m.pid order by m.date desc limit $limit`,
-      )
-      .all({ $match: match, $limit: input.limit });
+export const foundFolder = tag<string>({ label: "store.foundFolder", default: "~found" });
+
+const hitsKeep = tag<number>({ label: "store.hitsKeep", default: 7 * 86_400_000 });
+
+export const keepHits = operation({
+  label: "store.hits.keep",
+  input: z.object({ account: z.string(), q: z.string(), rows: z.array(meta), at: z.number() }),
+  depends: { db: store, applySync, foundFolder, hitsKeep },
+  run: ({ db, applySync, foundFolder, hitsKeep }, { input }) => {
+    applySync.run({
+      input: {
+        account: input.account,
+        folder: foundFolder,
+        full: false,
+        rows: input.rows,
+        removed: [],
+      },
+    });
+    const put = db.query("insert or replace into hits values ($q, $account, $pid, $at)");
+    db.transaction(() => {
+      db.query("delete from hits where q = $q and account = $account").run({
+        $q: input.q,
+        $account: input.account,
+      });
+      for (const m of input.rows) {
+        put.run({ $q: input.q, $account: input.account, $pid: m.pid, $at: input.at });
+      }
+      db.query("delete from hits where at < $before").run({ $before: input.at - hitsKeep });
+      db.query("delete from searches where at < $before").run({ $before: input.at - hitsKeep });
+      db.query(
+        `delete from messages where folder = $found and not exists (select 1 from hits h
+           where h.account = messages.account and h.pid = messages.pid)`,
+      ).run({ $found: foundFolder });
+    })();
+    return input.rows.length;
   },
+});
+
+export const searchStates = ["searching", "done", "failed"] as const;
+
+const searchRow = z.object({
+  q: z.string(),
+  account: z.string(),
+  state: z.enum(searchStates),
+  found: z.number(),
+  at: z.number(),
+});
+
+export type SearchRow = z.infer<typeof searchRow>;
+
+export const noteSearch = operation({
+  label: "store.search.note",
+  input: searchRow,
+  depends: { db: store },
+  run: ({ db }, { input }) => {
+    db.query("insert or replace into searches values ($q, $account, $state, $found, $at)").run({
+      $q: input.q,
+      $account: input.account,
+      $state: input.state,
+      $found: input.found,
+      $at: input.at,
+    });
+    return input;
+  },
+});
+
+export const loadSearches = operation({
+  label: "store.searches.load",
+  input: z.object({ q: z.string().optional() }),
+  depends: { db: store, searchKey },
+  run: ({ db, searchKey }, { input }): SearchRow[] =>
+    z.array(searchRow).parse(
+      db.query("select * from searches where ($all or q = $q) order by account").all({
+        $all: Number(input.q === undefined),
+        $q: searchKey.run({ input: input.q ?? "" }),
+      }),
+    ),
 });
 
 const filter = z.object({
@@ -416,7 +520,8 @@ const filterWhere = tag<string>({
     and ($from = '' or lower(m.from_addr) like $from or lower(m.from_name) like $from)
     and ($unread = 0 or m.unread = 1)
     and ($match = '' or exists (select 1 from search s
-      where s.account = m.account and s.pid = m.pid and search match $match))`,
+      where s.account = m.account and s.pid = m.pid and search match $match)
+      or exists (select 1 from hits h where h.q = $q and h.account = m.account and h.pid = m.pid))`,
 });
 
 const placeParams = operation({
@@ -433,14 +538,15 @@ const placeParams = operation({
 const filterParams = operation({
   label: "store.filterParams",
   input: filter,
-  depends: { matchOf, placeParams },
-  run: ({ matchOf, placeParams }, { input }) => ({
+  depends: { matchOf, placeParams, searchKey },
+  run: ({ matchOf, placeParams, searchKey }, { input }) => ({
     ...placeParams.run({ input }),
     $since: input.since ?? 0,
     $until: input.until ?? Number.MAX_SAFE_INTEGER,
     $from: input.from ? `%${input.from.toLowerCase()}%` : "",
     $unread: Number(input.unread ?? false),
     $match: input.q ? matchOf.run({ input: input.q }) || '""' : "",
+    $q: searchKey.run({ input: input.q ?? "" }),
   }),
 });
 
@@ -523,25 +629,23 @@ export const loadMessages = operation({
   input: z.object({
     box: z.string(),
     order: z.enum(["-date"]).optional(),
-    limit: z.number().int().min(1).max(500).optional(),
+    limit: z.number().int().min(1).max(5000).optional(),
   }),
-  depends: { db: store, searchMessages, rowsOf, boxOf },
-  run: ({ db, searchMessages, rowsOf, boxOf }, { input }): Row[] => {
+  depends: { db: store, rowsOf, boxOf },
+  run: ({ db, rowsOf, boxOf }, { input }): Row[] => {
     const limit = input.limit ?? 100;
     const { account, folder } = boxOf.run({ input: input.box });
-    const found = input.box.startsWith("search:")
-      ? searchMessages.run({ input: { q: input.box.slice(7), limit } })
-      : db
-          .query(
-            `select * from messages where folder = $folder and ($all or account = $account)
-             order by date desc limit $limit`,
-          )
-          .all({
-            $all: Number(account === null),
-            $account: account,
-            $folder: folder,
-            $limit: limit,
-          });
+    const found = db
+      .query(
+        `select * from messages where folder = $folder and ($all or account = $account)
+         order by date desc limit $limit`,
+      )
+      .all({
+        $all: Number(account === null),
+        $account: account,
+        $folder: folder,
+        $limit: limit,
+      });
     return rowsOf.run({ input: { box: input.box, found: z.array(messageRow).parse(found) } });
   },
 });
@@ -716,7 +820,7 @@ export const findMessage = operation({
   run: ({ db }, { input }) => {
     const found = db
       .query(
-        `select unread, starred, from_addr, thread, folder, date from messages
+        `select unread, starred, from_addr, subject, thread, folder, date from messages
          where account = $account and pid = $pid order by folder = 'INBOX' desc limit 1`,
       )
       .get({ $account: input.account, $pid: input.pid });
@@ -727,6 +831,7 @@ export const findMessage = operation({
             unread: z.number(),
             starred: z.number(),
             from_addr: z.string(),
+            subject: z.string(),
             thread: z.string(),
             folder: z.string(),
             date: z.number(),
@@ -866,6 +971,35 @@ export const loadTrusted = operation({
       .parse(db.query("select domain, at from trusted order by domain").all()),
 });
 
+export const claimSend = operation({
+  label: "store.send.claim",
+  input: z.object({ key: z.string(), at: z.number() }),
+  depends: { db: store },
+  run: ({ db }, { input }) => {
+    const put = db
+      .query("insert or ignore into sends values ($key, 'sending', $at)")
+      .run({ $key: input.key, $at: input.at });
+    if (put.changes === 1) return "claimed" as const;
+
+    const was = z
+      .object({ state: z.enum(["sending", "sent"]) })
+      .parse(db.query("select state from sends where key = $key").get({ $key: input.key }));
+    return was.state;
+  },
+});
+
+export const finishSend = operation({
+  label: "store.send.finish",
+  input: z.object({ key: z.string(), sent: z.boolean() }),
+  depends: { db: store },
+  run: ({ db }, { input }) => {
+    const step = input.sent
+      ? "update sends set state = 'sent' where key = $key"
+      : "delete from sends where key = $key";
+    db.query(step).run({ $key: input.key });
+  },
+});
+
 export const loadPrefs = operation({
   label: "store.prefs.load",
   input: z.object({}),
@@ -932,5 +1066,394 @@ export const applyAct = operation({
        and ($everywhere or folder = $from)`,
     ).run({ ...key, $everywhere: Number(everywhere), $from: input.from });
     return "moved" as const;
+  },
+});
+
+const chunking = tag<{ readonly size: number; readonly most: number }>({
+  label: "store.chunking",
+  default: { size: 900, most: 4 },
+});
+
+export const keepChunks = operation({
+  label: "store.chunks.keep",
+  input: z.object({ account: z.string(), pid: z.string(), text: z.string() }),
+  depends: { db: store, chunking },
+  run: ({ db, chunking }, { input }) => {
+    const lines = input.text.split(/\r?\n/);
+    const quoted = lines.findIndex((l) =>
+      /^(on .+ wrote:|-----original message-----)$/i.test(l.trim()),
+    );
+    const kept = (quoted > 0 ? lines.slice(0, quoted) : lines)
+      .filter((l) => !l.trimStart().startsWith(">"))
+      .join(" ")
+      .replaceAll(/https?:\/\/\S+/g, " ")
+      .replaceAll(/<!--[\s\S]*?-->|<!--\[if[^\]]*\]>|<!\[endif\]-->|\[if [^\]]*\]/g, " ")
+      .replaceAll(/&(amp|lt|gt|quot|#39|apos|nbsp);/g, (_, e: string) =>
+        e === "amp" ? "&" : e === "lt" ? "<" : e === "gt" ? ">" : e === "nbsp" ? " " : "'",
+      )
+      .replaceAll(/&#?\w+;/g, " ")
+      .replaceAll(/[\u200b-\u200f\u00ad\u034f\ufeff]/g, "")
+      .replaceAll(/([^\p{L}\p{N}\s])(\s*\1){2,}/gu, "$1")
+      .replaceAll(/\s+/g, " ")
+      .trim();
+
+    const parts: string[] = [];
+    for (let at = 0; at < kept.length && parts.length < chunking.most;) {
+      const cut = kept.lastIndexOf(" ", at + chunking.size);
+      const end = at + chunking.size >= kept.length || cut <= at ? at + chunking.size : cut;
+      parts.push(kept.slice(at, end).trim());
+      at = end;
+    }
+    const texts = parts.length ? parts : [""];
+
+    const put = db.query("insert into chunks values ($account, $pid, $seq, $text, null)");
+    db.transaction(() => {
+      db.query("delete from chunks where account = $account and pid = $pid").run({
+        $account: input.account,
+        $pid: input.pid,
+      });
+      texts.forEach((text, seq) =>
+        put.run({ $account: input.account, $pid: input.pid, $seq: seq, $text: text }),
+      );
+    })();
+    return texts.length;
+  },
+});
+
+export const unchunked = operation({
+  label: "store.chunks.unchunked",
+  input: z.object({ limit: z.number() }),
+  depends: { db: store },
+  run: ({ db }, { input }) =>
+    z
+      .array(z.object({ account: z.string(), pid: z.string(), mime: z.instanceof(Uint8Array) }))
+      .parse(
+        db
+          .query(
+            `select r.account, r.pid, r.mime from raws r
+           where not exists (select 1 from chunks c where c.account = r.account and c.pid = r.pid)
+             and exists (select 1 from messages m where m.account = r.account and m.pid = r.pid)
+           limit $limit`,
+          )
+          .all({ $limit: input.limit }),
+      ),
+});
+
+const pendingRow = z.object({
+  account: z.string(),
+  pid: z.string(),
+  seq: z.number(),
+  text: z.string(),
+  subject: z.string(),
+  from_name: z.string(),
+});
+
+export const pendingChunks = operation({
+  label: "store.chunks.pending",
+  input: z.object({ limit: z.number() }),
+  depends: { db: store },
+  run: ({ db }, { input }) =>
+    z.array(pendingRow).parse(
+      db
+        .query(
+          `select c.account, c.pid, c.seq, c.text, max(m.subject) subject, max(m.from_name) from_name
+           from chunks c join messages m on m.account = c.account and m.pid = c.pid
+           where c.vec is null group by c.account, c.pid, c.seq
+           order by max(m.date) desc limit $limit`,
+        )
+        .all({ $limit: input.limit }),
+    ),
+});
+
+export const saveVectors = operation({
+  label: "store.chunks.vectors",
+  input: z.object({
+    rows: z.array(
+      z.object({
+        account: z.string(),
+        pid: z.string(),
+        seq: z.number(),
+        vec: z.instanceof(Float32Array),
+      }),
+    ),
+  }),
+  depends: { db: store },
+  run: ({ db }, { input }) => {
+    const put = db.query(
+      "update chunks set vec = $vec where account = $account and pid = $pid and seq = $seq",
+    );
+    db.transaction(() => {
+      for (const r of input.rows) {
+        put.run({
+          $account: r.account,
+          $pid: r.pid,
+          $seq: r.seq,
+          $vec: new Uint8Array(r.vec.buffer, r.vec.byteOffset, r.vec.byteLength),
+        });
+      }
+    })();
+    return input.rows.length;
+  },
+});
+
+export const nearestChunks = operation({
+  label: "store.chunks.nearest",
+  input: z.object({
+    vec: z.instanceof(Float32Array),
+    limit: z.number(),
+    account: z.string().optional(),
+  }),
+  depends: { db: store },
+  run: ({ db }, { input }) => {
+    const rows = z
+      .array(
+        z.object({
+          account: z.string(),
+          pid: z.string(),
+          seq: z.number(),
+          text: z.string(),
+          vec: z.instanceof(Uint8Array),
+        }),
+      )
+      .parse(
+        db
+          .query(
+            `select account, pid, seq, text, vec from chunks
+             where vec is not null and ($any or account = $account)`,
+          )
+          .all({ $any: Number(input.account === undefined), $account: input.account ?? "" }),
+      );
+    const q = input.vec;
+    const best = new Map<
+      string,
+      { account: string; pid: string; seq: number; text: string; score: number }
+    >();
+    for (const r of rows) {
+      const v = new Float32Array(r.vec.buffer, r.vec.byteOffset, r.vec.byteLength / 4);
+      let score = 0;
+      for (let i = 0; i < v.length; i++) score += (v[i] ?? 0) * (q[i] ?? 0);
+
+      const key = `${r.account}:${r.pid}`;
+      const was = best.get(key);
+      if (!was || score > was.score) {
+        best.set(key, { account: r.account, pid: r.pid, seq: r.seq, text: r.text, score });
+      }
+    }
+    return [...best.values()].toSorted((a, b) => b.score - a.score).slice(0, input.limit);
+  },
+});
+
+export const vectorCoverage = operation({
+  label: "store.chunks.coverage",
+  depends: { db: store },
+  run: ({ db }) =>
+    z
+      .object({ mails: z.number(), vectors: z.number() })
+      .transform((c) => ({ mails: c.mails, indexed: c.vectors }))
+      .parse(
+        db
+          .query(
+            `select (select count(distinct account || ':' || pid) from messages) mails,
+               (select count(distinct account || ':' || pid) from chunks where vec is not null) vectors`,
+          )
+          .get(),
+      ),
+});
+
+export const fusion = tag<{
+  readonly k: number;
+  readonly floor: number;
+  readonly spread: number;
+  readonly near: number;
+  readonly weights: { readonly words: number; readonly found: number; readonly meant: number };
+}>({
+  label: "store.fusion",
+  default: {
+    k: 60,
+    floor: 0.845,
+    spread: 0.03,
+    near: 40,
+    weights: { words: 1, found: 0.5, meant: 1.5 },
+  },
+});
+
+export const rankSearch = operation({
+  label: "store.search.rank",
+  input: z.object({
+    box: z.string(),
+    q: z.string(),
+    vec: z.instanceof(Float32Array).nullable(),
+    limit: z.number(),
+  }),
+  depends: { db: store, matchOf, searchKey, nearestChunks, rowsOf, fusion },
+  run: (deps, { input }): Row[] => {
+    const db = deps.db;
+    const match = deps.matchOf.run({ input: input.q });
+    const q = deps.searchKey.run({ input: input.q });
+    const keyed = z.array(z.object({ account: z.string(), pid: z.string() }));
+    const words = match
+      ? keyed.parse(
+          db
+            .query(
+              `select account, pid from search where search match $match order by rank limit 200`,
+            )
+            .all({ $match: match }),
+        )
+      : [];
+    const found = keyed.parse(
+      db
+        .query(
+          `select h.account, h.pid from hits h join messages m on m.account = h.account and m.pid = h.pid
+           where h.q = $q group by h.account, h.pid order by max(m.date) desc`,
+        )
+        .all({ $q: q }),
+    );
+    const near = input.vec
+      ? deps.nearestChunks.run({ input: { vec: input.vec, limit: deps.fusion.near } })
+      : [];
+    const top = near[0]?.score ?? 0;
+    const meant = near.filter(
+      (n) => n.score >= deps.fusion.floor && n.score >= top - deps.fusion.spread,
+    );
+
+    const scores = new Map<string, { account: string; pid: string; score: number }>();
+    const weights = deps.fusion.weights;
+    const lists = [
+      { list: words, weight: weights.words },
+      { list: found, weight: weights.found },
+      { list: meant, weight: weights.meant },
+    ];
+    for (const { list, weight } of lists) {
+      list.forEach((r, rank) => {
+        const key = `${r.account}:${r.pid}`;
+        const was = scores.get(key) ?? { account: r.account, pid: r.pid, score: 0 };
+        scores.set(key, { ...was, score: was.score + weight / (deps.fusion.k + rank) });
+      });
+    }
+
+    const one = db.query("select * from messages where account = $account and pid = $pid limit 1");
+    const rows = [...scores.values()]
+      .toSorted((a, b) => b.score - a.score)
+      .slice(0, input.limit)
+      .flatMap((r) => {
+        const m = one.get({ $account: r.account, $pid: r.pid });
+        return m ? [m] : [];
+      });
+    return deps.rowsOf.run({ input: { box: input.box, found: z.array(messageRow).parse(rows) } });
+  },
+});
+
+export const messagesByKeys = operation({
+  label: "store.messages.keys",
+  input: z.object({ keys: z.array(z.object({ account: z.string(), pid: z.string() })) }),
+  depends: { db: store, rowsOf },
+  run: ({ db, rowsOf }, { input }): Row[] => {
+    const one = db.query("select * from messages where account = $account and pid = $pid limit 1");
+    const found = input.keys.flatMap((k) => {
+      const m = one.get({ $account: k.account, $pid: k.pid });
+      return m ? [m] : [];
+    });
+    return rowsOf.run({ input: { box: "", found: z.array(messageRow).parse(found) } });
+  },
+});
+
+const firstDepth = tag<number>({ label: "store.firstDepth", default: 200 });
+
+const pageRow = z.object({
+  box: z.string(),
+  depth: z.number(),
+  state: z.enum(["idle", "fetching", "end"]),
+});
+
+export type PageRow = z.infer<typeof pageRow>;
+
+export const depthOf = operation({
+  label: "store.depth",
+  input: z.string(),
+  depends: { db: store, firstDepth },
+  run: ({ db, firstDepth }, { input }) => {
+    const found = z
+      .object({ depth: z.number() })
+      .nullable()
+      .parse(db.query("select depth from pages where box = $box").get({ $box: input }));
+    return found?.depth ?? firstDepth;
+  },
+});
+
+export const setDepth = operation({
+  label: "store.depth.set",
+  input: z.object({ box: z.string(), depth: z.number() }),
+  depends: { db: store },
+  run: ({ db }, { input }) => {
+    db.query(
+      "insert into pages values ($box, $depth) on conflict (box) do update set depth = $depth",
+    ).run({ $box: input.box, $depth: input.depth });
+    return input.depth;
+  },
+});
+
+export const placesIn = operation({
+  label: "store.boxPlaces",
+  input: z.string(),
+  depends: { db: store, boxOf, listAccounts },
+  run: ({ db, boxOf, listAccounts }, { input }) => {
+    const { account, folder } = boxOf.run({ input });
+    const ids = listAccounts
+      .run()
+      .map((a) => a.id)
+      .filter((id) => account === null || id === account);
+    const held = db.query(
+      "select count(*) as count, min(date) as oldest from messages where account = $account and folder = $folder",
+    );
+    const state = db.query("select older from boxes where account = $account and folder = $folder");
+    return ids.map((id) => {
+      const key = { $account: id, $folder: folder };
+      const got = z
+        .object({ count: z.number(), oldest: z.number().nullable() })
+        .parse(held.get(key));
+      const older = z.object({ older: z.string() }).nullable().parse(state.get(key));
+      return {
+        account: id,
+        folder,
+        count: got.count,
+        oldest: got.oldest ?? 0,
+        older: older?.older ?? "",
+      };
+    });
+  },
+});
+
+export const markOlder = operation({
+  label: "store.older",
+  input: z.object({
+    account: z.string(),
+    folder: z.string(),
+    state: z.enum(["", "fetching", "end"]),
+  }),
+  depends: { db: store },
+  run: ({ db }, { input }) => {
+    db.query(
+      `insert into boxes (account, folder, older) values ($account, $folder, $state)
+       on conflict (account, folder) do update set older = $state`,
+    ).run({ $account: input.account, $folder: input.folder, $state: input.state });
+    return input.state;
+  },
+});
+
+export const loadPages = operation({
+  label: "store.pages.load",
+  input: z.object({ box: z.string() }),
+  depends: { depthOf, placesIn },
+  run: ({ depthOf, placesIn }, { input }): PageRow[] => {
+    if (input.box.startsWith("search:")) return [];
+
+    const depth = depthOf.run({ input: input.box });
+    const places = placesIn.run({ input: input.box });
+    const state = places.some((p) => p.older === "fetching")
+      ? ("fetching" as const)
+      : places.length > 0 && places.every((p) => p.older === "end")
+        ? ("end" as const)
+        : ("idle" as const);
+    return [{ box: input.box, depth, state }];
   },
 });

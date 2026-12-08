@@ -6,6 +6,15 @@ export type Memory = {
   readonly setItem: (key: string, value: string) => void;
 };
 
+const jsonOf = z.string().transform((text, ctx): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    ctx.addIssue({ code: "custom", message: "not JSON" });
+    return z.NEVER;
+  }
+});
+
 const memory = tag<Memory | null>({ label: "ui.memory", default: null });
 
 const railKey = tag<string>({ label: "ui.railKey", default: "mail.rail" });
@@ -16,13 +25,31 @@ const orderKey = tag<string>({ label: "ui.orderKey", default: "mail.order" });
 
 const groupKey = tag<string>({ label: "ui.groupKey", default: "mail.group" });
 
-export const groupings = ["day", "week", "month", "sender", "off"] as const;
+export const groupLevels = ["day", "week", "month", "sender"] as const;
 
-const groupShape = z.enum(groupings);
+export const groupings = [...groupLevels, "off"] as const;
 
-export type Grouping = z.infer<typeof groupShape>;
+const levelShape = z.enum(groupLevels);
 
-export const grouping = data<Grouping>({ label: "ui.grouping", initial: "day" });
+export type GroupLevel = z.infer<typeof levelShape>;
+
+export type GroupChoice = (typeof groupings)[number];
+
+export type Grouping = readonly GroupLevel[];
+
+export const dateLevels: readonly GroupLevel[] = ["day", "week", "month"];
+
+const groupingShape = z
+  .array(levelShape)
+  .refine((by) => new Set(by).size === by.length, "a level appears twice")
+  .refine((by) => by.filter((level) => dateLevels.includes(level)).length <= 1, "two date levels");
+
+const keptGrouping = z.union([
+  jsonOf.pipe(groupingShape),
+  z.enum(groupings).transform((by): Grouping => (by === "off" ? [] : [by])),
+]);
+
+export const grouping = data<Grouping>({ label: "ui.grouping", initial: ["day"] });
 
 const stackKey = tag<string>({ label: "ui.stackKey", default: "mail.stack" });
 
@@ -67,12 +94,16 @@ export const tryLook = operation({
 
 export const setGrouping = operation({
   label: "ui.setGrouping",
-  input: z.object({ by: groupShape }),
+  input: z.object({ by: groupingShape }),
   depends: { kept: grouping.atScope.controller, memory, groupKey },
   run: ({ kept, memory, groupKey }, { input }) => {
-    kept.set(input.by);
-    memory?.setItem(groupKey, input.by);
-    return input.by;
+    const dated = input.by.findIndex((level) => dateLevels.includes(level));
+    const by = input.by.filter(
+      (level, i) => input.by.indexOf(level) === i && (i === dated || !dateLevels.includes(level)),
+    );
+    kept.set(by);
+    memory?.setItem(groupKey, JSON.stringify(by));
+    return by;
   },
 });
 
@@ -89,6 +120,158 @@ export const editFolders = operation({
   run: ({ edited }, { input }) => {
     const next = edited.get() === input.account ? "" : input.account;
     edited.set(next);
+    return next;
+  },
+});
+
+export const armed = data<string>({ label: "ui.armed", initial: "" });
+
+export const arm = operation({
+  label: "ui.arm",
+  input: z.object({ key: z.string() }),
+  depends: { armed: armed.atScope.controller },
+  run: ({ armed }, { input }) => {
+    armed.set(input.key);
+    return input.key;
+  },
+});
+
+export const draftPhases = ["closed", "editing", "sending", "failed"] as const;
+
+export const draftModes = ["reply", "all", "forward", "new"] as const;
+
+const draftShape = z.object({
+  phase: z.enum(draftPhases),
+  key: z.string(),
+  mode: z.enum(draftModes),
+  account: z.string(),
+  reply: z.string(),
+  to: z.string(),
+  cc: z.string(),
+  subject: z.string(),
+  html: z.string(),
+  text: z.string(),
+  quote: z.boolean(),
+  error: z.string(),
+});
+
+export type Draft = z.infer<typeof draftShape>;
+
+export const closedDraft: Draft = {
+  phase: "closed",
+  key: "",
+  mode: "new",
+  account: "",
+  reply: "",
+  to: "",
+  cc: "",
+  subject: "",
+  html: "",
+  text: "",
+  quote: true,
+  error: "",
+};
+
+export const draft = data<Draft>({ label: "ui.draft", initial: closedDraft });
+
+const newKey = tag<() => string>({ label: "ui.newKey", default: () => crypto.randomUUID() });
+
+const prefixes = tag<Readonly<Record<Draft["mode"], { add: string; has: RegExp }>>>({
+  label: "ui.subjectPrefixes",
+  default: {
+    reply: { add: "Re: ", has: /^re:/i },
+    all: { add: "Re: ", has: /^re:/i },
+    forward: { add: "Fwd: ", has: /^fwd?:/i },
+    new: { add: "", has: /^/ },
+  },
+});
+
+export const startDraft = operation({
+  label: "ui.startDraft",
+  input: draftShape.pick({
+    mode: true,
+    account: true,
+    reply: true,
+    to: true,
+    cc: true,
+    subject: true,
+  }),
+  depends: { kept: draft.atScope.controller, newKey, prefixes },
+  run: ({ kept, newKey, prefixes }, { input }) => {
+    const was = kept.get();
+    const same = was.reply === input.reply && was.mode === input.mode;
+    if (was.phase === "sending" || (was.phase !== "closed" && same)) return was;
+
+    const prefix = prefixes[input.mode];
+    const subject = prefix.has.test(input.subject) ? input.subject : prefix.add + input.subject;
+    const carry = was.phase !== "closed" && was.reply === input.reply;
+    const body = carry ? { html: was.html, text: was.text } : { html: "", text: "" };
+    const next = {
+      ...closedDraft,
+      ...input,
+      ...body,
+      phase: "editing" as const,
+      key: newKey(),
+      subject,
+    };
+    kept.set(next);
+    return next;
+  },
+});
+
+export const editDraft = operation({
+  label: "ui.editDraft",
+  input: draftShape
+    .pick({ account: true, to: true, cc: true, subject: true, html: true, text: true, quote: true })
+    .partial(),
+  depends: { kept: draft.atScope.controller },
+  run: ({ kept }, { input }) => {
+    const was = kept.get();
+    if (was.phase !== "editing" && was.phase !== "failed") return was;
+
+    const next = { ...was, ...input, phase: "editing" as const, error: "" };
+    kept.set(next);
+    return next;
+  },
+});
+
+export const closeDraft = operation({
+  label: "ui.closeDraft",
+  depends: { kept: draft.atScope.controller },
+  run: ({ kept }) => {
+    const was = kept.get();
+    if (was.phase === "sending") return was;
+
+    kept.set(closedDraft);
+    return closedDraft;
+  },
+});
+
+export const beginSend = operation({
+  label: "ui.beginSend",
+  depends: { kept: draft.atScope.controller },
+  run: ({ kept }) => {
+    const was = kept.get();
+    if (was.phase !== "editing" && was.phase !== "failed") return null;
+
+    const next = { ...was, phase: "sending" as const, error: "" };
+    kept.set(next);
+    return next;
+  },
+});
+
+export const endSend = operation({
+  label: "ui.endSend",
+  input: z.object({ key: z.string(), error: z.string() }),
+  depends: { kept: draft.atScope.controller },
+  run: ({ kept }, { input }) => {
+    const was = kept.get();
+    if (was.phase !== "sending" || was.key !== input.key) return was;
+
+    const next = input.error
+      ? { ...was, phase: "failed" as const, error: input.error }
+      : closedDraft;
+    kept.set(next);
     return next;
   },
 });
@@ -161,15 +344,6 @@ export const saveLayout = operation({
     memory?.setItem(layoutKey, JSON.stringify(next));
     return next;
   },
-});
-
-const jsonOf = z.string().transform((text, ctx): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    ctx.addIssue({ code: "custom", message: "not JSON" });
-    return z.NEVER;
-  }
 });
 
 const idList = jsonOf.pipe(z.array(z.string())).catch([]);
@@ -273,6 +447,14 @@ export const ui = capsule({
     toggleAccount,
     foldersEdited,
     editFolders,
+    armed,
+    arm,
+    draft,
+    startDraft,
+    editDraft,
+    closeDraft,
+    beginSend,
+    endSend,
     accountOrder,
     moveAccount,
     saveOrder,
@@ -311,7 +493,7 @@ export const ui = capsule({
         order,
       );
 
-      const by = groupShape.catch("day").parse(config.memory?.getItem(config.groupKey));
+      const by = keptGrouping.catch(["day"]).parse(config.memory?.getItem(config.groupKey));
       load(grouping, { role: "state", explain: "How the mail list is grouped by date" }).set(by);
 
       load(stacked, { role: "state", explain: "Whether a conversation shows as one row" }).set(

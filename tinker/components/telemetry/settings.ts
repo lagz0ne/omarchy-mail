@@ -27,3 +27,8 @@ export const spanHistory = tag<number>({
   default: 80,
   parse: z.number().int().min(0),
 });
+
+export const spanConsole = tag<boolean>({
+  label: "telemetry.spanConsole",
+  default: true,
+});

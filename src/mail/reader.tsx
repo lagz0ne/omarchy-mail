@@ -2,13 +2,16 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useData, useRun } from "@tinkered/react";
 import type { ReactNode } from "react";
 
-import { ui } from "@/ui";
+import { type Draft, ui } from "@/ui";
 import { Go } from "@/ui/go";
 import {
   ArchiveIcon,
   BackIcon,
   ClipIcon,
   ImageIcon,
+  ForwardIcon,
+  ReplyAllIcon,
+  ReplyIcon,
   ShieldIcon,
   SpamIcon,
   StarIcon,
@@ -17,6 +20,7 @@ import {
   WideIcon,
 } from "@/ui/icons";
 
+import { sendDraft } from "./compose";
 import {
   type Account,
   type ActAnswer,
@@ -27,8 +31,10 @@ import {
   type Opened,
   type ThreadItem,
 } from "./contract";
+import { Editor } from "./editor";
 import { Face } from "./face";
 import { Dest, When } from "./inbox";
+import { Finds, Teach } from "./route";
 
 type OpenAnswer = Opened | { kind: "gone"; id: string };
 
@@ -266,12 +272,69 @@ function MoveTo({ id, box }: { id: string; box: string }) {
   );
 }
 
+function Answer({ message }: { message: Opened }) {
+  const start = useRun(ui.startDraft);
+  const id = message.id;
+  const account = id.slice(0, id.indexOf(":"));
+  const own = useData(mailBoard.accounts.where({})).find((a) => a.id === account);
+  const self = new Set([own?.email ?? "", message.alias].map((a) => a.toLowerCase()));
+  const sender = message.from.address;
+  const others = [...message.to, ...message.cc]
+    .map((p) => p.address)
+    .filter((a, i, all) => all.indexOf(a) === i)
+    .filter((a) => !self.has(a.toLowerCase()) && a.toLowerCase() !== sender.toLowerCase());
+  const base = { account, reply: id, subject: message.subject };
+
+  return (
+    <>
+      <button
+        type="button"
+        className="icon-key"
+        title="Reply (r)"
+        aria-label="Reply"
+        data-act="reply"
+        data-ui="reply"
+        onClick={() => start.run({ input: { ...base, mode: "reply", to: sender, cc: "" } })}
+      >
+        <ReplyIcon />
+      </button>
+      <button
+        type="button"
+        className="icon-key"
+        title="Reply all (a)"
+        aria-label="Reply all"
+        data-act="reply-all"
+        data-ui="reply-all"
+        disabled={others.length === 0}
+        onClick={() =>
+          start.run({ input: { ...base, mode: "all", to: sender, cc: others.join(", ") } })
+        }
+      >
+        <ReplyAllIcon />
+      </button>
+      <button
+        type="button"
+        className="icon-key"
+        title="Forward (Shift+F)"
+        aria-label="Forward"
+        data-act="forward"
+        data-ui="forward"
+        onClick={() => start.run({ input: { ...base, mode: "forward", to: "", cc: "" } })}
+      >
+        <ForwardIcon />
+      </button>
+    </>
+  );
+}
+
 function Tools({ message, box }: { message: Opened; box: string }) {
   const mark = useRun(mailApi["mail.mark"]);
   const id = message.id;
 
   return (
     <div className="tools" role="toolbar" aria-label="Mail actions" data-ui="actions">
+      <Answer message={message} />
+      <span className="sep" />
       <ActButton
         id={id}
         box={box}
@@ -304,6 +367,7 @@ function Tools({ message, box }: { message: Opened; box: string }) {
       </ActButton>
       <MoveTo id={id} box={box} />
       <span className="sep" />
+      <Teach id={id} />
       <Wide />
     </div>
   );
@@ -397,6 +461,7 @@ function Message({ message, box, images }: { message: Opened; box: string; image
             mark={mark}
             alias={message.alias}
             n={items.length ? `${i + 1}/${items.length}` : ""}
+            lead={item.id === message.id ? <Finds message={message} /> : null}
           >
             {item.id === message.id ? (
               <Foot message={message} box={box} images={images} />
@@ -406,7 +471,181 @@ function Message({ message, box, images }: { message: Opened; box: string; image
           </Sheet>
         ))}
       </div>
+      <Composer message={message} />
     </section>
+  );
+}
+
+function Composer({ message }: { message: Opened }) {
+  const draft = useData(ui.draft);
+  if (draft.phase === "closed" || draft.reply !== message.id) return null;
+
+  return <DraftForm draft={draft} />;
+}
+
+const draftNames: Record<Draft["mode"], string> = {
+  reply: "Reply",
+  all: "Reply all",
+  forward: "Forward",
+  new: "New mail",
+};
+
+export function DraftForm({ draft }: { draft: Draft }) {
+  const send = useRun(sendDraft);
+
+  return (
+    <form
+      className="composer"
+      aria-label={draftNames[draft.mode]}
+      aria-busy={draft.phase === "sending"}
+      data-ui="composer"
+      data-mode={draft.mode}
+      data-phase={draft.phase}
+      onSubmit={(event) => {
+        event.preventDefault();
+        send.run();
+      }}
+    >
+      <DraftFields draft={draft} />
+      <Editor draft={draft} />
+      <DraftFoot draft={draft} />
+    </form>
+  );
+}
+
+function DraftFields({ draft }: { draft: Draft }) {
+  const edit = useRun(ui.editDraft);
+  const sending = draft.phase === "sending";
+
+  return (
+    <>
+      <label className="field" data-ui="to">
+        <small className="label">To</small>
+        <input
+          value={draft.to}
+          readOnly={sending}
+          spellCheck={false}
+          autoFocus={draft.mode === "forward" || draft.mode === "new"}
+          onChange={(event) => edit.run({ input: { to: event.target.value } })}
+        />
+      </label>
+      {(draft.cc || draft.mode === "all") && (
+        <label className="field" data-ui="cc">
+          <small className="label">Cc</small>
+          <input
+            value={draft.cc}
+            readOnly={sending}
+            spellCheck={false}
+            onChange={(event) => edit.run({ input: { cc: event.target.value } })}
+          />
+        </label>
+      )}
+      <label className="field" data-ui="subject">
+        <small className="label">Subject</small>
+        <input
+          value={draft.subject}
+          readOnly={sending}
+          onChange={(event) => edit.run({ input: { subject: event.target.value } })}
+        />
+      </label>
+    </>
+  );
+}
+
+function DraftFoot({ draft }: { draft: Draft }) {
+  const close = useRun(ui.closeDraft);
+  const sending = draft.phase === "sending";
+  const ready = draft.to.split(/[\s,;]+/).some(Boolean);
+
+  return (
+    <div className="composer-foot" data-ui="composer-foot">
+      <DraftFrom draft={draft} />
+      <QuoteSwitch draft={draft} />
+      {draft.error && (
+        <small className="label warn" title={draft.error} data-ui="send-error">
+          {draft.error}
+        </small>
+      )}
+      <button
+        type="button"
+        className="key"
+        disabled={sending}
+        data-ui="discard"
+        onClick={() => close.run()}
+      >
+        Discard
+      </button>
+      <button
+        type="submit"
+        className="key send"
+        disabled={sending || !ready}
+        title="Send (Ctrl+Enter)"
+        data-ui="send"
+      >
+        {sending ? "Sending…" : draft.phase === "failed" ? "Try again" : "Send"}
+      </button>
+    </div>
+  );
+}
+
+function QuoteSwitch({ draft }: { draft: Draft }) {
+  const edit = useRun(ui.editDraft);
+  if (!draft.reply) return null;
+
+  return (
+    <button
+      type="button"
+      className="key quiet-key"
+      role="switch"
+      aria-checked={draft.quote}
+      disabled={draft.phase === "sending"}
+      title={draft.quote ? "The original mail goes below yours" : "Only your text goes"}
+      data-ui="quote-original"
+      onClick={() => edit.run({ input: { quote: !draft.quote } })}
+    >
+      {draft.quote ? "With the original" : "Without the original"}
+    </button>
+  );
+}
+
+function DraftFrom({ draft }: { draft: Draft }) {
+  const accounts = useData(mailBoard.accounts.where({}));
+  const edit = useRun(ui.editDraft);
+  const from = accounts.find((a) => a.id === draft.account);
+  if (draft.mode !== "new" || accounts.length < 2) {
+    return (
+      <small className="label" data-ui="from">
+        From {from ? from.email : draft.account}
+      </small>
+    );
+  }
+
+  return (
+    <label className="label from-pick" data-ui="from">
+      From
+      <select
+        value={draft.account}
+        disabled={draft.phase === "sending"}
+        onChange={(event) => edit.run({ input: { account: event.target.value } })}
+      >
+        {accounts.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.email}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function NewMail() {
+  const draft = useData(ui.draft);
+  if (draft.phase === "closed" || draft.mode !== "new") return null;
+
+  return (
+    <div className="dock" data-ui="dock">
+      <DraftForm draft={draft} />
+    </div>
   );
 }
 
@@ -416,6 +655,7 @@ function Sheet({
   mark,
   alias,
   n,
+  lead,
   children,
 }: {
   item: ThreadItem;
@@ -423,6 +663,7 @@ function Sheet({
   mark: Account | undefined;
   alias: string;
   n: string;
+  lead: ReactNode;
   children: ReactNode;
 }) {
   const sender = item.fromName || item.fromAddr;
@@ -444,6 +685,7 @@ function Sheet({
         </div>
         <SheetTo item={item} mark={mark} alias={alias} />
       </div>
+      {lead}
       <SheetBody key="body" item={item} on={on} />
       {children}
     </article>
@@ -507,7 +749,8 @@ function SheetBody({ item, on }: { item: ThreadItem; on: boolean }) {
       className="body"
       data-ui="body"
       title={`${item.fromName || item.fromAddr}'s mail`}
-      sandbox="allow-popups allow-popups-to-escape-sandbox"
+      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+      data-mail={item.id}
       referrerPolicy="no-referrer"
       tabIndex={on ? undefined : -1}
       srcDoc={item.srcdoc}

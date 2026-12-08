@@ -9,7 +9,7 @@ import { throttle } from "./throttle.server";
 
 export const imapProvider = z.enum(["microsoft", "gmail"]);
 
-const hosts = tag<Readonly<Record<z.infer<typeof imapProvider>, string>>>({
+export const imapHosts = tag<Readonly<Record<z.infer<typeof imapProvider>, string>>>({
   label: "imap.hosts",
   default: { microsoft: "outlook.office365.com", gmail: "imap.gmail.com" },
 });
@@ -62,7 +62,7 @@ const fetched = z.object({
 const loginOf = operation({
   label: "imap.login",
   input: account,
-  depends: { hosts },
+  depends: { hosts: imapHosts },
   run: ({ hosts }, { input }) => ({
     host: hosts[input.provider],
     user: input.user,
@@ -144,39 +144,100 @@ export const imapCounts = operation({
   },
 });
 
+const metasOf = operation({
+  label: "imap.metas",
+  input: z.object({ folder: z.string(), source: z.string(), rows: z.array(z.unknown()) }),
+  depends: { checkShape, addressesOf },
+  run: async ({ checkShape, addressesOf }, { input }): Promise<Meta[]> => {
+    const listed = z.array(fetched);
+    const found = listed.parse(
+      await checkShape.run({ input: { source: input.source, value: input.rows, shape: listed } }),
+    );
+    return found.map((m) => ({
+      pid: `${input.folder}/${m.uid}`,
+      thread: `subj:${m.envelope.subject
+        .replace(/^(\s*(re|fw|fwd|aw|sv|tr)\s*(\[\d+\])?\s*:)+/i, "")
+        .trim()
+        .toLowerCase()}`,
+      fromName: m.envelope.from.name || m.envelope.from.address,
+      fromAddr: m.envelope.from.address,
+      subject: m.envelope.subject,
+      snippet: "",
+      date: m.envelope.date?.getTime() ?? 0,
+      unread: !m.flags.has("\\Seen"),
+      starred: m.flags.has("\\Flagged"),
+      attach: m.bodyStructure?.type === "multipart/mixed",
+      rcpt: addressesOf.run({
+        input: [...m.envelope.to, ...m.envelope.cc].map((p) => p.address),
+      }),
+    }));
+  },
+});
+
 export const imapPull = operation({
   label: "imap.pull",
   input: account.extend({ folder: z.string() }),
-  depends: { imap: imapClient, loginOf, throttle, newest, checkShape, addressesOf },
-  run: async ({ imap, loginOf, throttle, newest, checkShape, addressesOf }, { input }) => {
+  depends: { imap: imapClient, loginOf, throttle, newest, metasOf },
+  run: async ({ imap, loginOf, throttle, newest, metasOf }, { input }) => {
     const login = loginOf.run({ input });
     const box = await throttle.run(input.provider, (signal) =>
       imap.list({ ...login, box: input.folder, limit: newest, signal }),
     );
-    const listed = z.array(fetched);
-    const rows: Meta[] = listed
-      .parse(
-        await checkShape.run({ input: { source: "imap.list", value: box.rows, shape: listed } }),
-      )
-      .map((m) => ({
-        pid: `${input.folder}/${m.uid}`,
-        thread: `subj:${m.envelope.subject
-          .replace(/^(\s*(re|fw|fwd|aw|sv|tr)\s*(\[\d+\])?\s*:)+/i, "")
-          .trim()
-          .toLowerCase()}`,
-        fromName: m.envelope.from.name || m.envelope.from.address,
-        fromAddr: m.envelope.from.address,
-        subject: m.envelope.subject,
-        snippet: "",
-        date: m.envelope.date?.getTime() ?? 0,
-        unread: !m.flags.has("\\Seen"),
-        starred: m.flags.has("\\Flagged"),
-        attach: m.bodyStructure?.type === "multipart/mixed",
-        rcpt: addressesOf.run({
-          input: [...m.envelope.to, ...m.envelope.cc].map((p) => p.address),
-        }),
-      }));
-    return { kind: "full" as const, rows, removed: [], cursor: box.validity };
+    const rows = await metasOf.run({
+      input: { folder: input.folder, source: "imap.list", rows: box.rows },
+    });
+    const floor = box.rows.length >= newest ? Math.min(...rows.map((r) => r.date)) : 0;
+    return { kind: "full" as const, rows, removed: [], cursor: box.validity, floor };
+  },
+});
+
+export const imapOlder = operation({
+  label: "imap.older",
+  input: account.extend({ folder: z.string(), skip: z.number(), page: z.number() }),
+  depends: { imap: imapClient, loginOf, throttle, metasOf },
+  run: async ({ imap, loginOf, throttle, metasOf }, { input }) => {
+    const login = loginOf.run({ input });
+    const { folder, skip, page } = input;
+    const box = await throttle.run(input.provider, (signal) =>
+      imap.list({ ...login, box: folder, limit: page, skip, signal }),
+    );
+    const rows = await metasOf.run({ input: { folder, source: "imap.list", rows: box.rows } });
+    return { rows, end: box.rows.length < page };
+  },
+});
+
+const findIn = tag<Readonly<Record<z.infer<typeof imapProvider>, readonly Folder["kind"][]>>>({
+  label: "imap.findIn",
+  default: { gmail: ["archive"], microsoft: ["inbox", "archive", "sent"] },
+});
+
+const findLimit = tag<number>({ label: "imap.findLimit", default: 50 });
+
+export const imapFind = operation({
+  label: "imap.find",
+  input: account.extend({ q: z.string(), places: z.record(z.string(), z.string()) }),
+  depends: { imap: imapClient, loginOf, throttle, findIn, findLimit, metasOf },
+  run: async (deps, { input }) => {
+    const login = deps.loginOf.run({ input });
+    const words = input.q.split(/\s+/).filter(Boolean);
+    const query =
+      input.provider === "gmail"
+        ? { kind: "raw" as const, raw: input.q }
+        : { kind: "words" as const, words };
+    const boxes = [
+      ...new Set(deps.findIn[input.provider].flatMap((kind) => input.places[kind] ?? [])),
+    ];
+
+    const found: Meta[] = [];
+    for (const box of boxes) {
+      const rows = await deps.throttle.run(input.provider, (signal) =>
+        deps.imap.find({ ...login, box, query, limit: deps.findLimit, signal }),
+      );
+      found.push(
+        ...(await deps.metasOf.run({ input: { folder: box, source: "imap.find", rows } })),
+      );
+    }
+    return found.toSorted((a, b) => b.date - a.date).slice(0, deps.findLimit);
   },
 });
 

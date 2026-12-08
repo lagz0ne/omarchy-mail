@@ -6,10 +6,12 @@ import { createRoot } from "react-dom/client";
 
 import { TinkerError, TinkerNotFound } from "~/base/fallbacks";
 import { abortReasons } from "~/components/errors";
-import { telemetry } from "~/components/telemetry";
+import { spanConsole, telemetry } from "~/components/telemetry";
 
 import { mail } from "@/mail";
 import { follower } from "@/mail/follow";
+import { links } from "@/mail/links";
+import { paging } from "@/mail/paging";
 import { peeker } from "@/mail/peek";
 import { warm } from "@/mail/warm";
 import { routeTree } from "@/routes";
@@ -27,6 +29,7 @@ const stop = new AbortController();
 
 const app = createScope({
   signal: stop.signal,
+  tags: [spanConsole(import.meta.env.MODE === "development")],
   capsules: [
     telemetry.browser({ service: "mail-browser", console }),
     ws.client({ url: `${location.origin.replace(/^http/, "ws")}/rpc` }),
@@ -43,6 +46,8 @@ const app = createScope({
     peeker({ window }),
     inspector({ window }),
     follower({ window }),
+    paging({ window }),
+    links({ window }),
     reveal({ window }),
     pager({ window }),
   ],

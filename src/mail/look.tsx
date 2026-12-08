@@ -1,8 +1,9 @@
 import { useData } from "@tinkered/react";
 
 import { themeBoard } from "@/theme/contract";
-import { groupings, ui } from "@/ui";
+import { groupLevels, ui } from "@/ui";
 import { dates } from "@/ui/dates";
+import { type Arranged, groups } from "@/ui/group";
 
 const hour = 3_600_000;
 
@@ -78,18 +79,20 @@ function LookList({ tried }: { tried: { readonly group: string; readonly stack: 
   const chosen = useData(ui.grouping);
   const stackChosen = useData(ui.stacked);
   const formats = useData(dates);
-  const by = groupings.find((g) => g === tried.group) ?? chosen;
+  const { arrange } = useData(groups);
+  const by = tried.group
+    ? tried.group.split(",").flatMap((g) => groupLevels.filter((level) => level === g))
+    : chosen;
   const now = Date.now();
   const stackOn = tried.stack ? tried.stack === "on" : stackChosen;
   const threads = Map.groupBy(sample, (m) => m.t);
   const flat = stackOn ? [...threads.values()].flatMap((t) => t.slice(0, 1)) : sample;
-  const shown = by === "sender" ? [...Map.groupBy(flat, (m) => m.from).values()].flat() : flat;
-  const counts = shown.map((m) => {
-    const n = stackOn ? (threads.get(m.t)?.length ?? 1) : 1;
-    return n > 1 ? String(n) : "";
-  });
-  const heads = shown.map((m) =>
-    by === "sender" ? m.from : formats.group(now - m.ago * hour, by),
+  const items = arrange(
+    flat,
+    by.map((level) => (m: (typeof sample)[number]) => {
+      const label = level === "sender" ? m.from : formats.group(now - m.ago * hour, level);
+      return { key: label, label };
+    }),
   );
 
   return (
@@ -97,30 +100,43 @@ function LookList({ tried }: { tried: { readonly group: string; readonly stack: 
       <small>All inboxes · 2 unread</small>
       <b className="look-title">Inbox</b>
       <ol className="look-card" data-ui="rows">
-        {shown.map((m, i) => {
-          const head = heads[i] ?? "";
-          const prev = heads[i - 1] ?? "";
-          return [
-            head && head !== prev ? (
-              <li key={`g${head}`} className="look-group" data-ui="group" data-key={head}>
-                {head}
-              </li>
-            ) : null,
-            <li
-              key={m.subject}
-              data-ui="row"
-              data-key={m.subject}
-              className={`look-row${i === 1 ? " on" : ""}${m.unread ? " unread" : ""}`}
-            >
-              <span>
-                {m.from}
-                {counts[i] && <i className="count">{counts[i]}</i>}
-              </span>
-              <span>{m.subject}</span>
-            </li>,
-          ];
-        })}
+        {items.map((item) => (
+          <LookItem
+            key={item.kind === "head" ? `g${item.key}` : item.row.subject}
+            item={item}
+            count={item.kind === "row" && stackOn ? (threads.get(item.row.t)?.length ?? 1) : 1}
+          />
+        ))}
       </ol>
     </div>
+  );
+}
+
+function LookItem({ item, count }: { item: Arranged<(typeof sample)[number]>; count: number }) {
+  if (item.kind === "head") {
+    return (
+      <li
+        className={item.depth === 0 ? "look-group" : "look-group sub"}
+        data-ui={item.depth === 0 ? "group" : "subgroup"}
+        data-key={item.key}
+      >
+        {item.label}
+      </li>
+    );
+  }
+
+  const m = item.row;
+  return (
+    <li
+      data-ui="row"
+      data-key={m.subject}
+      className={`look-row${m.t === "plan" ? " on" : ""}${m.unread ? " unread" : ""}`}
+    >
+      <span>
+        {m.from}
+        {count > 1 && <i className="count">{count}</i>}
+      </span>
+      <span>{m.subject}</span>
+    </li>
   );
 }

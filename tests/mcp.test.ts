@@ -90,6 +90,7 @@ test("mcp: handshake, tool list, ping; notifications and bad requests", async ()
     "overview",
     "list_mail",
     "search_mail",
+    "semantic_search",
     "read_mail",
     "mark_mail",
     "act_on_mail",
@@ -370,5 +371,43 @@ test("mcp: an old mail beyond the loaded list is shown among its sender's mail",
   });
   expect((await c.tool("show_in_app", { id: c.id("m1") })).json()).toMatchObject({
     shown: `/box/${encodeURIComponent("search:ann@example.org")}/${encodeURIComponent(c.id("m1"))}`,
+  });
+});
+
+test("mcp: semantic search finds mail by meaning with its passage; loading and off say so", async () => {
+  const c = await gmail();
+  const hit = z.object({
+    indexed: z.string(),
+    mail: z
+      .array(
+        z.object({
+          id: z.string(),
+          at: z.string(),
+          from: z.string(),
+          subject: z.string(),
+          score: z.number(),
+          passage: z.string(),
+        }),
+      )
+      .optional(),
+    error: z.string().optional(),
+  });
+  const ask = async (query: string) =>
+    hit.parse((await c.tool("semantic_search", { query })).json());
+
+  const found = await c.poll(
+    () => ask("greetings"),
+    (a) => a.indexed === "2 of 2 mails",
+  );
+  expect(found.mail?.[0]).toMatchObject({ id: c.id("m1"), subject: "Subject m1" });
+  expect(found.mail?.[0]?.passage).toContain("Hi there");
+
+  c.world.embedReady = false;
+  expect((await ask("greetings")).error).toMatch(/still loading/);
+
+  const off = await client({ embed: "off" });
+  expect(hit.parse((await off.tool("semantic_search", { query: "x" })).json())).toEqual({
+    indexed: "0 of 0 mails",
+    error: "Search by meaning is off in this server.",
   });
 });

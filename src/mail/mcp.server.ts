@@ -7,6 +7,7 @@ import { focusWindow, openWindow } from "@/app/launcher.server";
 
 import { origin } from "./config.server";
 import { goto, mailAction } from "./contract";
+import { nearestMail } from "./meaning.server";
 import { actMany, markMany, ownerOf, sourceOf, syncNow, threadOf } from "./ops.server";
 import { briefOf, renderMessage } from "./render.server";
 import {
@@ -15,10 +16,12 @@ import {
   loadFolders,
   type MailFilter,
   newerIn,
+  messagesByKeys,
+  fusion,
   overviewMessages,
   windowMessages,
 } from "./store.server";
-import { pullBox } from "./sync.server";
+import { findEverywhere, pullBox } from "./sync.server";
 
 const protocols = tag<readonly string[]>({
   label: "mcp.protocols",
@@ -38,6 +41,7 @@ const guide = tag<string>({
     "Mail from the user's own Gmail and Outlook accounts, kept in a local store that syncs every few minutes.",
     "A box names a list: 'all' is every inbox, '<account id>' one account's inbox, '<account id>~<folder id>' a folder (the folders tool gives each box).",
     "A mail id looks like '<account id>:<provider id>'. list_mail and search_mail give ids; read_mail gives the full text of up to 20 at once.",
+    "For a question about what mail says or means ('what did the landlord say about the deposit', 'when is my flight'), call semantic_search first: it finds the closest passages by meaning, in any language, even without the exact words. Then read_mail the few that matter. Use search_mail for exact words, names or senders.",
     "For a period ('this week', 'today'), call overview first: counts and top senders for the whole period in one small answer. Then list_mail with since/until/from to see the mail that matters, following 'next' for more, and read_mail for the few worth reading.",
     "Times: since/until take '7d', '24h', '30m' (ago), a local date '2026-11-23', or an ISO time. Answers give local times.",
     "To bring something to the user's attention, call show_in_app: it brings the Mail window to the front and opens that mail, box or search.",
@@ -118,12 +122,23 @@ const tools = {
   search_mail: {
     title: "Search mail",
     description:
-      "Full-text search over every account and folder (sender, subject, text). Accents are ignored. Takes the same since/until/from filters and 'next' paging as list_mail.",
+      "Full-text search over every account and folder (sender, subject, text), plus each mail server's own search for older mail not kept locally. Accents are ignored locally; Gmail search operators (from:, has:attachment, before:) also work on Gmail accounts. When the answer has searchingServers: true, the servers are still being searched: call again in a few seconds for their results. Takes the same since/until/from filters and 'next' paging as list_mail.",
     input: z.object({
       query: z.string().min(1).describe("Words to find"),
       ...range,
       limit,
       snippets: z.boolean().default(true).describe("false: leave snippets out"),
+    }),
+    read: true,
+  },
+  semantic_search: {
+    title: "Search mail by meaning",
+    description:
+      "Finds mail by meaning, not exact words: the closest passages to a question or description, best first, across accounts and languages (English, Vietnamese, …). Each hit carries the matching passage, so many questions can be answered from it; read_mail gives the whole mail. Each mail stands for its conversation (one hit per thread). 'weak: true' marks a hit that is only loosely related. Only mail whose text is kept locally is indexed; 'indexed' says how much that is.",
+    input: z.object({
+      query: z.string().min(1).describe("A question or description in plain words"),
+      limit: z.number().int().min(1).max(30).default(10).describe("How many mails"),
+      account: z.string().optional().describe("Only this account id"),
     }),
     read: true,
   },
@@ -201,6 +216,10 @@ const askCall = z.discriminatedUnion("name", [
     arguments: tools.list_mail.input.default({ box: "all", limit: 50, snippets: true }),
   }),
   z.object({ name: z.literal("search_mail"), arguments: tools.search_mail.input }),
+  z.object({
+    name: z.literal("semantic_search"),
+    arguments: tools.semantic_search.input,
+  }),
   z.object({ name: z.literal("read_mail"), arguments: tools.read_mail.input }),
 ]);
 
@@ -415,9 +434,9 @@ const listTool = operation({
   label: "mcp.list",
   input: tools.list_mail.input,
   depends: { filterOf, mailRows, pullBox, zone },
-  run: (deps, { input, clock }) => {
+  run: async (deps, { input, clock }) => {
     const pulled =
-      input.box === "all" ? "fresh" : deps.pullBox.run({ input: { box: input.box } }).kind;
+      input.box === "all" ? "fresh" : (await deps.pullBox.run({ input: { box: input.box } })).kind;
     if (pulled === "gone") return { error: `No box ${input.box}. The folders tool lists boxes.` };
     const made = deps.filterOf.run({ input });
     if ("error" in made) return made;
@@ -436,14 +455,16 @@ const listTool = operation({
 const searchTool = operation({
   label: "mcp.search",
   input: tools.search_mail.input,
-  depends: { filterOf, mailRows, zone },
-  run: (deps, { input, clock }) => {
+  depends: { filterOf, mailRows, zone, findEverywhere },
+  run: async (deps, { input, clock }) => {
     const made = deps.filterOf.run({ input: { ...input, box: null } });
     if ("error" in made) return made;
 
+    const asked = await deps.findEverywhere.run({ input: { q: input.query } });
     return {
       query: input.query,
       timezone: deps.zone.run({ input: clock.currentTimeMillis() }),
+      searchingServers: asked > 0 || undefined,
       ...deps.mailRows.run({
         input: { filter: made.filter, limit: input.limit, snippets: input.snippets },
       }),
@@ -503,6 +524,48 @@ const readOne = operation({
           })
         : undefined,
     };
+  },
+});
+
+const meaningTool = operation({
+  label: "mcp.meaning",
+  input: tools.semantic_search.input,
+  depends: { nearestMail, messagesByKeys, stamp, who, fusion },
+  run: async (deps, { input }) => {
+    const got = await deps.nearestMail.run({
+      input: { q: input.query, limit: input.limit * 3, account: input.account },
+    });
+    const indexed = `${got.coverage.indexed} of ${got.coverage.mails} mails`;
+    switch (got.kind) {
+      case "off":
+        return { indexed, error: "Search by meaning is off in this server." };
+      case "loading":
+        return { indexed, error: "The meaning model is still loading; try again in a minute." };
+      case "found": {
+        const rows = deps.messagesByKeys.run({ input: { keys: got.found } });
+        const threads = new Set<string>();
+        return {
+          indexed,
+          mail: got.found.flatMap((hit) => {
+            const m = rows.find((r) => r.id === `${hit.account}:${hit.pid}`);
+            const thread = `${m?.account}|${m?.thread}`;
+            if (!m || threads.has(thread) || threads.size >= input.limit) return [];
+            threads.add(thread);
+            return [
+              {
+                id: m.id,
+                at: deps.stamp.run({ input: m.date }),
+                from: deps.who.run({ input: { name: m.fromName, addr: m.fromAddr } }),
+                subject: m.subject,
+                score: Math.round(hit.score * 1000) / 1000,
+                weak: hit.score < deps.fusion.floor || undefined,
+                passage: hit.text,
+              },
+            ];
+          }),
+        };
+      }
+    }
   },
 });
 
@@ -618,7 +681,15 @@ const showTool = operation({
 const ask = operation({
   label: "mcp.ask",
   input: askCall,
-  depends: { accountsTool, foldersTool, overviewTool, listTool, searchTool, readTool },
+  depends: {
+    accountsTool,
+    foldersTool,
+    overviewTool,
+    listTool,
+    searchTool,
+    meaningTool,
+    readTool,
+  },
   run: async (deps, { input }) => {
     switch (input.name) {
       case "accounts":
@@ -631,6 +702,8 @@ const ask = operation({
         return deps.listTool.run({ input: input.arguments });
       case "search_mail":
         return deps.searchTool.run({ input: input.arguments });
+      case "semantic_search":
+        return deps.meaningTool.run({ input: input.arguments });
       case "read_mail":
         return deps.readTool.run({ input: input.arguments });
     }

@@ -8,7 +8,7 @@ const accounts = mailBoard.accounts.where({});
 
 const folders = mailBoard.folders.where({});
 
-const inbox = mailBoard.messages.where({ box: "all" }, { order: "-date", limit: 200 });
+const inbox = mailBoard.messages.where({ box: "all" }, { order: "-date" });
 
 export const held = resource({
   label: "mail.held",

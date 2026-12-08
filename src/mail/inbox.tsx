@@ -1,4 +1,4 @@
-import { Outlet } from "@tanstack/react-router";
+import { Outlet, useNavigate, useParams } from "@tanstack/react-router";
 import type { PartState } from "@tinkered/core";
 import { useData, useRun } from "@tinkered/react";
 import { memo, type ReactNode } from "react";
@@ -6,6 +6,7 @@ import { memo, type ReactNode } from "react";
 import { ui } from "@/ui";
 import { dates } from "@/ui/dates";
 import { Go } from "@/ui/go";
+import { groups } from "@/ui/group";
 import {
   ArchiveIcon,
   ClipIcon,
@@ -14,6 +15,7 @@ import {
   GearIcon,
   InboxIcon,
   PanelIcon,
+  PenIcon,
   SendIcon,
   SpamIcon,
   ChevronIcon,
@@ -23,6 +25,7 @@ import {
   SyncIcon,
   TagIcon,
   TrashIcon,
+  UnreadIcon,
 } from "@/ui/icons";
 import { Grip } from "@/ui/panes";
 
@@ -85,15 +88,49 @@ export function FolderIcon({ kind }: { kind: FolderRow["kind"] }) {
 
 function SyncState({ open }: { open: boolean }) {
   const state = useData(mailBoard.syncing);
-  const words = state.busy ? "Syncing" : state.at ? "Synced" : "Waiting to sync";
+  const sync = useRun(mailApi["mail.sync"]);
+  const busy = state.busy || sync.isPending;
+  const words = busy ? "Syncing" : state.at ? "Synced" : "Waiting to sync";
 
   return (
-    <span className="sync" title={words} aria-live="polite" data-ui="sync">
-      <SyncIcon busy={state.busy} />
+    <button
+      type="button"
+      className="sync"
+      title={`${words} · click to sync now`}
+      aria-label="Sync now"
+      aria-live="polite"
+      data-ui="sync"
+      disabled={sync.isPending}
+      onClick={() => sync.run({ input: {} })}
+    >
+      <SyncIcon busy={busy} />
       {open && (
-        <small className="label">{state.busy || !state.at ? words : <When at={state.at} />}</small>
+        <small className="label">{busy || !state.at ? words : <When at={state.at} />}</small>
       )}
-    </span>
+    </button>
+  );
+}
+
+function Compose({ first }: { first: Account | undefined }) {
+  const start = useRun(ui.startDraft);
+  const account = first ? first.id : "";
+
+  return (
+    <button
+      type="button"
+      className="icon-key compose"
+      title="New mail (c)"
+      aria-label="New mail"
+      data-act="compose"
+      data-ui="compose"
+      onClick={() =>
+        start.run({
+          input: { mode: "new", account, reply: "", to: "", cc: "", subject: "" },
+        })
+      }
+    >
+      <PenIcon />
+    </button>
   );
 }
 
@@ -113,6 +150,7 @@ export function Rail() {
     <nav className={open ? "rail" : "rail shut"} aria-label="Boxes" data-ui="rail">
       <div className="rail-top" data-ui="rail-top">
         {open && <small className="label">Mail</small>}
+        <Compose first={list[0]} />
         <button
           type="button"
           className="icon-key"
@@ -143,7 +181,7 @@ export function Rail() {
           <AccountBoxes key={account.id} account={account} open={open} />
         ))}
       </div>
-      {open && <Grip pane="rail" />}
+      <Grip pane="rail" />
       <div className="rail-foot" data-ui="rail-foot">
         <SyncState open={open} />
         <Go to={["settings"]} className="box" title="Settings" data={{ "data-ui": "settings" }}>
@@ -402,15 +440,60 @@ function BoxHead({ box, count }: { box: string; count: number }) {
   return (
     <header className="list-head" data-ui="list-head">
       <BoxTitle box={box} count={count} />
+      {box.startsWith("search:") && <Servers q={box.slice(7)} />}
     </header>
   );
 }
 
-function Empty({ searching }: { searching: boolean }) {
+function Servers({ q }: { q: string }) {
+  const states = useData(
+    mailBoard.searches.where({ q: q.trim().replace(/\s+/g, " ").toLowerCase() }),
+  );
+  const accounts = useData(mailBoard.accounts.where({}));
+  if (states.length === 0) return null;
+
+  return (
+    <ul className="servers" aria-label="Searching the mail servers" data-ui="servers">
+      {states.map((s) => {
+        const account = accounts.find((a) => a.id === s.account);
+        if (!account) return null;
+        const words = {
+          searching: "searching…",
+          failed: "could not search",
+          done: s.found === 1 ? "1 found" : `${s.found} found`,
+        }[s.state];
+        return (
+          <li
+            key={s.account}
+            className={`server ${s.state}`}
+            title={`${account.email}: ${words}`}
+            data-ui="server"
+            data-key={s.account}
+          >
+            {s.state === "searching" ? (
+              <SyncIcon busy />
+            ) : (
+              <AccountFace account={account} size="xs" />
+            )}
+            <small>{words}</small>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Empty({ searching }: { searching: string }) {
+  const states = useData(
+    mailBoard.searches.where({ q: searching.trim().replace(/\s+/g, " ").toLowerCase() }),
+  );
   if (searching) {
+    const waiting = states.some((s) => s.state === "searching");
     return (
       <p className="quiet" data-ui="empty">
-        No mail has these words.
+        {waiting
+          ? "Nothing kept here has these words. Asking the mail servers…"
+          : "No mail has these words."}
       </p>
     );
   }
@@ -433,7 +516,7 @@ function BoxState({
 }: {
   state: PartState | undefined;
   empty: boolean;
-  searching: boolean;
+  searching: string;
 }) {
   switch (state?.status) {
     case undefined:
@@ -455,7 +538,7 @@ function BoxState({
 }
 
 export function Box({ box }: { box: string }) {
-  const part = mailBoard.messages.where({ box }, { order: "-date", limit: 200 });
+  const part = mailBoard.messages.where({ box }, { order: "-date" });
   const list = useData(part);
   const state = useData(mailBoard.status(part));
   const accounts = useData(mailBoard.accounts.where({}));
@@ -463,18 +546,23 @@ export function Box({ box }: { box: string }) {
   const formats = useData(dates);
   const by = useData(ui.grouping);
   const stack = useData(ui.stacked);
+  const { arrange, gather } = useData(groups);
   const threads = Map.groupBy(list, (m) => `${m.account}|${m.thread}`);
   const flat = stack ? [...threads.values()].flatMap((t) => t.slice(0, 1)) : list;
-  const shown =
-    by === "sender"
-      ? [...Map.groupBy(flat, (m) => m.fromAddr.toLowerCase()).values()].flat()
-      : flat;
-  const mores = shown.map((m) => (stack ? (threads.get(`${m.account}|${m.thread}`) ?? []) : []));
-  const marks = shown.map((m) =>
-    mixed || m.alias ? accounts.find((a) => a.id === m.account) : undefined,
+  const items = arrange(
+    flat,
+    (box.startsWith("search:") ? [] : by).map((level) =>
+      level === "sender"
+        ? (m: Row) => ({ key: m.fromAddr.toLowerCase(), label: m.fromName || m.fromAddr })
+        : (m: Row) => {
+            const label = formats.group(m.date, level);
+            return { key: label, label };
+          },
+    ),
   );
-  const heads = shown.map((m) =>
-    by === "sender" ? m.fromName || m.fromAddr : formats.group(m.date, by),
+
+  const under = gather(items, (row) =>
+    stack ? (threads.get(`${row.account}|${row.thread}`) ?? []) : [row],
   );
 
   return (
@@ -483,32 +571,189 @@ export function Box({ box }: { box: string }) {
         <Grip pane="list" />
         <BoxHead box={box} count={list.length} />
         <div className="list-card" key={box} data-ui="list-card">
-          <BoxState state={state} empty={list.length === 0} searching={box.startsWith("search:")} />
-          <ol className="rows" data-ui="rows">
-            {shown.map((m, i) => {
-              const head = heads[i] ?? "";
-              const prev = heads[i - 1] ?? "";
-              return [
-                head && head !== prev ? (
-                  <li
-                    key={`g:${head}`}
-                    className="group"
-                    aria-hidden="true"
-                    data-ui="group"
-                    data-key={head}
-                  >
-                    {head}
-                  </li>
-                ) : null,
-                <MessageRow key={m.id} row={m} more={mores[i] ?? []} mark={marks[i]} />,
-              ];
-            })}
+          <BoxState
+            state={state}
+            empty={list.length === 0}
+            searching={box.startsWith("search:") ? box.slice(7) : ""}
+          />
+          <ol className="rows" data-ui="rows" data-box={box}>
+            {items.map((item) =>
+              item.kind === "head" ? (
+                <GroupHead
+                  key={`g:${item.key}`}
+                  at={item.key}
+                  label={item.label}
+                  depth={item.depth}
+                  box={box}
+                  rows={under.get(item.key) ?? []}
+                />
+              ) : (
+                <MessageRow
+                  key={item.row.id}
+                  row={item.row}
+                  more={stack ? (threads.get(`${item.row.account}|${item.row.thread}`) ?? []) : []}
+                  mark={
+                    mixed || item.row.alias
+                      ? accounts.find((a) => a.id === item.row.account)
+                      : undefined
+                  }
+                />
+              ),
+            )}
+            {list.length > 0 && <ListEnd box={box} shown={list.length} />}
           </ol>
         </div>
         <Peek />
       </section>
       <Outlet />
     </>
+  );
+}
+
+function ListEnd({ box, shown }: { box: string; shown: number }) {
+  const [page] = useData(mailBoard.pages.where({ box }));
+  const more = useRun(mailApi["mail.more"]);
+  if (!page) return null;
+  const state = page.state === "end" && shown >= page.depth ? "idle" : page.state;
+
+  return (
+    <li className={`list-end ${state}`} data-ui="list-end">
+      {state === "fetching" && (
+        <>
+          <SyncIcon busy />
+          <small>Loading older mail…</small>
+        </>
+      )}
+      {state === "end" && <small>No older mail</small>}
+      {state === "idle" && (
+        <button
+          type="button"
+          className="key"
+          data-ui="load-more"
+          disabled={more.isPending}
+          onClick={() => more.run({ input: { box } })}
+        >
+          Load more
+        </button>
+      )}
+    </li>
+  );
+}
+
+function GroupHead({
+  at,
+  label,
+  depth,
+  box,
+  rows,
+}: {
+  at: string;
+  label: string;
+  depth: number;
+  box: string;
+  rows: readonly Row[];
+}) {
+  const armed = useData(ui.armed) === at;
+  const arm = useRun(ui.arm);
+  const ids = rows.map((r) => r.id);
+  const many = `${ids.length} ${ids.length === 1 ? "mail" : "mails"}`;
+
+  return (
+    <li
+      className={depth === 0 ? "group" : "group sub"}
+      data-ui={depth === 0 ? "group" : "subgroup"}
+      data-key={at}
+      onPointerLeave={() => armed && arm.run({ input: { key: "" } })}
+    >
+      <span className="group-label">{label}</span>
+      {ids.length > 0 && (
+        <span
+          className={armed ? "group-tools armed" : "group-tools"}
+          role="toolbar"
+          aria-label={`Actions for ${label}`}
+          data-ui="tools"
+        >
+          <MarkAll ids={ids} unread={rows.some((r) => r.unread)} many={many} />
+          <ActAll ids={ids} box={box} action="archive" title={`Archive ${many}`}>
+            <ArchiveIcon />
+          </ActAll>
+          {armed ? (
+            <ActAll ids={ids} box={box} action="trash" title={`Click again to trash ${many}`}>
+              <TrashIcon />
+              <small>Trash {many}?</small>
+            </ActAll>
+          ) : (
+            <button
+              type="button"
+              className="icon-key"
+              title={`Trash ${many}`}
+              aria-label="Trash all"
+              data-ui="trash-all"
+              onClick={() => arm.run({ input: { key: at } })}
+            >
+              <TrashIcon />
+            </button>
+          )}
+        </span>
+      )}
+    </li>
+  );
+}
+
+function MarkAll({ ids, unread, many }: { ids: string[]; unread: boolean; many: string }) {
+  const markAll = useRun(mailApi["mail.markAll"]);
+
+  return (
+    <button
+      type="button"
+      className="icon-key"
+      title={unread ? `Mark ${many} read` : `Mark ${many} unread`}
+      aria-label={unread ? "Mark all read" : "Mark all unread"}
+      data-ui={unread ? "read-all" : "unread-all"}
+      disabled={markAll.isPending}
+      onClick={() => markAll.run({ input: { ids, unread: !unread } })}
+    >
+      <UnreadIcon />
+    </button>
+  );
+}
+
+function ActAll({
+  ids,
+  box,
+  action,
+  title,
+  children,
+}: {
+  ids: string[];
+  box: string;
+  action: "archive" | "trash";
+  title: string;
+  children: ReactNode;
+}) {
+  const actAll = useRun(mailApi["mail.actAll"]);
+  const navigate = useNavigate();
+  const { id: shown = "" } = useParams({ strict: false });
+  const leaves = ids.includes(shown);
+
+  return (
+    <button
+      type="button"
+      className={action === "trash" ? "icon-key warm" : "icon-key"}
+      title={title}
+      aria-label={title}
+      data-ui={`${action}-all`}
+      disabled={actAll.isPending}
+      onClick={() =>
+        void actAll
+          .runAsync({ input: { ids, box, action } })
+          .then((out) =>
+            out.done > 0 && leaves ? navigate({ to: "/box/$box", params: { box } }) : undefined,
+          )
+      }
+    >
+      {children}
+    </button>
   );
 }
 

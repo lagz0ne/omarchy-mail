@@ -130,16 +130,23 @@ theme's squircle.
 
 - "All inboxes" leads, then one section per account: face, local part in
   bold, `@domain` dimmed, a chevron that appears on hover.
-- An account's folders hang off a 1px guide line in the account hue, so two
-  "Inbox" items never look alike or unowned. Collapsing animates the height
+- An account's folders sit indented under its head, no guide line: the folder
+  icons already line them up. Collapsing animates the height
   (`grid-template-rows: 1fr → 0fr`).
+- Dragging the rail's edge stops at its narrowest width (140px); dragging on
+  past 96px folds it, and dragging a folded rail's edge out unfolds it.
 - Collapsed, the rail is a column of account faces; the current one gets a
   ring, a failing one a warm dot.
 
 ## 9. Lists and hover preview
 
 - Row: sender + date, subject + destination, snippet. Unread: warm dot,
-  700 weight, warm date. Selected: `--veil-2`, a warm bar that springs in.
+  700 weight, warm date. Selected: `--veil-2`, a warm bar that springs in,
+  `--s-2` from the row's edge (absolute, so it never moves the text).
+- Grouping is an ordered list of levels (one date level: day, week or month;
+  and sender), picked in order in Settings; the tiles show the order. The first
+  level's heads are sticky, the next ones are plain sub-heads aligned with the
+  row text.
 - **Hover preview.** Resting on a row for 420ms opens a glass card beside the
   list with the sender's face, subject and the first lines of the mail
   (links, image markers and spacer lines removed, 8 lines). Moving to the next

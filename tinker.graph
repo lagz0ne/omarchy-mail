@@ -12,6 +12,10 @@ auth.finish exits{signed,unknown} faults{} reads{?,auth.pending.of} writes{?,aut
 auth.forget exits{value} faults{} reads{?} writes{?,auth.access.delete} calls{} uses{}
 auth.refreshBy exits{value} faults{} reads{} writes{} calls{gmail.refresh,google.refresh,microsoft.refresh} uses{}
 auth.token exits{value} faults{} reads{?,auth.access.of} writes{?,auth.access.set} calls{auth.refreshBy} uses{}
+code.copy.do exits{copied,unavailable} faults{} reads{} writes{} calls{} uses{}
+compose.addresses exits{value} faults{} reads{} writes{} calls{} uses{}
+compose.send exits{value} faults{?} reads{} writes{} calls{?,compose.addresses,compose.words,ui.beginSend,ui.endSend} uses{}
+compose.words exits{value} faults{} reads{} writes{} calls{} uses{}
 face.attr exits{value} faults{} reads{} writes{} calls{} uses{}
 face.draw exits{value} faults{} reads{} writes{} calls{face.style} uses{}
 face.fetchIcon exits{value} faults{} reads{} writes{} calls{face.get,face.iconLinks,face.image} uses{}
@@ -43,42 +47,75 @@ google.client exits{value} faults{} reads{} writes{} calls{} uses{}
 google.counts exits{value} faults{} reads{} writes{} calls{net.json} uses{}
 google.delta exits{delta,reset} faults{} reads{} writes{} calls{google.metas,net.send,net.shape} uses{}
 google.exchange exits{value} faults{} reads{} writes{} calls{google.client,net.json} uses{}
+google.find exits{value} faults{} reads{} writes{} calls{google.metas,net.json} uses{}
 google.folderPull exits{value} faults{} reads{} writes{} calls{google.metas,net.json} uses{}
 google.folders exits{value} faults{} reads{} writes{} calls{net.json} uses{}
 google.full exits{full} faults{} reads{} writes{} calls{google.metas,net.json} uses{}
 google.mark exits{value} faults{} reads{} writes{} calls{google.batchModify} uses{}
 google.meta exits{value} faults{} reads{} writes{} calls{mail.splitFrom,net.send,net.shape,store.addresses} uses{}
 google.metas exits{value} faults{} reads{} writes{} calls{google.meta} uses{}
+google.older exits{value} faults{} reads{} writes{} calls{google.metas,net.json} uses{}
 google.pull exits{delta,full,reset} faults{} reads{} writes{} calls{google.delta,google.full} uses{}
 google.raw exits{value} faults{} reads{} writes{} calls{net.json} uses{}
 google.raws exits{value} faults{} reads{} writes{} calls{google.raw} uses{}
 google.refresh exits{value} faults{} reads{} writes{} calls{google.client,net.json} uses{}
+google.send exits{value} faults{} reads{} writes{} calls{net.json} uses{}
 image.trust.do exits{trusted,untrusted} faults{?} reads{} writes{} calls{?,store.trust} uses{}
 imap.act exits{value} faults{} reads{} writes{} calls{imap.login,imap.places} uses{}
 imap.counts exits{value} faults{} reads{} writes{} calls{imap.login,net.shape} uses{}
+imap.find exits{value} faults{} reads{} writes{} calls{imap.login,imap.metas} uses{}
 imap.folders exits{value} faults{} reads{} writes{} calls{imap.login,net.shape} uses{}
 imap.login exits{value} faults{} reads{} writes{} calls{} uses{}
 imap.mark exits{value} faults{} reads{} writes{} calls{imap.login,imap.places} uses{}
+imap.metas exits{value} faults{} reads{} writes{} calls{net.shape,store.addresses} uses{}
+imap.older exits{value} faults{} reads{} writes{} calls{imap.login,imap.metas} uses{}
 imap.place exits{value} faults{} reads{} writes{} calls{} uses{}
 imap.places exits{value} faults{} reads{} writes{} calls{imap.place} uses{}
-imap.pull exits{full} faults{} reads{} writes{} calls{imap.login,net.shape,store.addresses} uses{}
+imap.pull exits{full} faults{} reads{} writes{} calls{imap.login,imap.metas} uses{}
 imap.raw exits{value} faults{} reads{} writes{} calls{imap.login,imap.place,net.shape} uses{}
 imap.raws exits{value} faults{} reads{} writes{} calls{imap.login,imap.place,net.shape} uses{}
 inspect.address exits{value} faults{} reads{} writes{} calls{} uses{}
+link.open.do exits{opened,refused} faults{} reads{} writes{} calls{link.remember,link.routed,link.sender,route.launch} uses{}
+link.remember exits{value} faults{?} reads{} writes{} calls{?,route.domainOf,route.put} uses{}
+link.routed exits{value} faults{} reads{} writes{} calls{route.launch,route.match,route.use} uses{}
+link.sender exits{value} faults{} reads{} writes{} calls{store.message.find} uses{}
 mail.act.do exits{done,gone,unsupported} faults{} reads{} writes{} calls{mail.actMany} uses{}
 mail.act.group exits{value} faults{} reads{} writes{} calls{auth.token,store.act,store.places,sync.actBy} uses{}
+mail.actAll.do exits{acted} faults{} reads{} writes{} calls{mail.actMany} uses{}
 mail.actMany exits{value} faults{?} reads{} writes{} calls{?,mail.act.group,mail.group,store.box} uses{}
+mail.askMore exits{value} faults{?} reads{} writes{} calls{?} uses{}
 mail.brief.do exits{brief,gone} faults{} reads{} writes{} calls{mail.owner,mail.source,render.brief,render.message,store.trusted.is} uses{}
+mail.compose exits{failed,gone,sent} faults{} reads{} writes{} calls{mail.deliver,mail.material,send.build,store.accounts,sync.queue} uses{}
+mail.deliver exits{value} faults{} reads{} writes{} calls{auth.token,send.by} uses{}
+mail.followLink exits{value} faults{?} reads{} writes{} calls{?} uses{}
 mail.group exits{value} faults{?} reads{} writes{} calls{?,mail.owner} uses{}
-mail.keepSource exits{value} faults{} reads{} writes{} calls{render.textOf,store.body.index,store.raw.keep} uses{}
+mail.keepSource exits{value} faults{} reads{} writes{} calls{render.textOf,route.arrive,store.body.index,store.chunks.keep,store.raw.keep} uses{}
+mail.linkAction exits{value} faults{} reads{} writes{} calls{mail.followLink,mail.linkMenu.show} uses{}
+mail.linkGesture exits{value} faults{} reads{mail.recipe.picking.get} writes{} calls{mail.linkAction,mail.recipe.pick} uses{}
+mail.linkMenu.choose exits{value} faults{?} reads{mail.linkMenu.get} writes{mail.linkMenu.set} calls{?} uses{}
+mail.linkMenu.hide exits{value} faults{} reads{mail.linkMenu.get} writes{mail.linkMenu.set} calls{} uses{}
+mail.linkMenu.show exits{value} faults{} reads{} writes{mail.linkMenu.set} calls{} uses{}
+mail.linkRemember.set exits{value} faults{} reads{} writes{mail.linkRemember.set} calls{} uses{}
 mail.mark.do exits{gone,marked} faults{} reads{} writes{} calls{mail.markMany} uses{}
+mail.markAll.do exits{marked} faults{} reads{} writes{} calls{mail.markMany} uses{}
 mail.markMany exits{value} faults{} reads{} writes{} calls{mail.group,mail.setUnread} uses{}
-mail.open.do exits{gone,message} faults{} reads{} writes{} calls{mail.owner,mail.setUnread,mail.source,mail.thread,render.message,store.addresses,store.alias,store.own,store.trusted.is} uses{}
+mail.material exits{value} faults{} reads{} writes{} calls{mail.replyOf,send.quote} uses{}
+mail.more.do exits{end,gone,more} faults{?} reads{} writes{} calls{?,store.boxPlaces,store.depth,store.depth.set,store.older,sync.queue} uses{}
+mail.open.do exits{gone,message} faults{} reads{} writes{} calls{mail.owner,mail.setUnread,mail.source,mail.thread,render.message,route.finds,store.addresses,store.alias,store.own,store.trusted.is} uses{}
 mail.owner exits{value} faults{} reads{} writes{} calls{mail.splitId,store.accounts,store.message.find} uses{}
 mail.peek.aim exits{value} faults{} reads{mail.peek.get} writes{mail.peek.set} calls{} uses{}
 mail.peek.hide exits{value} faults{} reads{mail.peek.get} writes{mail.peek.set} calls{} uses{}
 mail.peek.show exits{value} faults{?} reads{mail.peek.get} writes{mail.peek.set} calls{?} uses{}
-mail.pull.do exits{fresh,gone,queued} faults{} reads{} writes{} calls{store.accounts,store.box,store.box.touch,sync.queue} uses{}
+mail.pull.do exits{fresh,gone,queued} faults{} reads{} writes{} calls{store.accounts,store.box,store.box.touch,sync.findEverywhere,sync.queue} uses{}
+mail.recipe.close exits{value} faults{} reads{mail.recipe.draft.get} writes{mail.recipe.draft.set} calls{} uses{}
+mail.recipe.pick exits{value} faults{?} reads{} writes{mail.recipe.draft.set,mail.recipe.picking.set} calls{?,mail.recipe.refine} uses{}
+mail.recipe.pick.start exits{value} faults{} reads{} writes{mail.recipe.picking.set} calls{} uses{}
+mail.recipe.pick.stop exits{value} faults{} reads{mail.recipe.picking.get} writes{mail.recipe.picking.set} calls{} uses{}
+mail.recipe.pickSelection exits{value} faults{} reads{mail.recipe.picking.get} writes{} calls{mail.recipe.pick} uses{}
+mail.recipe.refine exits{value} faults{?} reads{mail.recipe.draft.get} writes{mail.recipe.draft.set} calls{?} uses{}
+mail.recipe.saveDraft exits{value} faults{?} reads{} writes{mail.recipe.draft.set} calls{?} uses{}
+mail.replyOf exits{value} faults{} reads{} writes{} calls{mail.owner,mail.source,render.readMime} uses{}
+mail.send.do exits{duplicate,failed,gone,sent} faults{} reads{} writes{} calls{mail.compose,store.send.claim,store.send.finish} uses{}
 mail.setUnread exits{value} faults{?} reads{} writes{} calls{?,store.message.flag,sync.queue} uses{}
 mail.source exits{value} faults{} reads{} writes{} calls{auth.token,mail.keepSource,store.raw.read,sync.rawBy} uses{}
 mail.splitFrom exits{value} faults{} reads{} writes{} calls{} uses{}
@@ -89,7 +126,7 @@ mail.threadPage exits{value} faults{} reads{} writes{} calls{render.brief,render
 mcp.accounts exits{value} faults{} reads{} writes{} calls{store.accounts} uses{}
 mcp.act exits{value} faults{} reads{} writes{} calls{mail.actMany} uses{}
 mcp.answer exits{value} faults{} reads{} writes{} calls{mcp.initialize,mcp.tools.answer,mcp.tools.list} uses{}
-mcp.ask exits{value} faults{} reads{} writes{} calls{mcp.accounts,mcp.folders,mcp.list,mcp.overview,mcp.read,mcp.search} uses{}
+mcp.ask exits{value} faults{} reads{} writes{} calls{mcp.accounts,mcp.folders,mcp.list,mcp.meaning,mcp.overview,mcp.read,mcp.search} uses{}
 mcp.boxFor exits{value} faults{} reads{} writes{} calls{store.newerIn} uses{}
 mcp.change exits{value} faults{} reads{} writes{} calls{mcp.act,mcp.mark,mcp.show,mcp.sync} uses{}
 mcp.filter exits{value} faults{} reads{} writes{} calls{mcp.time,store.box} uses{}
@@ -98,13 +135,14 @@ mcp.hosts exits{value} faults{} reads{} writes{} calls{} uses{}
 mcp.initialize exits{value} faults{} reads{} writes{} calls{} uses{}
 mcp.list exits{value} faults{} reads{} writes{} calls{mail.pull.do,mcp.filter,mcp.rows,mcp.zone} uses{}
 mcp.mark exits{value} faults{} reads{} writes{} calls{mail.markMany} uses{}
+mcp.meaning exits{value} faults{} reads{} writes{} calls{mcp.stamp,mcp.who,meaning.nearest,store.messages.keys} uses{}
 mcp.overview exits{value} faults{} reads{} writes{} calls{mcp.filter,mcp.stamp,mcp.who,mcp.zone,store.accounts,store.overview} uses{}
 mcp.path exits{value} faults{} reads{} writes{} calls{mail.owner,mcp.boxFor} uses{}
 mcp.read exits{value} faults{} reads{} writes{} calls{mcp.readOne} uses{}
 mcp.readOne exits{value} faults{} reads{} writes{} calls{mail.owner,mail.source,mcp.stamp,mcp.threadLines,render.brief,render.message} uses{}
 mcp.rows exits{value} faults{} reads{} writes{} calls{mcp.stamp,mcp.who,store.window} uses{}
 mcp.run exits{value} faults{} reads{} writes{} calls{mcp.ask,mcp.change} uses{}
-mcp.search exits{value} faults{} reads{} writes{} calls{mcp.filter,mcp.rows,mcp.zone} uses{}
+mcp.search exits{value} faults{} reads{} writes{} calls{mcp.filter,mcp.rows,mcp.zone,sync.findEverywhere} uses{}
 mcp.show exits{value} faults{} reads{} writes{mail.goto.set} calls{app.focus,app.window,mcp.path} uses{}
 mcp.stamp exits{value} faults{} reads{} writes{} calls{} uses{}
 mcp.sync exits{value} faults{} reads{} writes{} calls{mail.sync.do} uses{}
@@ -115,6 +153,9 @@ mcp.tools.call exits{answered,refused,unknown} faults{} reads{} writes{} calls{m
 mcp.tools.list exits{value} faults{} reads{} writes{} calls{} uses{}
 mcp.who exits{value} faults{} reads{} writes{} calls{} uses{}
 mcp.zone exits{value} faults{} reads{} writes{} calls{} uses{}
+meaning.box exits{value} faults{} reads{} writes{} calls{meaning.query,store.depth,store.messages.load,store.search.rank} uses{}
+meaning.nearest exits{found,loading,off} faults{} reads{} writes{} calls{meaning.query,store.chunks.coverage,store.chunks.nearest} uses{}
+meaning.query exits{value} faults{} reads{} writes{} calls{} uses{}
 microsoft.authUrl exits{value} faults{} reads{} writes{} calls{microsoft.client} uses{}
 microsoft.client exits{value} faults{} reads{} writes{} calls{} uses{}
 microsoft.exchange exits{value} faults{} reads{} writes{} calls{microsoft.client,net.json,oauth.who} uses{}
@@ -126,6 +167,28 @@ net.send exits{value} faults{} reads{} writes{} calls{net.once} uses{}
 net.shape exits{value} faults{} reads{} writes{} calls{} uses{}
 notify.announce exits{value} faults{} reads{} writes{} calls{} uses{}
 oauth.who exits{value} faults{} reads{} writes{} calls{} uses{}
+push.logins exits{value} faults{} reads{} writes{} calls{auth.token,store.accounts} uses{}
+push.news exits{value} faults{} reads{} writes{} calls{sync.queue} uses{}
+recipe.code exits{value} faults{} reads{} writes{} calls{recipe.pieceAfter,recipe.shapeRegex} uses{}
+recipe.draft.do exits{draft,gone} faults{} reads{} writes{} calls{recipe.labelOf,recipe.linkDraft,recipe.shapeOf,recipe.subjectCue,store.message.find,store.raw.read} uses{}
+recipe.drop.do exits{dropped,gone} faults{?} reads{} writes{} calls{?} uses{}
+recipe.finds exits{value} faults{} reads{} writes{} calls{recipe.code,recipe.for,recipe.link} uses{}
+recipe.for exits{value} faults{} reads{} writes{} calls{recipe.load,recipe.senderFits} uses{}
+recipe.import.do exits{imported} faults{?} reads{} writes{} calls{?,recipe.put} uses{}
+recipe.labelOf exits{value} faults{} reads{} writes{} calls{} uses{}
+recipe.link exits{value} faults{} reads{} writes{} calls{route.anchors} uses{}
+recipe.linkDraft exits{link} faults{} reads{} writes{} calls{} uses{}
+recipe.load exits{value} faults{} reads{} writes{} calls{} uses{}
+recipe.mailParts exits{value} faults{} reads{} writes{} calls{render.readMime,route.plain} uses{}
+recipe.pieceAfter exits{value} faults{} reads{} writes{} calls{} uses{}
+recipe.put exits{value} faults{} reads{} writes{} calls{} uses{}
+recipe.sample exits{value} faults{} reads{} writes{} calls{recipe.senderFits} uses{}
+recipe.save.do exits{saved} faults{?} reads{} writes{} calls{?,recipe.put} uses{}
+recipe.senderFits exits{value} faults{} reads{} writes{} calls{} uses{}
+recipe.shapeOf exits{value} faults{} reads{} writes{} calls{} uses{}
+recipe.shapeRegex exits{value} faults{} reads{} writes{} calls{} uses{}
+recipe.subjectCue exits{value} faults{} reads{} writes{} calls{} uses{}
+recipe.try.do exits{tried} faults{} reads{} writes{} calls{recipe.code,recipe.link,recipe.mailParts,recipe.sample} uses{}
 render.attachment exits{value} faults{} reads{} writes{} calls{render.readMime} uses{}
 render.boxOf exits{value} faults{} reads{} writes{} calls{render.sizeOf} uses{}
 render.brief exits{value} faults{} reads{} writes{} calls{render.readMime} uses{}
@@ -136,21 +199,59 @@ render.readMime exits{value} faults{} reads{} writes{} calls{net.shape} uses{}
 render.sizeOf exits{value} faults{} reads{} writes{} calls{} uses{}
 render.text exits{value} faults{} reads{} writes{} calls{} uses{}
 render.textOf exits{value} faults{} reads{} writes{} calls{render.readMime} uses{}
+route.act exits{value} faults{} reads{} writes{} calls{route.domainOf,route.finds,route.fired,route.perform,route.rulesFor,route.verified} uses{}
+route.anchors exits{value} faults{} reads{} writes{} calls{} uses{}
 route.app exits{value} faults{} reads{} writes{} calls{store.prefs.load} uses{}
+route.arrive exits{value} faults{?} reads{} writes{} calls{?,route.act,route.skipped,route.wanted,store.message.find} uses{}
 route.attachment exits{value} faults{} reads{} writes{} calls{route.serveAttachment} uses{}
 route.cid exits{value} faults{} reads{} writes{} calls{route.serveAttachment} uses{}
+route.codeIn exits{value} faults{} reads{} writes{} calls{route.codeNear} uses{}
+route.codeNear exits{value} faults{} reads{} writes{} calls{} uses{}
+route.copyFound exits{value} faults{} reads{} writes{} calls{route.use} uses{}
+route.domainOf exits{value} faults{} reads{} writes{} calls{} uses{}
+route.drop exits{value} faults{} reads{} writes{} calls{} uses{}
+route.drop.do exits{dropped,gone} faults{?} reads{} writes{} calls{?,route.drop} uses{}
 route.face exits{value} faults{} reads{} writes{} calls{face.draw,face.icon,face.sites} uses{}
+route.finds exits{value} faults{} reads{} writes{} calls{recipe.finds,recipe.mailParts,route.codeIn,route.domainOf,route.signinIn} uses{}
+route.fired exits{value} faults{} reads{} writes{} calls{} uses{}
+route.fit exits{value} faults{} reads{} writes{} calls{} uses{}
 route.fontFile exits{value} faults{} reads{} writes{} calls{} uses{}
 route.fontPreview exits{value} faults{} reads{} writes{} calls{font.faceCss} uses{}
+route.head exits{value} faults{} reads{} writes{} calls{} uses{}
 route.image exits{value} faults{} reads{} writes{} calls{render.proxyLink} uses{}
+route.launch exits{value} faults{} reads{} writes{} calls{route.targets} uses{}
+route.load exits{value} faults{} reads{} writes{} calls{} uses{}
+route.match exits{code,link,signin,value} faults{} reads{} writes{} calls{route.domainOf,route.fit,route.load} uses{}
 route.mcp exits{value} faults{} reads{} writes{} calls{mcp.answer,mcp.hosts} uses{}
 route.mcp.get exits{value} faults{} reads{} writes{} calls{} uses{}
 route.notice exits{value} faults{} reads{} writes{} calls{} uses{}
 route.oauthCallback exits{value} faults{} reads{} writes{} calls{auth.finish,route.notice,store.account.save,sync.queue} uses{}
 route.oauthStart exits{value} faults{} reads{} writes{} calls{auth.begin,route.notice} uses{}
+route.openFound exits{value} faults{} reads{} writes{} calls{route.launch,route.targetName,route.use} uses{}
+route.perform exits{value} faults{} reads{} writes{} calls{route.copyFound,route.openFound} uses{}
+route.plain exits{value} faults{} reads{} writes{} calls{} uses{}
+route.profiles.chromium exits{value} faults{} reads{} writes{} calls{} uses{}
+route.profiles.firefox exits{value} faults{} reads{} writes{} calls{} uses{}
+route.put exits{value} faults{} reads{} writes{} calls{} uses{}
 route.root exits{value} faults{} reads{} writes{} calls{route.oauthCallback} uses{}
+route.rulesFor exits{value} faults{} reads{} writes{} calls{route.match,route.signinRule} uses{}
 route.serveAttachment exits{value} faults{} reads{} writes{} calls{mail.source,mail.splitId,render.attachment,store.accounts} uses{}
+route.set.do exits{refused,set} faults{?} reads{} writes{} calls{?,route.put} uses{}
+route.signinIn exits{value} faults{} reads{} writes{} calls{route.anchors} uses{}
+route.signinRule exits{value} faults{} reads{} writes{} calls{route.match} uses{}
+route.skipped exits{value} faults{} reads{} writes{} calls{} uses{}
+route.targetName exits{value} faults{} reads{} writes{} calls{route.targets} uses{}
+route.targets exits{value} faults{?} reads{} writes{} calls{?} uses{}
+route.targets.load exits{value} faults{} reads{} writes{} calls{route.targets} uses{}
 route.themeSheet exits{value} faults{} reads{font.css.get,theme.css.get} writes{} calls{} uses{}
+route.use exits{value} faults{} reads{} writes{} calls{} uses{}
+route.verified exits{value} faults{} reads{} writes{} calls{route.head} uses{}
+route.wanted exits{value} faults{} reads{} writes{} calls{route.domainOf,route.fit,route.load} uses{}
+send.build exits{value} faults{} reads{} writes{} calls{} uses{}
+send.by exits{value} faults{} reads{} writes{} calls{google.send} uses{}
+send.name exits{value} faults{} reads{} writes{} calls{} uses{}
+send.quote exits{value} faults{} reads{} writes{} calls{send.quoteHead} uses{}
+send.quoteHead exits{value} faults{} reads{} writes{} calls{send.name} uses{}
 store.account.drop exits{gone,removed} faults{} reads{} writes{} calls{} uses{}
 store.account.save exits{value} faults{} reads{} writes{} calls{} uses{}
 store.account.synced exits{value} faults{} reads{} writes{} calls{} uses{}
@@ -163,19 +264,32 @@ store.apply exits{value} faults{} reads{} writes{} calls{store.fold} uses{}
 store.body.index exits{value} faults{} reads{} writes{} calls{store.fold} uses{}
 store.box exits{value} faults{} reads{} writes{} calls{} uses{}
 store.box.touch exits{value} faults{} reads{} writes{} calls{} uses{}
+store.boxPlaces exits{value} faults{} reads{} writes{} calls{store.accounts,store.box} uses{}
 store.boxes.watched exits{value} faults{} reads{} writes{} calls{} uses{}
-store.filterParams exits{value} faults{} reads{} writes{} calls{store.match,store.placeParams} uses{}
+store.chunks.coverage exits{value} faults{} reads{} writes{} calls{} uses{}
+store.chunks.keep exits{value} faults{} reads{} writes{} calls{} uses{}
+store.chunks.nearest exits{value} faults{} reads{} writes{} calls{} uses{}
+store.chunks.pending exits{value} faults{} reads{} writes{} calls{} uses{}
+store.chunks.unchunked exits{value} faults{} reads{} writes{} calls{} uses{}
+store.chunks.vectors exits{value} faults{} reads{} writes{} calls{} uses{}
+store.depth exits{value} faults{} reads{} writes{} calls{} uses{}
+store.depth.set exits{value} faults{} reads{} writes{} calls{} uses{}
+store.filterParams exits{value} faults{} reads{} writes{} calls{store.match,store.placeParams,store.searchKey} uses{}
 store.fold exits{value} faults{} reads{} writes{} calls{} uses{}
 store.folders.counts exits{value} faults{} reads{} writes{} calls{} uses{}
 store.folders.load exits{value} faults{} reads{} writes{} calls{} uses{}
 store.folders.save exits{value} faults{} reads{} writes{} calls{} uses{}
+store.hits.keep exits{value} faults{} reads{} writes{} calls{store.apply} uses{}
 store.match exits{value} faults{} reads{} writes{} calls{store.fold} uses{}
 store.message.find exits{value} faults{} reads{} writes{} calls{} uses{}
 store.message.flag exits{value} faults{} reads{} writes{} calls{} uses{}
-store.messages.load exits{value} faults{} reads{} writes{} calls{store.box,store.rows,store.search} uses{}
+store.messages.keys exits{value} faults{} reads{} writes{} calls{store.rows} uses{}
+store.messages.load exits{value} faults{} reads{} writes{} calls{store.box,store.rows} uses{}
 store.newerIn exits{value} faults{} reads{} writes{} calls{} uses{}
+store.older exits{value} faults{} reads{} writes{} calls{} uses{}
 store.overview exits{value} faults{} reads{} writes{} calls{store.filterParams} uses{}
 store.own exits{value} faults{} reads{} writes{} calls{} uses{}
+store.pages.load exits{value} faults{} reads{} writes{} calls{store.boxPlaces,store.depth} uses{}
 store.placeParams exits{value} faults{} reads{} writes{} calls{} uses{}
 store.places exits{value} faults{} reads{} writes{} calls{} uses{}
 store.pref.set exits{value} faults{} reads{} writes{} calls{} uses{}
@@ -184,7 +298,12 @@ store.raw.keep exits{value} faults{} reads{} writes{} calls{} uses{}
 store.raw.read exits{value} faults{} reads{} writes{} calls{} uses{}
 store.raws.missing exits{value} faults{} reads{} writes{} calls{} uses{}
 store.rows exits{value} faults{} reads{} writes{} calls{store.alias,store.own} uses{}
-store.search exits{value} faults{} reads{} writes{} calls{store.match} uses{}
+store.search.note exits{value} faults{} reads{} writes{} calls{} uses{}
+store.search.rank exits{value} faults{} reads{} writes{} calls{store.chunks.nearest,store.match,store.rows,store.searchKey} uses{}
+store.searchKey exits{value} faults{} reads{} writes{} calls{} uses{}
+store.searches.load exits{value} faults{} reads{} writes{} calls{store.searchKey} uses{}
+store.send.claim exits{value} faults{} reads{} writes{} calls{} uses{}
+store.send.finish exits{value} faults{} reads{} writes{} calls{} uses{}
 store.thread exits{value} faults{} reads{} writes{} calls{} uses{}
 store.trust exits{trusted,untrusted} faults{} reads{} writes{} calls{} uses{}
 store.trusted.is exits{value} faults{} reads{} writes{} calls{} uses{}
@@ -192,25 +311,36 @@ store.trusted.load exits{value} faults{} reads{} writes{} calls{} uses{}
 store.window exits{value} faults{} reads{} writes{} calls{store.filterParams,store.rows} uses{}
 sync.account exits{value} faults{} reads{} writes{} calls{auth.token,store.folders.save,sync.foldersBy,sync.keep,sync.pullBy} uses{}
 sync.actBy exits{value} faults{} reads{} writes{} calls{google.act,imap.act} uses{}
-sync.ahead exits{value} faults{?} reads{} writes{} calls{?,store.accounts,sync.prefetch.account} uses{}
-sync.all exits{value} faults{} reads{} writes{} calls{store.accounts,store.boxes.watched,sync.queue} uses{}
+sync.ahead exits{value} faults{?} reads{} writes{} calls{?,store.accounts,sync.prefetch.account,sync.queueIndex} uses{}
+sync.all exits{value} faults{} reads{} writes{} calls{store.accounts,store.boxes.watched,sync.queue,sync.queueIndex} uses{}
 sync.box exits{value} faults{} reads{} writes{} calls{auth.token,store.accounts,store.apply,store.box.touch,sync.folderPullBy} uses{}
 sync.countLater exits{value} faults{?} reads{} writes{} calls{?,auth.token,store.accounts,sync.counts} uses{}
 sync.counts exits{value} faults{} reads{} writes{} calls{store.folders.counts,store.folders.load,sync.countsBy} uses{}
 sync.countsBy exits{value} faults{} reads{} writes{} calls{google.counts,imap.counts} uses{}
+sync.find exits{value} faults{?} reads{} writes{} calls{?,store.accounts,store.hits.keep,store.search.note,sync.findAt} uses{}
+sync.findAt exits{value} faults{} reads{} writes{} calls{auth.token,store.places,sync.findBy} uses{}
+sync.findBy exits{value} faults{} reads{} writes{} calls{google.find,imap.find} uses{}
+sync.findEverywhere exits{value} faults{?} reads{} writes{} calls{?,store.accounts,store.search.note,store.searchKey,store.searches.load,sync.queue} uses{}
 sync.folderPullBy exits{value} faults{} reads{} writes{} calls{google.folderPull,imap.pull} uses{}
 sync.foldersBy exits{value} faults{} reads{} writes{} calls{google.folders,imap.folders} uses{}
 sync.inbox exits{value} faults{?} reads{} writes{} calls{?,notify.announce,store.account.synced,store.accounts,sync.account,sync.outcome,sync.queue} uses{}
-sync.job exits{value} faults{?} reads{mail.syncing.get} writes{mail.syncing.set} calls{?,sync.ahead,sync.box,sync.countLater,sync.inbox,sync.markRemote} uses{}
+sync.index exits{value} faults{} reads{} writes{} calls{render.textOf,store.chunks.keep,store.chunks.pending,store.chunks.unchunked,store.chunks.vectors,sync.queueIndex} uses{}
+sync.job exits{value} faults{} reads{mail.syncing.get} writes{mail.syncing.set} calls{sync.index,sync.task} uses{}
 sync.keep exits{value} faults{} reads{} writes{} calls{store.apply} uses{}
 sync.markBy exits{value} faults{} reads{} writes{} calls{google.mark,imap.mark} uses{}
 sync.markRemote exits{value} faults{?} reads{} writes{} calls{?,auth.token,store.accounts,store.message.flag,sync.markBy} uses{}
+sync.older exits{value} faults{?} reads{} writes{} calls{?,store.older,sync.older.pull} uses{}
+sync.older.pull exits{value} faults{} reads{} writes{} calls{auth.token,store.accounts,store.apply,store.boxPlaces,sync.olderBy} uses{}
+sync.olderBy exits{value} faults{} reads{} writes{} calls{google.older,imap.older} uses{}
 sync.outcome exits{value} faults{} reads{} writes{} calls{} uses{}
 sync.prefetch.account exits{value} faults{} reads{} writes{} calls{auth.token,mail.keepSource,store.raws.missing,sync.rawsBy} uses{}
 sync.pullBy exits{delta,full,reset} faults{} reads{} writes{} calls{google.pull,imap.pull} uses{}
 sync.queue exits{value} faults{} reads{} writes{} calls{store.accounts} uses{}
+sync.queueIndex exits{value} faults{} reads{} writes{} calls{} uses{}
+sync.quick exits{value} faults{} reads{} writes{} calls{store.accounts,sync.queue} uses{}
 sync.rawBy exits{value} faults{} reads{} writes{} calls{google.raw,imap.raw} uses{}
 sync.rawsBy exits{value} faults{} reads{} writes{} calls{google.raws,imap.raws} uses{}
+sync.task exits{value} faults{?} reads{} writes{} calls{?,sync.ahead,sync.box,sync.countLater,sync.find,sync.inbox,sync.markRemote,sync.older} uses{}
 theme.choose.do exits{chosen,unknown} faults{} reads{} writes{theme.choice.set} calls{theme.refresh,theme.sheet.load} uses{}
 theme.colors exits{value} faults{} reads{} writes{} calls{theme.toml} uses{}
 theme.desktop exits{value} faults{} reads{} writes{} calls{theme.shape,theme.sheet} uses{}
@@ -222,7 +352,12 @@ theme.sheet exits{value} faults{} reads{} writes{} calls{theme.colors} uses{}
 theme.sheet.load exits{value} faults{} reads{} writes{} calls{theme.fileOf,theme.shape,theme.sheet} uses{}
 theme.swatch exits{value} faults{} reads{} writes{} calls{theme.colors,theme.shape,theme.sheet} uses{}
 theme.toml exits{value} faults{} reads{} writes{} calls{} uses{}
+ui.arm exits{value} faults{} reads{} writes{ui.armed.set} calls{} uses{}
+ui.beginSend exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{}
+ui.closeDraft exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{}
+ui.editDraft exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{}
 ui.editFolders exits{value} faults{} reads{ui.foldersEdited.get} writes{ui.foldersEdited.set} calls{} uses{}
+ui.endSend exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{}
 ui.flipRail exits{value} faults{} reads{ui.railOpen.get} writes{ui.railOpen.set} calls{} uses{}
 ui.flipWide exits{value} faults{} reads{ui.wide.get} writes{ui.wide.set} calls{} uses{}
 ui.leave exits{value} faults{} reads{} writes{} calls{} uses{}
@@ -232,6 +367,7 @@ ui.saveLayout exits{value} faults{} reads{} writes{ui.layout.set} calls{} uses{}
 ui.saveOrder exits{value} faults{} reads{ui.accountOrder.get} writes{} calls{} uses{}
 ui.setGrouping exits{value} faults{} reads{} writes{ui.grouping.set} calls{} uses{}
 ui.setStacked exits{value} faults{} reads{} writes{ui.stacked.set} calls{} uses{}
+ui.startDraft exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{}
 ui.toggleAccount exits{value} faults{} reads{ui.shutAccounts.get} writes{ui.shutAccounts.set} calls{} uses{}
 ui.toggleRail exits{value} faults{?} reads{ui.railOpen.get} writes{} calls{?,ui.flipRail} uses{}
 ui.toggleWide exits{value} faults{?} reads{ui.wide.get} writes{} calls{?,ui.flipWide} uses{}
@@ -243,20 +379,28 @@ view src/mail/accounts.tsx#Background reads{?} runs{?}
 view src/mail/accounts.tsx#FolderChoices reads{?,ui.accountOrder.get} runs{}
 view src/mail/accounts.tsx#Fonts reads{?} runs{?,ui.tryLook}
 view src/mail/accounts.tsx#Gallery reads{} runs{ui.tryLook}
-view src/mail/accounts.tsx#GroupBy reads{ui.grouping.get} runs{ui.setGrouping,ui.tryLook}
+view src/mail/accounts.tsx#GroupBy reads{?,ui.grouping.get} runs{ui.setGrouping,ui.tryLook}
 view src/mail/accounts.tsx#Stacking reads{ui.stacked.get} runs{ui.setStacked,ui.tryLook}
 view src/mail/accounts.tsx#Trusted reads{?} runs{?}
+view src/mail/editor.tsx#Editor reads{} runs{ui.editDraft}
 view src/mail/inbox.tsx#AccountBoxes reads{?,ui.foldersEdited.get,ui.shutAccounts.get} runs{}
 view src/mail/inbox.tsx#AccountFolders reads{} runs{ui.editFolders}
 view src/mail/inbox.tsx#AccountHead reads{} runs{ui.toggleAccount}
+view src/mail/inbox.tsx#ActAll reads{} runs{?}
 view src/mail/inbox.tsx#Box reads{?,ui.grouping.get,ui.stacked.get} runs{}
 view src/mail/inbox.tsx#BoxTitle reads{?} runs{}
+view src/mail/inbox.tsx#Compose reads{} runs{ui.startDraft}
+view src/mail/inbox.tsx#Empty reads{?} runs{}
 view src/mail/inbox.tsx#FolderName reads{?} runs{}
 view src/mail/inbox.tsx#FolderPicker reads{} runs{ui.editFolders}
 view src/mail/inbox.tsx#FolderSwitch reads{} runs{?}
+view src/mail/inbox.tsx#GroupHead reads{ui.armed.get} runs{ui.arm}
+view src/mail/inbox.tsx#ListEnd reads{?} runs{?}
+view src/mail/inbox.tsx#MarkAll reads{} runs{?}
 view src/mail/inbox.tsx#Peek reads{mail.peek.get} runs{}
 view src/mail/inbox.tsx#Rail reads{?,ui.accountOrder.get,ui.railOpen.get} runs{ui.toggleRail}
-view src/mail/inbox.tsx#SyncState reads{?} runs{}
+view src/mail/inbox.tsx#Servers reads{?} runs{}
+view src/mail/inbox.tsx#SyncState reads{?} runs{?}
 view src/mail/inbox.tsx#When reads{?} runs{}
 view src/mail/look.tsx#Look reads{?,ui.look.get} runs{}
 view src/mail/look.tsx#LookList reads{?,ui.grouping.get,ui.stacked.get} runs{}
@@ -264,24 +408,45 @@ view src/mail/palette.tsx#Palette reads{ui.paletteOpen.get,ui.paletteQuery.get} 
 view src/mail/palette.tsx#Pick reads{} runs{?,ui.openPalette,ui.toggleRail}
 view src/mail/palette.tsx#Picks reads{?,ui.paletteAt.get} runs{}
 view src/mail/reader.tsx#ActButton reads{} runs{?}
+view src/mail/reader.tsx#Answer reads{?} runs{ui.startDraft}
+view src/mail/reader.tsx#Composer reads{ui.draft.get} runs{}
+view src/mail/reader.tsx#DraftFields reads{} runs{ui.editDraft}
+view src/mail/reader.tsx#DraftFoot reads{} runs{ui.closeDraft}
+view src/mail/reader.tsx#DraftForm reads{} runs{compose.send}
+view src/mail/reader.tsx#DraftFrom reads{?} runs{ui.editDraft}
 view src/mail/reader.tsx#File reads{} runs{ui.leave}
 view src/mail/reader.tsx#Message reads{?} runs{}
 view src/mail/reader.tsx#MoveTo reads{?} runs{?}
+view src/mail/reader.tsx#NewMail reads{ui.draft.get} runs{}
+view src/mail/reader.tsx#QuoteSwitch reads{} runs{ui.editDraft}
 view src/mail/reader.tsx#Tools reads{} runs{?}
 view src/mail/reader.tsx#Trust reads{} runs{?}
 view src/mail/reader.tsx#Wide reads{ui.wide.get} runs{ui.toggleWide}
+view src/mail/route.tsx#AddRule reads{} runs{?}
+view src/mail/route.tsx#CodeFind reads{?} runs{?}
+view src/mail/route.tsx#Finds reads{mail.recipe.picking.get} runs{mail.recipe.pick.stop}
+view src/mail/route.tsx#ImportRecipes reads{} runs{?}
+view src/mail/route.tsx#LinkMenu reads{?,mail.linkMenu.get,mail.linkRemember.get} runs{mail.linkMenu.choose,mail.linkMenu.hide,mail.linkRemember.set}
+view src/mail/route.tsx#RecipeEditor reads{mail.recipe.draft.get} runs{mail.recipe.close,mail.recipe.refine,mail.recipe.saveDraft}
+view src/mail/route.tsx#Recipes reads{?} runs{?}
+view src/mail/route.tsx#Routing reads{?} runs{?}
+view src/mail/route.tsx#SigninFind reads{?} runs{?}
+view src/mail/route.tsx#Teach reads{mail.recipe.picking.get} runs{mail.recipe.pick.start,mail.recipe.pick.stop}
 view src/routes.tsx#App reads{ui.wide.get} runs{}
 view src/theme/theme-style.tsx#ThemeStyle reads{?} runs{}
 view src/ui/panes.tsx#Grip reads{ui.layout.get} runs{ui.saveLayout}
 view src/ui/panes.tsx#PaneSizes reads{ui.layout.get} runs{}
-hook drag#start reads{?} writes{?} runs{ui.saveLayout} wraps{} uses{}
+hook drag#start reads{?} writes{?} runs{ui.saveLayout,ui.toggleRail} wraps{} uses{}
 hook follow#start reads{?} writes{?} runs{} wraps{} uses{}
 hook font.server#start reads{} writes{font.choice.set} runs{font.choose.do} wraps{} uses{}
 hook inspect#start reads{} writes{} runs{inspect.address} wraps{} uses{}
 hook keys#start reads{} writes{} runs{ui.openPalette,ui.toggleRail} wraps{} uses{}
-hook mail.server#start reads{} writes{} runs{sync.all} wraps{} uses{}
+hook links#start reads{} writes{} runs{mail.linkGesture,mail.recipe.pickSelection} wraps{} uses{}
+hook mail.server#start reads{} writes{} runs{sync.all,sync.quick} wraps{} uses{}
 hook mail.warm#start reads{} writes{} runs{} wraps{} uses{mail.held}
+hook paging#start reads{} writes{} runs{mail.askMore} wraps{} uses{}
 hook peek#start reads{} writes{} runs{mail.peek.aim,mail.peek.hide,mail.peek.show} wraps{} uses{}
+hook pusher#start reads{} writes{} runs{push.logins,push.news} wraps{} uses{}
 hook reorder#start reads{} writes{} runs{ui.moveAccount,ui.saveOrder} wraps{} uses{}
 hook theme.server#start reads{} writes{theme.choice.set} runs{theme.refresh} wraps{} uses{}
 hook throttle#close reads{throttle.drainer.get} writes{} runs{?} wraps{} uses{}

@@ -2,15 +2,17 @@ import { useData, useRun } from "@tinkered/react";
 import type { ReactNode } from "react";
 
 import { type Swatch, themeApi, themeBoard } from "@/theme/contract";
-import { type Grouping, groupings, ui } from "@/ui";
+import { type GroupChoice, groupings, ui } from "@/ui";
 import { Go } from "@/ui/go";
+import { groups } from "@/ui/group";
 import { GroupIcon, PlusIcon, StackIcon, SwatchIcon, TrashIcon, TypeIcon } from "@/ui/icons";
 
 import { type Account, mailApi, mailBoard } from "./contract";
 import { FolderSwitch, When } from "./inbox";
 import { Look } from "./look";
+import { Routing } from "./route";
 
-export const tabs = ["accounts", "folders", "appearance", "privacy"] as const;
+export const tabs = ["accounts", "folders", "routing", "appearance", "privacy"] as const;
 
 export type Tab = (typeof tabs)[number];
 
@@ -21,6 +23,7 @@ export type Part = (typeof parts)[number];
 const tabNames: Record<Tab, string> = {
   accounts: "Accounts",
   folders: "Folders",
+  routing: "Routing",
   appearance: "Appearance",
   privacy: "Privacy",
 };
@@ -75,6 +78,8 @@ function TabBody({ tab, part }: { tab: Tab; part: Part }) {
       );
     case "folders":
       return <FolderChoices />;
+    case "routing":
+      return <Routing />;
     case "appearance":
       return <Customize part={part} />;
     case "privacy":
@@ -155,7 +160,7 @@ function Accounts() {
   );
 }
 
-const groupNames: Record<Grouping, { name: string; note: string }> = {
+const groupNames: Record<GroupChoice, { name: string; note: string }> = {
   day: { name: "By day", note: "Today, Yesterday, weekdays, then months" },
   week: { name: "By week", note: "This week, Last week, Week of…" },
   month: { name: "By month", note: "This month, then each month" },
@@ -163,7 +168,7 @@ const groupNames: Record<Grouping, { name: string; note: string }> = {
   off: { name: "None", note: "One plain list" },
 };
 
-const groupHeads: Record<Grouping, readonly number[]> = {
+const groupHeads: Record<GroupChoice, readonly number[]> = {
   day: [0, 2, 4],
   week: [0, 3],
   month: [0],
@@ -207,6 +212,7 @@ function Tile({
   name,
   note,
   on,
+  rank,
   disabled,
   face,
   onTry,
@@ -218,6 +224,7 @@ function Tile({
   name: string;
   note?: string;
   on: boolean;
+  rank?: number;
   disabled?: boolean;
   face?: string;
   onTry: () => void;
@@ -232,6 +239,7 @@ function Tile({
         aria-selected={on}
         data-ui="choose"
         className={on ? "pick-row on" : "pick-row"}
+        data-rank={rank}
         title={note}
         disabled={disabled}
         onPointerEnter={onTry}
@@ -245,7 +253,7 @@ function Tile({
   );
 }
 
-function GroupArt({ by }: { by: Grouping }) {
+function GroupArt({ by }: { by: GroupChoice }) {
   const heads = groupHeads[by];
   const rows = [0, 1, 2, 3, 4, 5];
 
@@ -303,11 +311,12 @@ function StackArt({ on }: { on: boolean }) {
 
 function GroupBy() {
   const by = useData(ui.grouping);
+  const { regroup } = useData(groups);
   const set = useRun(ui.setGrouping);
   const tryLook = useRun(ui.tryLook);
 
   return (
-    <Gallery name="Grouping" label="Group the mail list" id="grouping">
+    <Gallery name="Grouping" label="Group the mail list, in the order picked" id="grouping">
       {groupings.map((g) => (
         <Tile
           key={g}
@@ -315,9 +324,10 @@ function GroupBy() {
           item={g}
           name={groupNames[g].name}
           note={groupNames[g].note}
-          on={by === g}
-          onTry={() => tryLook.run({ input: { group: g } })}
-          onPick={() => set.run({ input: { by: g } })}
+          on={g === "off" ? by.length === 0 : by.includes(g)}
+          rank={g !== "off" && by.length > 1 && by.includes(g) ? by.indexOf(g) + 1 : undefined}
+          onTry={() => tryLook.run({ input: { group: regroup(by, g).join(",") || "off" } })}
+          onPick={() => set.run({ input: { by: [...regroup(by, g)] } })}
         >
           <GroupArt by={g} />
         </Tile>

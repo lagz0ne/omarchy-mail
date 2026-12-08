@@ -1,6 +1,6 @@
 import { resource } from "@tinkered/core";
 
-import type { Grouping } from "./index";
+import type { GroupLevel } from "./index";
 
 const day = 86_400_000;
 
@@ -22,7 +22,7 @@ export const dates = resource({
       year: "numeric",
     });
 
-    const ladders: Record<Grouping, readonly (readonly [number, string])[]> = {
+    const ladders: Record<GroupLevel, readonly (readonly [number, string])[]> = {
       day: [
         [today, "Today"],
         [today - day, "Yesterday"],
@@ -36,14 +36,12 @@ export const dates = resource({
       ],
       month: [[month, "This month"]],
       sender: [[-Infinity, ""]],
-      off: [[-Infinity, ""]],
     };
-    const tails: Record<Grouping, string> = {
+    const tails: Record<GroupLevel, string> = {
       day: "{month}",
       week: "{week}",
       month: "{month}",
       sender: "",
-      off: "",
     };
 
     return {
@@ -52,7 +50,7 @@ export const dates = resource({
       year: new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }),
       today: now.toDateString(),
       thisYear: now.getFullYear(),
-      group: (at: number, by: Grouping): string => {
+      group: (at: number, by: GroupLevel): string => {
         const label = ladders[by].find(([from]) => at >= from)?.[1] ?? tails[by];
         if (!label.startsWith("{")) return label;
 

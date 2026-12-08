@@ -287,3 +287,69 @@ export function SlidersIcon() {
     </Icon>
   );
 }
+
+export function ReplyIcon() {
+  return (
+    <Icon>
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    </Icon>
+  );
+}
+
+export function ReplyAllIcon() {
+  return (
+    <Icon>
+      <path d="M12 14 7 9l5-5" />
+      <path d="M7 14 2 9l5-5" />
+      <path d="M7 9h8.5a5.5 5.5 0 0 1 0 11H13" />
+    </Icon>
+  );
+}
+
+export function ForwardIcon() {
+  return (
+    <Icon>
+      <path d="m15 14 5-5-5-5" />
+      <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+    </Icon>
+  );
+}
+
+export function PenIcon() {
+  return (
+    <Icon>
+      <path d="M12 20h9" />
+      <path d="M16.4 3.6a2 2 0 0 1 2.9 2.9L7.5 18.3 3.5 19.5l1.2-4z" />
+    </Icon>
+  );
+}
+
+export function CopyIcon() {
+  return (
+    <Icon size={12}>
+      <rect x="9" y="9" width="12" height="12" rx="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </Icon>
+  );
+}
+
+export function OutIcon() {
+  return (
+    <Icon size={12}>
+      <path d="M15 3h6v6" />
+      <path d="M10 14 21 3" />
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    </Icon>
+  );
+}
+
+export function WandIcon() {
+  return (
+    <Icon>
+      <path d="m15 4 1.5-1.5M20 9l1.5-1.5M18 5.5 19.5 4M3 21l11-11" />
+      <path d="m12.5 8.5 3 3" />
+      <path d="M17 13h2M11 3v2" />
+    </Icon>
+  );
+}

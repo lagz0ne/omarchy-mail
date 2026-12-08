@@ -94,6 +94,96 @@ export const prefs = data({
   key: (p) => ({ key: p.key }),
 });
 
+export const searches = data({
+  label: "mail.searches",
+  mode: "keyed",
+  parse: z.object({
+    q: z.string(),
+    account: z.string(),
+    state: z.enum(["searching", "done", "failed"]),
+    found: z.number(),
+    at: z.number(),
+  }),
+  key: (s) => ({ q: s.q, account: s.account }),
+});
+
+export const pages = data({
+  label: "mail.pages",
+  mode: "keyed",
+  parse: z.object({
+    box: z.string(),
+    depth: z.number(),
+    state: z.enum(["idle", "fetching", "end"]),
+  }),
+  key: (p) => ({ box: p.box }),
+});
+
+export const routeKind = z.enum(["link", "signin", "code"]);
+
+export type RouteKind = z.infer<typeof routeKind>;
+
+const targetRow = z.object({
+  id: z.string(),
+  browser: z.string(),
+  profile: z.string(),
+  email: z.string(),
+});
+
+export type Target = z.infer<typeof targetRow>;
+
+export const targets = data({
+  label: "mail.targets",
+  mode: "keyed",
+  parse: targetRow,
+  key: (t) => ({ id: t.id }),
+});
+
+const routeRow = z.object({
+  id: z.string(),
+  kind: routeKind,
+  who: z.string(),
+  host: z.string(),
+  target: z.string(),
+  at: z.number(),
+  used: z.number(),
+  hits: z.number(),
+});
+
+export type Route = z.infer<typeof routeRow>;
+
+export const routes = data({
+  label: "mail.routes",
+  mode: "keyed",
+  parse: routeRow,
+  key: (r) => ({ id: r.id }),
+});
+
+export const recipeShape = z.object({
+  id: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .regex(/^[\w.-]+$/),
+  name: z.string().trim().min(1).max(80),
+  kind: z.enum(["code", "link", "none"]),
+  from: z.array(z.string().trim().toLowerCase().min(1)).min(1).max(20),
+  subject: z.string().trim().max(120).default(""),
+  host: z.array(z.string().trim().toLowerCase().min(1)).max(20).default([]),
+  text: z.string().trim().max(80).default(""),
+  after: z.string().trim().max(80).default(""),
+  pattern: z.string().max(200).default(""),
+});
+
+export type Recipe = z.infer<typeof recipeShape>;
+
+export const recipes = data({
+  label: "mail.recipes",
+  mode: "keyed",
+  parse: recipeShape.extend({ source: z.enum(["builtin", "mine"]), at: z.number() }),
+  key: (r) => ({ id: r.id }),
+});
+
 export const syncing = data({ label: "mail.syncing", initial: { busy: false, at: 0 } });
 
 export const goto = data({ label: "mail.goto", initial: { to: "", at: 0 } });
@@ -102,9 +192,14 @@ export const mailBoard = remoteData({
   accounts,
   messages,
   folders,
+  searches,
+  pages,
   syncing,
   trusted,
   prefs,
+  targets,
+  routes,
+  recipes,
   goto,
 });
 
@@ -121,6 +216,15 @@ const actAnswer = z.discriminatedUnion("kind", [
 ]);
 
 export type ActAnswer = z.infer<typeof actAnswer>;
+
+export const sendAnswer = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("sent") }),
+  z.object({ kind: z.literal("duplicate") }),
+  z.object({ kind: z.literal("failed"), error: z.string() }),
+  gone,
+]);
+
+export type SendAnswer = z.infer<typeof sendAnswer>;
 
 const attachment = z.object({
   part: z.number(),
@@ -148,6 +252,16 @@ const threadItem = z.object({
 
 export type ThreadItem = z.infer<typeof threadItem>;
 
+export const finds = z.object({
+  who: z.string(),
+  code: z.string(),
+  codeBy: z.string(),
+  link: z.object({ url: z.string(), host: z.string(), text: z.string() }).nullable(),
+  linkBy: z.string(),
+});
+
+export type Finds = z.infer<typeof finds>;
+
 const opened = z.object({
   kind: z.literal("message"),
   id: z.string(),
@@ -164,6 +278,7 @@ const opened = z.object({
   alias: z.string(),
   attachments: z.array(attachment),
   thread: z.array(threadItem),
+  finds,
 });
 
 export type Opened = z.infer<typeof opened>;
@@ -191,6 +306,34 @@ export const mailApi = rpc({
   "mail.mark": {
     input: z.object({ id: z.string(), unread: z.boolean() }),
     output: z.discriminatedUnion("kind", [z.object({ kind: z.literal("marked") }), gone]),
+  },
+  "mail.more": {
+    input: z.object({ box: z.string() }),
+    output: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("more"), depth: z.number(), asked: z.number() }),
+      z.object({ kind: z.literal("end"), depth: z.number() }),
+      gone,
+    ]),
+  },
+  "mail.markAll": {
+    input: z.object({ ids: z.array(z.string()).min(1).max(1000), unread: z.boolean() }),
+    output: z.object({ kind: z.literal("marked"), marked: z.number(), gone: z.number() }),
+  },
+  "mail.actAll": {
+    input: z.object({
+      ids: z.array(z.string()).min(1).max(1000),
+      box: z.string(),
+      action: mailAction,
+      to: z.string().optional(),
+    }),
+    output: z.object({
+      kind: z.literal("acted"),
+      action: mailAction,
+      done: z.number(),
+      unsupported: z.number(),
+      gone: z.number(),
+      failed: z.number(),
+    }),
   },
   "mail.act": {
     input: z.object({
@@ -224,6 +367,21 @@ export const mailApi = rpc({
     input: z.object({ on: z.boolean() }),
     output: z.object({ on: z.boolean() }),
   },
+  "mail.send": {
+    input: z.object({
+      account: z.string(),
+      to: z.array(z.string().min(3)).min(1),
+      cc: z.array(z.string().min(3)),
+      subject: z.string(),
+      text: z.string(),
+      html: z.string(),
+      mode: z.enum(["reply", "all", "forward", "new"]),
+      quote: z.boolean(),
+      reply: z.string(),
+      key: z.string().min(8),
+    }),
+    output: sendAnswer,
+  },
   "folder.show": {
     input: z.object({ account: z.string(), id: z.string(), on: z.boolean() }),
     output: z.discriminatedUnion("kind", [
@@ -231,6 +389,81 @@ export const mailApi = rpc({
       z.object({ kind: z.literal("fixed") }),
       gone,
     ]),
+  },
+  "link.open": {
+    input: z.object({
+      url: z.string().min(1),
+      id: z.string(),
+      target: z.string().optional(),
+      remember: z.enum(["none", "host", "sender"]).default("none"),
+    }),
+    output: z.discriminatedUnion("kind", [
+      z.object({
+        kind: z.literal("opened"),
+        target: z.string(),
+        how: z.enum(["chosen", "route", "default"]),
+      }),
+      z.object({ kind: z.literal("refused") }),
+    ]),
+  },
+  "route.set": {
+    input: z.object({
+      kind: routeKind,
+      who: z.string(),
+      host: z.string(),
+      target: z.string(),
+    }),
+    output: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("set"), id: z.string() }),
+      z.object({ kind: z.literal("refused"), reason: z.literal("no-sender") }),
+    ]),
+  },
+  "route.drop": {
+    input: z.object({ id: z.string() }),
+    output: z.discriminatedUnion("kind", [z.object({ kind: z.literal("dropped") }), gone]),
+  },
+  "code.copy": {
+    input: z.object({ code: z.string().min(1).max(64) }),
+    output: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("copied") }),
+      z.object({ kind: z.literal("unavailable") }),
+    ]),
+  },
+  "recipe.draft": {
+    input: z.object({
+      id: z.string(),
+      pick: z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("link"), url: z.string(), text: z.string() }),
+        z.object({ kind: z.literal("code"), value: z.string().min(1).max(64), before: z.string() }),
+      ]),
+    }),
+    output: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("draft"), recipe: recipeShape }),
+      gone,
+    ]),
+  },
+  "recipe.try": {
+    input: recipeShape,
+    output: z.object({
+      kind: z.literal("tried"),
+      total: z.number(),
+      matched: z.number(),
+      rows: z.array(
+        z.object({ id: z.string(), subject: z.string(), date: z.number(), value: z.string() }),
+      ),
+    }),
+  },
+  "recipe.save": {
+    input: recipeShape,
+    output: z.object({ kind: z.literal("saved"), id: z.string() }),
+  },
+  "recipe.drop": {
+    input: z.object({ id: z.string() }),
+    output: z.discriminatedUnion("kind", [z.object({ kind: z.literal("dropped") }), gone]),
+  },
+  "recipe.import": {
+    input: z.object({ text: z.string().max(200_000) }),
+    output: z.object({ kind: z.literal("imported"), saved: z.number(), skipped: z.number() }),
   },
   "account.remove": {
     input: z.object({ id: z.string() }),

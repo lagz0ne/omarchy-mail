@@ -23,6 +23,7 @@ export const pulled = z.discriminatedUnion("kind", [
     rows: z.array(meta),
     removed: z.array(z.string()),
     cursor: z.string(),
+    floor: z.number(),
   }),
   z.object({
     kind: z.literal("delta"),
