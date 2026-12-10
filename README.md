@@ -8,6 +8,11 @@ one (Chromium app mode, own profile, window class `chrome-127.0.0.1__-OmarchyMai
 Built on [Tinker](https://github.com/lagz0ne/tinkered) from the
 [tinker-app](https://github.com/lagz0ne/tinker-app) template.
 
+![Mail: instant actions, invites, live themes, and Claude reading your mail over MCP](docs/media/mail-teaser.gif)
+
+[Watch the full one-minute video](https://github.com/lagz0ne/omarchy-mail/releases/download/v0.29.0/mail-promo.mp4)
+· [Download for macOS, Windows or Linux](https://github.com/lagz0ne/omarchy-mail/releases/latest)
+
 ## Install
 
 ```bash
@@ -134,3 +139,16 @@ run from `~/.local/share/victoria/compose.yml`. Failed or slow provider calls ar
 Env: `PORT`, `MAIL_HOME`, `THEME_FILE`, `MAIL_SYNC_MS` (0 turns the loop off), `MAIL_QUICK_MS`,
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `MICROSOFT_CLIENT_ID`, and the three telemetry
 keys from `.env.example`.
+
+## Demo
+
+`bun demo/serve.ts` runs the whole app on `127.0.0.1:6399` with an invented person, Sam, and two
+accounts (a Gmail and an Outlook), about twenty mails, invites and calendars. It is the real server
+scope with fake providers in place of Google, Microsoft and IMAP: nothing leaves the machine and
+nothing touches your own mail or keyring. Every start begins fresh. Run it with
+`TZ=Europe/London` to match the story; `DEMO_PORT`, `DEMO_HOME` and `DEMO_THEME` move it.
+
+`node demo/record.mjs <dir>` drives it in headless Chromium (`/usr/bin/chromium`) and records one
+clip per scene (`inbox`, `code`, `invite`, `calendar`, `theme`); add a scene name to record just
+that one. Its MCP endpoint is `http://127.0.0.1:6399/mcp`, so Claude Code can be pointed at it with
+`--mcp-config` and `--strict-mcp-config` for the "ask Claude" part.
