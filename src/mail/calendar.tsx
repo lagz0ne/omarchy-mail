@@ -2,7 +2,6 @@ import { resource } from "@tinkered/core";
 import { useData, useRun } from "@tinkered/react";
 import { memo } from "react";
 
-import { ui } from "@/ui";
 import { CalendarIcon, PinIcon, RepeatIcon, VideoIcon } from "@/ui/icons";
 
 import {
@@ -15,7 +14,8 @@ import {
   type Opened,
 } from "./contract";
 import { AccountFace, Face } from "./face";
-import { hopeAnswer, said } from "./hope";
+import { hopeAnswer, said, signIn } from "./hope";
+import { Notice } from "./inbox";
 
 const dayMs = 86_400_000;
 
@@ -149,7 +149,7 @@ function People({ invite }: { invite: Invite }) {
 }
 
 function Connect({ account }: { account: Account }) {
-  const leave = useRun(ui.leave);
+  const begin = useRun(signIn);
 
   return (
     <button
@@ -157,7 +157,7 @@ function Connect({ account }: { account: Account }) {
       className="key"
       title={`Sign in to ${account.email} again and allow its calendar`}
       data-ui="connect"
-      onClick={() => leave.run({ input: { url: `/oauth/start/${account.provider}`, away: false } })}
+      onClick={() => begin.run({ input: { provider: account.provider } })}
     >
       <CalendarIcon />
       Connect calendar
@@ -404,6 +404,7 @@ export function CalendarPage() {
           ))}
         </ol>
       )}
+      <Notice />
     </section>
   );
 }

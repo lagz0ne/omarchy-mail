@@ -196,3 +196,21 @@ export const hopeAnswer = operation({
     return out.kind;
   },
 });
+
+export const signIn = operation({
+  label: "mail.signIn",
+  input: z.object({ provider: z.enum(["google", "microsoft", "gmail"]) }),
+  depends: { ask: mailApi["signin.open"], tell },
+  run: async ({ ask, tell }, { input }) => {
+    const out = await ask.run({ input }).catch(() => ({ kind: "failed" as const }));
+    tell.run({
+      input: {
+        text:
+          out.kind === "opened"
+            ? "Finish signing in in your browser. Mail picks it up from there."
+            : "Could not open your browser.",
+      },
+    });
+    return out.kind;
+  },
+});

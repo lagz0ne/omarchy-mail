@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { capsule, operation, tag } from "@tinkered/core";
 import { z } from "zod";
 
+import { origin } from "./config.server";
 import { mailApi, mailBoard, routeKind } from "./contract";
 import { notifier } from "./notify.server";
 import { anchorsOf, mailParts, recipeFinds } from "./recipe.server";
@@ -967,6 +968,16 @@ export const unsetRoute = operation({
 
     await invalidate.run({ input: { routes: {} } });
     return { kind: "dropped" as const };
+  },
+});
+
+export const openSignIn = operation({
+  label: "signin.open.do",
+  input: mailApi["signin.open"].input,
+  depends: { browsers, origin },
+  run: ({ browsers: b, origin }, { input }) => {
+    b.spawn([...b.system, `${origin}/oauth/start/${input.provider}`]);
+    return { kind: "opened" as const };
   },
 });
 

@@ -17,6 +17,7 @@ import {
 import { briefOf, readMime, renderMessage } from "./render.server";
 import {
   copyCode,
+  openSignIn,
   findsOf,
   loadRoutes,
   loadTargets,
@@ -703,6 +704,7 @@ export const mailOps = {
   "route.set": setRoute,
   "route.drop": unsetRoute,
   "code.copy": copyCode,
+  "signin.open": openSignIn,
   "recipe.draft": draftRecipe,
   "recipe.try": tryRecipe,
   "recipe.save": saveRecipe,

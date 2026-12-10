@@ -150,6 +150,7 @@ mail.recipe.saveDraft exits{value} faults{?} reads{} writes{mail.recipe.draft.se
 mail.replyOf exits{value} faults{} reads{} writes{} calls{mail.owner,mail.source,render.readMime} uses{}
 mail.send.do exits{duplicate,failed,gone,sent} faults{} reads{} writes{} calls{mail.compose,store.send.claim,store.send.finish} uses{}
 mail.setUnread exits{value} faults{?} reads{} writes{} calls{?,store.message.flag,sync.queue} uses{}
+mail.signIn exits{value} faults{?} reads{} writes{} calls{?,mail.hope.tell} uses{}
 mail.source exits{value} faults{} reads{} writes{} calls{auth.token,mail.keepSource,store.raw.read,sync.rawBy} uses{}
 mail.splitFrom exits{value} faults{} reads{} writes{} calls{} uses{}
 mail.splitId exits{value} faults{} reads{} writes{} calls{} uses{}
@@ -259,7 +260,7 @@ route.match exits{code,link,signin,value} faults{} reads{} writes{} calls{route.
 route.mcp exits{value} faults{} reads{} writes{} calls{mcp.answer,mcp.hosts} uses{}
 route.mcp.get exits{value} faults{} reads{} writes{} calls{} uses{}
 route.notice exits{value} faults{} reads{} writes{} calls{} uses{}
-route.oauthCallback exits{value} faults{} reads{} writes{} calls{auth.finish,route.notice,store.account.save,sync.queue} uses{}
+route.oauthCallback exits{value} faults{?} reads{} writes{} calls{?,app.focus,auth.finish,route.notice,store.account.save,sync.queue} uses{}
 route.oauthStart exits{value} faults{} reads{} writes{} calls{auth.begin,route.notice} uses{}
 route.openFound exits{value} faults{} reads{} writes{} calls{route.launch,route.targetName,route.use} uses{}
 route.perform exits{value} faults{} reads{} writes{} calls{route.copyFound,route.openFound} uses{}
@@ -286,6 +287,7 @@ send.by exits{value} faults{} reads{} writes{} calls{google.send} uses{}
 send.name exits{value} faults{} reads{} writes{} calls{} uses{}
 send.quote exits{value} faults{} reads{} writes{} calls{send.quoteHead} uses{}
 send.quoteHead exits{value} faults{} reads{} writes{} calls{send.name} uses{}
+signin.open.do exits{opened} faults{} reads{} writes{} calls{} uses{}
 store.account.drop exits{gone,removed} faults{} reads{} writes{} calls{} uses{}
 store.account.save exits{value} faults{} reads{} writes{} calls{} uses{}
 store.account.synced exits{value} faults{} reads{} writes{} calls{} uses{}
@@ -416,7 +418,7 @@ ui.toggleRail exits{value} faults{?} reads{ui.railOpen.get} writes{} calls{?,ui.
 ui.toggleWide exits{value} faults{?} reads{ui.wide.get} writes{} calls{?,ui.flipWide} uses{}
 ui.tryLook exits{value} faults{} reads{} writes{ui.look.set} calls{} uses{}
 view src/mail/accounts.tsx#AccountRow reads{} runs{?}
-view src/mail/accounts.tsx#Accounts reads{?} runs{ui.leave}
+view src/mail/accounts.tsx#Accounts reads{?} runs{mail.signIn}
 view src/mail/accounts.tsx#Appearance reads{?} runs{?,ui.tryLook}
 view src/mail/accounts.tsx#Background reads{?} runs{?}
 view src/mail/accounts.tsx#DateSteps reads{} runs{ui.setDateStep}
@@ -429,7 +431,7 @@ view src/mail/accounts.tsx#Stacking reads{ui.stacked.get} runs{ui.setStacked,ui.
 view src/mail/accounts.tsx#Trusted reads{?} runs{?}
 view src/mail/calendar.tsx#Answers reads{?,mail.said.get} runs{mail.hope.answer}
 view src/mail/calendar.tsx#CalendarPage reads{?} runs{}
-view src/mail/calendar.tsx#Connect reads{} runs{ui.leave}
+view src/mail/calendar.tsx#Connect reads{} runs{mail.signIn}
 view src/mail/calendar.tsx#EventTime reads{?} runs{}
 view src/mail/calendar.tsx#InviteCard reads{?} runs{}
 view src/mail/calendar.tsx#When reads{?} runs{}

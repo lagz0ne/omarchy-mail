@@ -1,9 +1,11 @@
 import { operation } from "@tinkered/core";
 import { z } from "zod";
 
+import { focusWindow } from "@/app/launcher.server";
+
 import { beginSignIn, finishSignIn } from "./auth.server";
 import { origin, shell } from "./config.server";
-import { provider } from "./contract";
+import { mailBoard, provider } from "./contract";
 import { faceRoute } from "./face.server";
 import { net } from "./net.server";
 import { sourceOf, splitId } from "./ops.server";
@@ -52,7 +54,8 @@ export const oauthCallback = operation({
     saveAccount,
     queueTask,
     notice,
-    origin,
+    invalidate: mailBoard.invalidate,
+    focusWindow,
   },
   run: async (deps, { input }) => {
     if (!input.code || !input.state) {
@@ -85,7 +88,16 @@ export const oauthCallback = operation({
     deps.queueTask.run({
       input: { task: { kind: "calendar", account: who.id }, priority: "view" },
     });
-    return Response.redirect(`${deps.origin}/box/${who.id}`, 302);
+    await deps.invalidate.run({ input: { accounts: {}, calendarStates: {} } });
+
+    await deps.focusWindow.settle();
+    return deps.notice.run({
+      input: {
+        title: "Signed in",
+        text: `${who.email} is in Mail now. You can close this tab.`,
+        status: 200,
+      },
+    });
   },
 });
 

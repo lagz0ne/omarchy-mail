@@ -8,7 +8,7 @@ import { mail } from "@/mail";
 import { sendDraft, sendWords } from "@/mail/compose";
 import type { Account, MailAction, Opened, Row } from "@/mail/contract";
 import { drawFace, orgOf } from "@/mail/face.server";
-import { dismiss, forget, hopeAct, hopeMark, hopes } from "@/mail/hope";
+import { dismiss, forget, hopeAct, hopeMark, hopes, signIn } from "@/mail/hope";
 import { announce } from "@/mail/notify.server";
 import { threadPage } from "@/mail/ops.server";
 import { askMore } from "@/mail/paging";
@@ -67,8 +67,9 @@ test("Gmail: sign in, the first pull fills the inbox, a tab sees it live", async
   expect(start.status).toBe(302);
   expect(start.headers.get("location")).toContain("accounts.google.com");
   expect(start.headers.get("location")).toContain("code_challenge_method=S256");
-  expect(back.status).toBe(302);
-  expect(back.headers.get("location")).toMatch(/^http:\/\/127\.0\.0\.1:6245\/box\/g-/);
+  expect(back.status).toBe(200);
+  expect(await back.text()).toContain("ann@gmail.com is in Mail now");
+  expect(w.world.commands).toContain("hyprctl clients -j");
 
   await until(() => all.rows().length === 2);
   expect(pids(all.rows())).toEqual(["m1", "m2"]);
@@ -289,7 +290,7 @@ test("Outlook: sign in at the root, IMAP fills the inbox, open and flag over IMA
   expect(auth.host).toBe("login.microsoftonline.com");
   expect(auth.searchParams.get("redirect_uri")).toBe("http://localhost:6245");
   expect(auth.searchParams.get("scope")).toContain("IMAP.AccessAsUser.All");
-  expect(back.headers.get("location")).toMatch(/\/box\/m-/);
+  expect(await back.text()).toContain("is in Mail now");
 
   await until(() => all.rows().length === 2);
   expect(seen.list()).toMatchObject([
@@ -341,7 +342,7 @@ test("Gmail with Thunderbird's client: sign in at the root, IMAP on imap.gmail.c
   expect(auth.searchParams.get("redirect_uri")).toBe("http://127.0.0.1:6245");
   expect(auth.searchParams.get("scope")).toContain("https://mail.google.com/");
   expect(auth.searchParams.get("code_challenge_method")).toBe("S256");
-  expect(back.headers.get("location")).toMatch(/\/box\/t-/);
+  expect(await back.text()).toContain("is in Mail now");
 
   await until(() => all.rows().length === 2 && folders.get().length === 5);
   expect(seen.list()).toMatchObject([{ provider: "gmail", email: "cy@gmail.com", name: "Cy" }]);
@@ -1292,9 +1293,18 @@ test("hopes: an action the account has no folder for, and a mark the server refu
     () => nobody.close(),
     () => tab.close(),
   );
+  expect(await tab.run(signIn, { input: { provider: "gmail" } })).toBe("failed");
+  expect(tab.resolve(hopes).notice.text).toBe("Could not open your browser.");
   expect(await tab.run(hopeMark, { input: { ids: [one, two], unread: true } })).toBe("missed");
   expect(tab.resolve(hopes)).toMatchObject({
     unread: {},
-    notice: { n: 1, text: "Could not mark 2 mails unread." },
+    notice: { n: 2, text: "Could not mark 2 mails unread." },
   });
+});
+
+test("sign-in opens in the default browser, and the app hears when it is done", async () => {
+  const w = await world();
+  expect(await w.tab.run(signIn, { input: { provider: "microsoft" } })).toBe("opened");
+  expect(w.world.opened).toEqual(["xdg-open http://127.0.0.1:6245/oauth/start/microsoft"]);
+  expect(w.tab.resolve(hopes).notice.text).toContain("Finish signing in in your browser");
 });

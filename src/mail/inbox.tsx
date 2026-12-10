@@ -783,7 +783,7 @@ function ActAll({
   );
 }
 
-function Notice() {
+export function Notice() {
   const notice = useData(hopes, (h) => h.notice);
   const close = useRun(dismiss);
   if (!notice.text) return null;

@@ -502,6 +502,10 @@ export const mailApi = rpc({
     input: z.object({ id: z.string() }),
     output: z.discriminatedUnion("kind", [z.object({ kind: z.literal("dropped") }), gone]),
   },
+  "signin.open": {
+    input: z.object({ provider }),
+    output: z.object({ kind: z.literal("opened") }),
+  },
   "code.copy": {
     input: z.object({ code: z.string().min(1).max(64) }),
     output: z.discriminatedUnion("kind", [

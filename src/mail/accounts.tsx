@@ -7,7 +7,8 @@ import { Go } from "@/ui/go";
 import { GroupIcon, PlusIcon, StackIcon, SwatchIcon, TrashIcon, TypeIcon } from "@/ui/icons";
 
 import { type Account, mailApi, mailBoard } from "./contract";
-import { FolderSwitch, When } from "./inbox";
+import { signIn } from "./hope";
+import { FolderSwitch, Notice, When } from "./inbox";
 import { Look } from "./look";
 import { Routing } from "./route";
 
@@ -62,6 +63,7 @@ export function Settings({ tab, part }: { tab: Tab; part: Part }) {
       <div className="tab-body" role="tabpanel" key={tab} data-ui="tab-body" data-key={tab}>
         <TabBody tab={tab} part={part} />
       </div>
+      <Notice />
     </section>
   );
 }
@@ -125,7 +127,7 @@ function PartOptions({ part }: { part: Part }) {
 
 function Accounts() {
   const list = useData(mailBoard.accounts.where({}));
-  const leave = useRun(ui.leave);
+  const begin = useRun(signIn);
 
   return (
     <section className="settings" aria-label="Accounts" data-ui="accounts">
@@ -140,7 +142,7 @@ function Accounts() {
           type="button"
           className="key"
           data-ui="add-gmail"
-          onClick={() => leave.run({ input: { url: "/oauth/start/gmail", away: false } })}
+          onClick={() => begin.run({ input: { provider: "gmail" } })}
         >
           <PlusIcon />
           Gmail
@@ -149,7 +151,7 @@ function Accounts() {
           type="button"
           className="key"
           data-ui="add-outlook"
-          onClick={() => leave.run({ input: { url: "/oauth/start/microsoft", away: false } })}
+          onClick={() => begin.run({ input: { provider: "microsoft" } })}
         >
           <PlusIcon />
           Outlook
