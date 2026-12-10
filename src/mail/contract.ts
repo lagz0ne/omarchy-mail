@@ -184,11 +184,59 @@ export const recipes = data({
   key: (r) => ({ id: r.id }),
 });
 
+const eventRow = z.object({
+  account: z.string(),
+  id: z.string(),
+  calendar: z.string(),
+  calendarName: z.string(),
+  color: z.string(),
+  uid: z.string(),
+  title: z.string(),
+  start: z.number(),
+  end: z.number(),
+  allDay: z.boolean(),
+  location: z.string(),
+  call: z.string(),
+  answer: z.enum(["yes", "no", "maybe", "waiting", ""]),
+  organizer: z.string(),
+  repeats: z.boolean(),
+  mine: z.boolean(),
+});
+
+export type EventRow = z.infer<typeof eventRow>;
+
+export const events = data({
+  label: "mail.events",
+  mode: "keyed",
+  parse: eventRow,
+  key: (e) => ({ account: e.account, id: e.id }),
+});
+
+export const calendarState = z.enum(["ok", "needs", "failed", "off"]);
+
+const calendarStateRow = z.object({
+  account: z.string(),
+  state: calendarState,
+  error: z.string(),
+  at: z.number(),
+});
+
+export type CalendarStateRow = z.infer<typeof calendarStateRow>;
+
+export const calendarStates = data({
+  label: "mail.calendarStates",
+  mode: "keyed",
+  parse: calendarStateRow,
+  key: (c) => ({ account: c.account }),
+});
+
 export const syncing = data({ label: "mail.syncing", initial: { busy: false, at: 0 } });
 
 export const goto = data({ label: "mail.goto", initial: { to: "", at: 0 } });
 
 export const mailBoard = remoteData({
+  events,
+  calendarStates,
   accounts,
   messages,
   folders,
@@ -262,6 +310,28 @@ export const finds = z.object({
 
 export type Finds = z.infer<typeof finds>;
 
+export const answer = z.enum(["yes", "no", "maybe", "waiting"]);
+
+export type Answer = z.infer<typeof answer>;
+
+export const invite = z.object({
+  method: z.enum(["request", "cancel", "reply"]),
+  uid: z.string(),
+  title: z.string(),
+  start: z.number(),
+  end: z.number(),
+  allDay: z.boolean(),
+  zone: z.string(),
+  repeats: z.string(),
+  location: z.string(),
+  call: z.string(),
+  organizer: address,
+  attendees: z.array(address.extend({ answer })),
+  mine: z.union([answer, z.literal("")]),
+});
+
+export type Invite = z.infer<typeof invite>;
+
 const opened = z.object({
   kind: z.literal("message"),
   id: z.string(),
@@ -279,6 +349,7 @@ const opened = z.object({
   attachments: z.array(attachment),
   thread: z.array(threadItem),
   finds,
+  invite: invite.nullable(),
 });
 
 export type Opened = z.infer<typeof opened>;
@@ -343,6 +414,15 @@ export const mailApi = rpc({
       to: z.string().optional(),
     }),
     output: actAnswer,
+  },
+  "invite.answer": {
+    input: z.object({ id: z.string(), uid: z.string(), answer: z.enum(["yes", "no", "maybe"]) }),
+    output: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("answered") }),
+      z.object({ kind: z.literal("missing") }),
+      z.object({ kind: z.literal("needs") }),
+      gone,
+    ]),
   },
   "image.trust": {
     input: z.object({ domain: z.string().min(1), trust: z.boolean() }),

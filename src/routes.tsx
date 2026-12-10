@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { mail } from "@/mail";
 import { parts, Settings, tabs } from "@/mail/accounts";
+import { CalendarPage } from "@/mail/calendar";
 import { Box, Idle, Rail } from "@/mail/inbox";
 import { Palette } from "@/mail/palette";
 import { NewMail, OpenFailed, Reader } from "@/mail/reader";
@@ -73,6 +74,12 @@ const message = createRoute({
   ),
 });
 
+const calendar = createRoute({
+  getParentRoute: () => root,
+  path: "/calendar",
+  component: CalendarPage,
+});
+
 const accounts = createRoute({
   getParentRoute: () => root,
   path: "/accounts",
@@ -126,6 +133,7 @@ const settingsPart = createRoute({
 export const routeTree = root.addChildren([
   index,
   box.addChildren([idle, message]),
+  calendar,
   accounts,
   settingsIndex,
   settings,

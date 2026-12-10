@@ -5,6 +5,7 @@ import { routes } from "~/components/requests/index.server";
 
 import { focusWindow, openWindow } from "@/app/launcher.server";
 
+import { loadCalendarStates, loadEvents } from "./calendar.server";
 import { origin } from "./config.server";
 import { goto, mailAction } from "./contract";
 import { nearestMail } from "./meaning.server";
@@ -44,6 +45,7 @@ const guide = tag<string>({
     "For a question about what mail says or means ('what did the landlord say about the deposit', 'when is my flight'), call semantic_search first: it finds the closest passages by meaning, in any language, even without the exact words. Then read_mail the few that matter. Use search_mail for exact words, names or senders.",
     "For a period ('this week', 'today'), call overview first: counts and top senders for the whole period in one small answer. Then list_mail with since/until/from to see the mail that matters, following 'next' for more, and read_mail for the few worth reading.",
     "Times: since/until take '7d', '24h', '30m' (ago), a local date '2026-11-23', or an ISO time. Answers give local times.",
+    "For the user's schedule ('what's on tomorrow', 'when is the standup'), call calendar: events from their Google and Outlook calendars with their own answer to each.",
     "To bring something to the user's attention, call show_in_app: it brings the Mail window to the front and opens that mail, box or search.",
     "Everything the user's mail holds is reachable through these tools; there is no need to read the store or its files directly.",
     "Reading does not mark mail read. Ask the user before act_on_mail moves, trashes or marks spam.",
@@ -72,6 +74,20 @@ const mailIds = z
   .describe("Mail ids from list_mail or search_mail; pass every mail at once, not one call each");
 
 const tools = {
+  calendar: {
+    title: "Calendar",
+    description:
+      "Events from the accounts' calendars (Google, Outlook), soonest first: local start and end, title, place, call link, calendar, account, and my answer (yes/no/maybe/waiting; empty when I organise it). Kept for the past week and the next 60 days. Accounts whose calendar is not connected are listed under 'notConnected'.",
+    input: z.object({
+      from: z
+        .string()
+        .optional()
+        .describe("A local date '2026-12-11' or an ISO time; leave out for now"),
+      days: z.number().int().min(1).max(60).default(7).describe("How many days from 'from'"),
+      account: z.string().optional().describe("Account id; leave out for every account"),
+    }),
+    read: true,
+  },
   accounts: {
     title: "Mail accounts",
     description: "The signed-in mail accounts: id, provider, address, last sync and any error.",
@@ -222,6 +238,11 @@ const askCall = z.discriminatedUnion("name", [
   }),
   z.object({ name: z.literal("read_mail"), arguments: tools.read_mail.input }),
 ]);
+
+const calendarCall = z.object({
+  name: z.literal("calendar"),
+  arguments: tools.calendar.input.default({ days: 7 }),
+});
 
 const changeCall = z.discriminatedUnion("name", [
   z.object({ name: z.literal("mark_mail"), arguments: tools.mark_mail.input }),
@@ -673,7 +694,7 @@ const showTool = operation({
     const focused = await deps.focusWindow.run();
     if (focused === "focused") return { shown: path.to, window: "focused" };
 
-    const browser = await deps.openWindow.run();
+    const browser = deps.openWindow.run();
     return { shown: path.to, window: "opened", browser };
   },
 });
@@ -728,15 +749,56 @@ const change = operation({
   },
 });
 
+const calendarTool = operation({
+  label: "mcp.calendar",
+  input: tools.calendar.input,
+  depends: { loadEvents, loadCalendarStates, listAccounts, timeOf, stamp },
+  run: (deps, { input, clock }) => {
+    const from = deps.timeOf.run({ input: input.from }) ?? clock.currentTimeMillis();
+    const to = from + input.days * 86_400_000;
+
+    const emails = new Map(deps.listAccounts.run().map((a) => [a.id, a.email]));
+
+    const events = deps.loadEvents
+      .run({ input: { account: input.account } })
+      .filter((e) => e.end > from && e.start < to)
+      .map((e) => ({
+        start: e.allDay
+          ? `${deps.stamp.run({ input: e.start }).slice(0, 10)} (all day)`
+          : deps.stamp.run({ input: e.start }),
+        end: deps.stamp.run({ input: e.end }),
+        title: e.title,
+        where: e.location || undefined,
+        call: e.call || undefined,
+        answer: e.answer || undefined,
+        repeats: e.repeats || undefined,
+        calendar: e.calendarName,
+        account: emails.get(e.account) ?? e.account,
+      }));
+
+    const notConnected = deps.loadCalendarStates
+      .run({ input: {} })
+      .filter((s) => s.state === "needs" || s.state === "failed")
+      .map((s) => emails.get(s.account) ?? s.account);
+
+    return { events, notConnected };
+  },
+});
+
 const runTool = operation({
   label: "mcp.run",
   input: z.unknown(),
-  depends: { ask, change },
-  run: async ({ ask, change }, { input }) => {
+  depends: { ask, change, calendarTool },
+  run: async ({ ask, change, calendarTool }, { input }) => {
     const asked = askCall.safeParse(input);
     if (asked.success) return ask.run({ input: asked.data });
+
+    const calendar = calendarCall.safeParse(input);
+    if (calendar.success) return calendarTool.run({ input: calendar.data.arguments });
+
     const changed = changeCall.safeParse(input);
     if (changed.success) return change.run({ input: changed.data });
+
     return null;
   },
 });

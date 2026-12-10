@@ -29,6 +29,7 @@
     "@tiptap/react": "^3.35.2",
     "@tiptap/starter-kit": "^3.35.2",
     "drizzle-orm": "1.0.0-rc.4",
+    "ical.js": "^2.2.1",
     "imapflow": "^2.12.2",
     "nodemailer": "^8",
     "onnxruntime-node": "1.30.0",

@@ -2,7 +2,9 @@ import { operation, tag } from "@tinkered/core";
 import { z } from "zod";
 
 import { accessToken, forgetTokens } from "./auth.server";
+import { answerBy, loadCalendarStates, loadEvents } from "./calendar.server";
 import { mailAction, mailApi, mailBoard, provider } from "./contract";
+import { inviteOf } from "./invite.server";
 import { loadBox } from "./meaning.server";
 import {
   draftRecipe,
@@ -219,6 +221,7 @@ export const openMessage = operation({
     addressesOf,
     threadOf,
     findsOf,
+    inviteOf,
   },
   run: async (
     {
@@ -232,6 +235,7 @@ export const openMessage = operation({
       addressesOf,
       threadOf,
       findsOf,
+      inviteOf,
     },
     { input },
   ) => {
@@ -256,6 +260,9 @@ export const openMessage = operation({
       domain,
       trusted,
       finds: await findsOf.run({ input: { mime } }),
+      invite: await inviteOf.run({
+        input: { mime, own: [owner.email, ...(ownAddresses.run().get(owner.id) ?? [])] },
+      }),
       thread: await threadOf.run({ input: { account: owner.id, pid, thread: found.thread } }),
       alias: aliasOf.run({
         input: {
@@ -635,8 +642,45 @@ export const removeAccount = operation({
     const out = dropAccount.run({ input: { id: input.id } });
     if (out.kind === "gone") return out;
     await forgetTokens.run({ input: { account: input.id } });
-    await invalidate.run({ input: { accounts: {}, messages: {} } });
+    await invalidate.run({ input: { accounts: {}, messages: {}, events: {}, calendarStates: {} } });
     return out;
+  },
+});
+
+const answerRefusedBy = tag<readonly number[]>({
+  label: "invite.refusedBy",
+  default: [401, 403],
+});
+
+export const answerInvite = operation({
+  label: "invite.answer.do",
+  input: mailApi["invite.answer"].input,
+  depends: { ownerOf, accessToken, answerBy, queueTask, refusedBy: answerRefusedBy },
+  run: async (deps, { input }) => {
+    const found = deps.ownerOf.run({ input: input.id });
+    if (!found || found.owner.provider === "gmail") return { kind: "gone" as const, id: input.id };
+
+    const { owner } = found;
+    const done = await deps.accessToken
+      .run({ input: { account: owner.id, provider: owner.provider, aim: "calendar" } })
+      .then((access) =>
+        deps.answerBy.settle({
+          input: { provider: owner.provider, access, uid: input.uid, answer: input.answer },
+        }),
+      );
+    if (done.status !== "success") {
+      const status = z
+        .object({ payload: z.object({ status: z.number() }) })
+        .safeParse(done.status === "failed" ? done.error : {});
+      if (status.success && deps.refusedBy.includes(status.data.payload.status)) {
+        return { kind: "needs" as const };
+      }
+      throw done.status === "failed" ? done.error : new Error("cancelled");
+    }
+    deps.queueTask.run({
+      input: { task: { kind: "calendar", account: owner.id }, priority: "view" },
+    });
+    return { kind: done.value };
   },
 });
 
@@ -664,6 +708,7 @@ export const mailOps = {
   "recipe.save": saveRecipe,
   "recipe.drop": dropRecipe,
   "recipe.import": importRecipes,
+  "invite.answer": answerInvite,
 } as const;
 
 export const mailLoads = {
@@ -677,4 +722,6 @@ export const mailLoads = {
   targets: loadTargets,
   routes: loadRoutes,
   recipes: loadRecipes,
+  events: loadEvents,
+  calendarStates: loadCalendarStates,
 } as const;

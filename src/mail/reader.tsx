@@ -20,10 +20,10 @@ import {
   WideIcon,
 } from "@/ui/icons";
 
+import { InviteCard } from "./calendar";
 import { sendDraft } from "./compose";
 import {
   type Account,
-  type ActAnswer,
   type Address,
   type MailAction,
   mailApi,
@@ -33,6 +33,7 @@ import {
 } from "./contract";
 import { Editor } from "./editor";
 import { Face } from "./face";
+import { forget, hopeAct, hopeMark, hopes } from "./hope";
 import { Dest, When } from "./inbox";
 import { Finds, Teach } from "./route";
 
@@ -204,38 +205,39 @@ function ActButton({
   on?: boolean;
   children: ReactNode;
 }) {
-  const act = useRun(mailApi["mail.act"]);
+  const act = useRun(hopeAct);
+  const settle = useRun(forget);
   const navigate = useNavigate();
   const router = useRouter();
   const stays = action === "star" || action === "unstar";
 
   return (
-    <>
-      <button
-        type="button"
-        className={`icon-key${on === undefined ? "" : " star"}${on ? " on" : ""}`}
-        title={`${label} (${keyHint})`}
-        aria-label={label}
-        aria-pressed={on}
-        data-act={stays ? "star" : action}
-        data-ui={stays ? "star" : action}
-        disabled={act.isPending}
-        onClick={() =>
-          void act.runAsync({ input: { id, box, action } }).then((out) => {
-            if (out.kind !== "done") return undefined;
-            return stays ? router.invalidate() : navigate({ to: "/box/$box", params: { box } });
-          })
+    <button
+      type="button"
+      className={`icon-key${on === undefined ? "" : " star"}${on ? " on" : ""}`}
+      title={`${label} (${keyHint})`}
+      aria-label={label}
+      aria-pressed={on}
+      data-act={stays ? "star" : action}
+      data-ui={stays ? "star" : action}
+      onClick={() => {
+        const going = act.runAsync({ input: { ids: [id], box, action } });
+        if (!stays) {
+          void navigate({ to: "/box/$box", params: { box } });
+          return;
         }
-      >
-        {children}
-      </button>
-      <Unsupported out={act.data} />
-    </>
+        void going
+          .then((out) => (out === "done" ? router.invalidate() : undefined))
+          .then(() => settle.run({ input: { ids: [id] } }));
+      }}
+    >
+      {children}
+    </button>
   );
 }
 
 function MoveTo({ id, box }: { id: string; box: string }) {
-  const act = useRun(mailApi["mail.act"]);
+  const act = useRun(hopeAct);
   const navigate = useNavigate();
   const account = id.slice(0, id.indexOf(":"));
   const folders = useData(mailBoard.folders.where({})).filter((f) => f.account === account);
@@ -248,16 +250,12 @@ function MoveTo({ id, box }: { id: string; box: string }) {
       aria-label="Move to folder"
       title="Move to folder"
       value=""
-      disabled={act.isPending}
       onChange={(event) => {
         const to = event.target.value;
         if (!to) return;
 
-        void act
-          .runAsync({ input: { id, box, action: "move", to } })
-          .then((out) =>
-            out.kind === "done" ? navigate({ to: "/box/$box", params: { box } }) : undefined,
-          );
+        act.run({ input: { ids: [id], box, action: "move", to } });
+        void navigate({ to: "/box/$box", params: { box } });
       }}
     >
       <option value="">Move…</option>
@@ -328,8 +326,10 @@ function Answer({ message }: { message: Opened }) {
 }
 
 function Tools({ message, box }: { message: Opened; box: string }) {
-  const mark = useRun(mailApi["mail.mark"]);
+  const mark = useRun(hopeMark);
+  const navigate = useNavigate();
   const id = message.id;
+  const starred = useData(hopes, (h) => h.starred[id]) ?? message.starred;
 
   return (
     <div className="tools" role="toolbar" aria-label="Mail actions" data-ui="actions">
@@ -338,10 +338,10 @@ function Tools({ message, box }: { message: Opened; box: string }) {
       <ActButton
         id={id}
         box={box}
-        action={message.starred ? "unstar" : "star"}
-        label={message.starred ? "Unstar" : "Star"}
+        action={starred ? "unstar" : "star"}
+        label={starred ? "Unstar" : "Star"}
         keyHint="s"
-        on={message.starred}
+        on={starred}
       >
         <StarIcon />
       </ActButton>
@@ -351,7 +351,10 @@ function Tools({ message, box }: { message: Opened; box: string }) {
         title="Mark unread (u)"
         aria-label="Mark unread"
         data-ui="unread"
-        onClick={() => mark.run({ input: { id, unread: true } })}
+        onClick={() => {
+          mark.run({ input: { ids: [id], unread: true } });
+          void navigate({ to: "/box/$box", params: { box } });
+        }}
       >
         <UnreadIcon />
       </button>
@@ -392,26 +395,6 @@ function Wide() {
       <WideIcon on={on} />
     </button>
   );
-}
-
-function Unsupported({ out }: { out: ActAnswer | undefined }) {
-  switch (out?.kind) {
-    case undefined:
-    case "done":
-      return null;
-    case "unsupported":
-      return (
-        <small className="label warn" data-ui="unsupported">
-          No {out.action} folder here
-        </small>
-      );
-    case "gone":
-      return (
-        <small className="label warn" data-ui="gone">
-          Gone
-        </small>
-      );
-  }
 }
 
 function Message({ message, box, images }: { message: Opened; box: string; images: boolean }) {
@@ -461,7 +444,14 @@ function Message({ message, box, images }: { message: Opened; box: string; image
             mark={mark}
             alias={message.alias}
             n={items.length ? `${i + 1}/${items.length}` : ""}
-            lead={item.id === message.id ? <Finds message={message} /> : null}
+            lead={
+              item.id === message.id ? (
+                <>
+                  <InviteCard message={message} />
+                  <Finds message={message} />
+                </>
+              ) : null
+            }
           >
             {item.id === message.id ? (
               <Foot message={message} box={box} images={images} />

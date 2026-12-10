@@ -9,6 +9,7 @@ import { Go } from "@/ui/go";
 import { groups } from "@/ui/group";
 import {
   ArchiveIcon,
+  CalendarIcon,
   ClipIcon,
   DraftIcon,
   FlagIcon,
@@ -31,6 +32,7 @@ import { Grip } from "@/ui/panes";
 
 import { type Account, type FolderRow, mailApi, mailBoard, type Row } from "./contract";
 import { AccountFace, Face } from "./face";
+import { dismiss, hopeAct, hopeMark, hopes } from "./hope";
 import { type Brief, peek } from "./peek";
 
 export const When = memo(function When({ at }: { at: number }) {
@@ -184,6 +186,10 @@ export function Rail() {
       <Grip pane="rail" />
       <div className="rail-foot" data-ui="rail-foot">
         <SyncState open={open} />
+        <Go to={["calendar"]} className="box" title="Calendar" data={{ "data-ui": "calendar" }}>
+          <CalendarIcon />
+          {open && <span className="name">Calendar</span>}
+        </Go>
         <Go to={["settings"]} className="box" title="Settings" data={{ "data-ui": "settings" }}>
           <GearIcon />
           {open && <span className="name">Settings</span>}
@@ -238,7 +244,7 @@ function AccountBoxes({ account, open }: { account: Account; open: boolean }) {
         }}
         title={account.error ? `${account.email} · ${account.error}` : account.email}
       >
-        <AccountFace account={account} size="md" />
+        <AccountFace account={account} size="sm" />
         {account.error && <i className="badge warn" />}
       </Go>
     );
@@ -604,6 +610,7 @@ export function Box({ box }: { box: string }) {
           </ol>
         </div>
         <Peek />
+        <Notice />
       </section>
       <Outlet />
     </>
@@ -653,55 +660,79 @@ function GroupHead({
   box: string;
   rows: readonly Row[];
 }) {
-  const armed = useData(ui.armed) === at;
-  const arm = useRun(ui.arm);
-  const ids = rows.map((r) => r.id);
-  const many = `${ids.length} ${ids.length === 1 ? "mail" : "mails"}`;
+  const away = useData(hopes, (h) => h.away);
+  const unread = useData(hopes, (h) =>
+    rows.some((r) => !away[r.id] && (h.unread[r.id] ?? r.unread)),
+  );
+  const ids = rows.map((r) => r.id).filter((id) => !away[id]);
+  const leaving = rows.length > 0 && ids.length === 0;
+  const kind = depth === 0 ? "group" : "group sub";
 
   return (
     <li
-      className={depth === 0 ? "group" : "group sub"}
+      className={leaving ? `${kind} leaving` : kind}
+      inert={leaving}
       data-ui={depth === 0 ? "group" : "subgroup"}
       data-key={at}
-      onPointerLeave={() => armed && arm.run({ input: { key: "" } })}
     >
       <span className="group-label">{label}</span>
-      {ids.length > 0 && (
-        <span
-          className={armed ? "group-tools armed" : "group-tools"}
-          role="toolbar"
-          aria-label={`Actions for ${label}`}
-          data-ui="tools"
-        >
-          <MarkAll ids={ids} unread={rows.some((r) => r.unread)} many={many} />
-          <ActAll ids={ids} box={box} action="archive" title={`Archive ${many}`}>
-            <ArchiveIcon />
-          </ActAll>
-          {armed ? (
-            <ActAll ids={ids} box={box} action="trash" title={`Click again to trash ${many}`}>
-              <TrashIcon />
-              <small>Trash {many}?</small>
-            </ActAll>
-          ) : (
-            <button
-              type="button"
-              className="icon-key"
-              title={`Trash ${many}`}
-              aria-label="Trash all"
-              data-ui="trash-all"
-              onClick={() => arm.run({ input: { key: at } })}
-            >
-              <TrashIcon />
-            </button>
-          )}
-        </span>
-      )}
+      {ids.length > 0 && <GroupTools at={at} label={label} box={box} ids={ids} unread={unread} />}
     </li>
   );
 }
 
+function GroupTools({
+  at,
+  label,
+  box,
+  ids,
+  unread,
+}: {
+  at: string;
+  label: string;
+  box: string;
+  ids: string[];
+  unread: boolean;
+}) {
+  const armed = useData(ui.armed) === at;
+  const arm = useRun(ui.arm);
+  const many = `${ids.length} ${ids.length === 1 ? "mail" : "mails"}`;
+
+  return (
+    <span
+      className={armed ? "group-tools armed" : "group-tools"}
+      role="toolbar"
+      aria-label={`Actions for ${label}`}
+      data-ui="tools"
+      onPointerLeave={() => armed && arm.run({ input: { key: "" } })}
+    >
+      <MarkAll ids={ids} unread={unread} many={many} />
+      <ActAll ids={ids} box={box} action="archive" title={`Archive ${many}`}>
+        <ArchiveIcon />
+      </ActAll>
+      {armed ? (
+        <ActAll ids={ids} box={box} action="trash" title={`Click again to trash ${many}`}>
+          <TrashIcon />
+          <small>Trash {many}?</small>
+        </ActAll>
+      ) : (
+        <button
+          type="button"
+          className="icon-key"
+          title={`Trash ${many}`}
+          aria-label="Trash all"
+          data-ui="trash-all"
+          onClick={() => arm.run({ input: { key: at } })}
+        >
+          <TrashIcon />
+        </button>
+      )}
+    </span>
+  );
+}
+
 function MarkAll({ ids, unread, many }: { ids: string[]; unread: boolean; many: string }) {
-  const markAll = useRun(mailApi["mail.markAll"]);
+  const markAll = useRun(hopeMark);
 
   return (
     <button
@@ -710,7 +741,6 @@ function MarkAll({ ids, unread, many }: { ids: string[]; unread: boolean; many: 
       title={unread ? `Mark ${many} read` : `Mark ${many} unread`}
       aria-label={unread ? "Mark all read" : "Mark all unread"}
       data-ui={unread ? "read-all" : "unread-all"}
-      disabled={markAll.isPending}
       onClick={() => markAll.run({ input: { ids, unread: !unread } })}
     >
       <UnreadIcon />
@@ -731,7 +761,7 @@ function ActAll({
   title: string;
   children: ReactNode;
 }) {
-  const actAll = useRun(mailApi["mail.actAll"]);
+  const actAll = useRun(hopeAct);
   const navigate = useNavigate();
   const { id: shown = "" } = useParams({ strict: false });
   const leaves = ids.includes(shown);
@@ -743,17 +773,28 @@ function ActAll({
       title={title}
       aria-label={title}
       data-ui={`${action}-all`}
-      disabled={actAll.isPending}
-      onClick={() =>
-        void actAll
-          .runAsync({ input: { ids, box, action } })
-          .then((out) =>
-            out.done > 0 && leaves ? navigate({ to: "/box/$box", params: { box } }) : undefined,
-          )
-      }
+      onClick={() => {
+        actAll.run({ input: { ids, box, action } });
+        if (leaves) void navigate({ to: "/box/$box", params: { box } });
+      }}
     >
       {children}
     </button>
+  );
+}
+
+function Notice() {
+  const notice = useData(hopes, (h) => h.notice);
+  const close = useRun(dismiss);
+  if (!notice.text) return null;
+
+  return (
+    <p key={notice.n} className="toast" role="status" data-ui="toast">
+      <span>{notice.text}</span>
+      <button type="button" className="link" data-ui="dismiss" onClick={() => close.run()}>
+        OK
+      </button>
+    </p>
   );
 }
 
@@ -805,6 +846,26 @@ function PeekPage({ brief }: { brief: Brief }) {
   );
 }
 
+function From({ row, count }: { row: Row; count: number }) {
+  const starred = useData(hopes, (h) => h.starred[row.id] ?? row.starred);
+
+  return (
+    <span className="from">
+      {row.fromName || row.fromAddr}
+      {count > 1 && (
+        <span className="count" title={`${count} mails in this conversation`}>
+          {count}
+        </span>
+      )}
+      {starred && (
+        <span className="star" title="Starred">
+          <StarIcon />
+        </span>
+      )}
+    </span>
+  );
+}
+
 const MessageRow = memo(function MessageRow({
   row,
   mark,
@@ -814,29 +875,19 @@ const MessageRow = memo(function MessageRow({
   mark: Account | undefined;
   more: readonly Row[];
 }) {
-  const unread = more.some((m) => m.unread) || row.unread;
+  const all = more.length > 0 ? more : [row];
+  const leaving = useData(hopes, (h) => all.every((m) => h.away[m.id]));
+  const unread = useData(hopes, (h) => all.some((m) => h.unread[m.id] ?? m.unread));
 
   return (
-    <li data-ui="row" data-key={row.id}>
+    <li className={leaving ? "leaving" : undefined} inert={leaving} data-ui="row" data-key={row.id}>
       <Go
         to={["box", row.box, row.id]}
         also={more.filter((m) => m.id !== row.id).map((m) => ["box", row.box, m.id])}
         className={unread ? "row unread" : "row"}
         data={{ "data-id": row.id, "data-ui": "open" }}
       >
-        <span className="from">
-          {row.fromName || row.fromAddr}
-          {more.length > 1 && (
-            <span className="count" title={`${more.length} mails in this conversation`}>
-              {more.length}
-            </span>
-          )}
-          {row.starred && (
-            <span className="star" title="Starred">
-              <StarIcon />
-            </span>
-          )}
-        </span>
+        <From row={row} count={more.length} />
         <small className="date">
           <When at={row.date} />
         </small>

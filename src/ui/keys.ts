@@ -16,7 +16,7 @@ const targets = tag<{
   label: "keys.targets",
   default: {
     mailboxes: ".rail [data-mailbox]",
-    rows: ".rows .row",
+    rows: ".rows li:not(.leaving) > .row",
     current: "on",
     typing: "input, textarea",
     actions: {

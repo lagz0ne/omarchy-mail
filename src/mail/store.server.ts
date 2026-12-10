@@ -58,6 +58,17 @@ create table if not exists routes (
   hits integer not null default 0
 );
 create table if not exists recipes (id text primary key, body text not null, at integer not null);
+create table if not exists events (
+  account text not null, id text not null, calendar text not null, calendar_name text not null,
+  color text not null, uid text not null, title text not null, start integer not null,
+  end integer not null, all_day integer not null, location text not null, call text not null,
+  answer text not null, organizer text not null, repeats integer not null, mine integer not null,
+  primary key (account, id)
+);
+create index if not exists events_start on events (start);
+create table if not exists calendar_states (
+  account text primary key, state text not null, error text not null, at integer not null
+);
 create table if not exists fired (
   account text not null, pid text not null, what text not null, at integer not null,
   primary key (account, pid)
@@ -244,6 +255,8 @@ export const dropAccount = operation({
     db.query("delete from hits where account = $id").run({ $id: input.id });
     db.query("delete from chunks where account = $id").run({ $id: input.id });
     db.query("delete from searches where account = $id").run({ $id: input.id });
+    db.query("delete from events where account = $id").run({ $id: input.id });
+    db.query("delete from calendar_states where account = $id").run({ $id: input.id });
     return { kind: "removed" as const };
   },
 });

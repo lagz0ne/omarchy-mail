@@ -1,4 +1,6 @@
-import { makeTestClock } from "@tinkered/core/testing";
+import { exits } from "@tinkered/cli/test";
+import { createScope } from "@tinkered/core";
+import { makeTestClock, memory } from "@tinkered/core/testing";
 import PostalMime from "postal-mime";
 import { afterEach, expect, test } from "vite-plus/test";
 
@@ -6,6 +8,7 @@ import { mail } from "@/mail";
 import { sendDraft, sendWords } from "@/mail/compose";
 import type { Account, MailAction, Opened, Row } from "@/mail/contract";
 import { drawFace, orgOf } from "@/mail/face.server";
+import { dismiss, forget, hopeAct, hopeMark, hopes } from "@/mail/hope";
 import { announce } from "@/mail/notify.server";
 import { threadPage } from "@/mail/ops.server";
 import { askMore } from "@/mail/paging";
@@ -458,9 +461,9 @@ test("remote search: each account's server is asked once, its finds join the loc
       .sort(),
   ).toEqual(["Archive/70", "INBOX/70", "Sent Items/71", "[Gmail]/All Mail/70", "m1", "m9"]);
   expect(found.rows().find((r) => r.id.endsWith(":m9"))?.subject).toBe("Subject m9");
-  expect(w.world.imap.filter((step) => step.startsWith("find"))).toEqual([
-    "find:INBOX:invoice",
+  expect(w.world.imap.filter((step) => step.startsWith("find")).toSorted()).toEqual([
     "find:Archive:invoice",
+    "find:INBOX:invoice",
     "find:Sent Items:invoice",
     "find:[Gmail]/All Mail:invoice",
   ]);
@@ -1157,12 +1160,15 @@ test("tokens: an old access token is refreshed; Outlook turns its refresh token"
   await w.signIn("gmail");
   await until(() => seen.list().length === 3 && seen.list().every((a) => a.syncedAt > 0));
 
+  const hosts = ["login.microsoftonline.com", "oauth2.googleapis.com", "www.googleapis.com"];
+  const grants = (host: string) =>
+    w.world.requests.filter((r) => r.url.includes("token") && new URL(r.url).host === host).length;
+  const before = hosts.map(grants);
   clock.advance(2 * 3600_000);
   w.world.noRefresh = true;
   await w.tab.run(mail.api["mail.sync"], { input: {} });
-  const grants = () => w.world.requests.filter((r) => r.url.includes("token")).length;
-  await until(() => grants() >= 6);
-  expect(grants()).toBeGreaterThanOrEqual(6);
+  await until(() => hosts.every((host, i) => grants(host) > (before[i] ?? 0)));
+  expect(hosts.map(grants).every((n, i) => n > (before[i] ?? 0))).toBe(true);
   const gmailAccount = seen.list().find((a) => a.provider === "gmail")?.id ?? "";
   expect(w.kept.get(`refresh:${gmailAccount}`)).toBe("t-rt");
   const outlook = seen.list().find((a) => a.provider === "microsoft")?.id ?? "";
@@ -1219,4 +1225,76 @@ test("the loop syncs by itself", async () => {
   await until(() => seen.list()[0]?.syncedAt !== 0);
 
   await until(() => w.world.requests.filter((r) => r.url.includes("/history")).length >= 2, 4000);
+});
+
+test("hopes: an action shows at once, stays when the server agrees, and comes back when it does not", async () => {
+  const w = await world();
+  const all = w.box("all");
+  await w.signIn("google");
+  await until(() => all.rows().length === 2);
+  const [one = "", two = ""] = all.rows().map((r) => r.id);
+  const seen = () => w.tab.resolve(hopes);
+
+  const archiving = w.tab.run(hopeAct, { input: { ids: [one], box: "all", action: "archive" } });
+  expect(seen().away).toEqual({ [one]: true });
+  expect(await archiving).toBe("done");
+  expect(all.rows().map((r) => r.id)).toEqual([two]);
+  expect(seen().away).toEqual({});
+
+  expect(await w.tab.run(hopeAct, { input: { ids: [two], box: "all", action: "star" } })).toBe(
+    "done",
+  );
+  expect(seen().starred).toEqual({ [two]: true });
+  expect(w.tab.run(forget, { input: { ids: [two] } }).starred).toEqual({});
+
+  const marking = w.tab.run(hopeMark, { input: { ids: [two], unread: true } });
+  expect(seen().unread).toEqual({ [two]: true });
+  expect(await marking).toBe("marked");
+  expect(seen().unread).toEqual({});
+  expect(all.rows().find((r) => r.id === two)?.unread).toBe(true);
+
+  w.world.broken = "down";
+  const trashing = w.tab.run(hopeAct, { input: { ids: [two], box: "all", action: "trash" } });
+  expect(seen().away).toEqual({ [two]: true });
+  expect(await trashing).toBe("missed");
+  expect(seen().away).toEqual({});
+  expect(seen().notice).toEqual({ n: 1, text: "Could not trash this mail. It is back." });
+  expect(all.rows().map((r) => r.id)).toEqual([two]);
+
+  expect(w.tab.run(dismiss, {})).toBe("dismissed");
+  expect(w.tab.run(dismiss, {})).toBe("quiet");
+  expect(seen().notice.text).toBe("");
+});
+
+test("hopes: an action the account has no folder for, and a mark the server refuses, say so", async () => {
+  const w = await world();
+  const all = w.box("all");
+  await w.signIn("microsoft");
+  await until(() => all.rows().length === 2);
+  const [one = "", two = ""] = all.rows().map((r) => r.id);
+
+  expect(
+    await w.tab.run(hopeAct, { input: { ids: [one, two], box: "all", action: "trash" } }),
+  ).toBe("missed");
+  expect(w.tab.resolve(hopes).notice.text).toBe("This account cannot trash mail here.");
+  expect(w.tab.resolve(hopes).away).toEqual({});
+
+  const nobody = await createScope({ capsules: [] }).ready;
+  const tab = await createScope({
+    capsules: [
+      exits({ file: process.env.TINKER_EXITS }),
+      memory.client({ peer: nobody }),
+      mail.board({ read: memory.client }),
+      mail.api({ remote: memory.client }),
+    ],
+  }).ready;
+  closers.push(
+    () => nobody.close(),
+    () => tab.close(),
+  );
+  expect(await tab.run(hopeMark, { input: { ids: [one, two], unread: true } })).toBe("missed");
+  expect(tab.resolve(hopes)).toMatchObject({
+    unread: {},
+    notice: { n: 1, text: "Could not mark 2 mails unread." },
+  });
 });

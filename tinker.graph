@@ -1,9 +1,10 @@
 # tinker.graph 3
 account.remove.do exits{gone,removed} faults{?} reads{} writes{} calls{?,auth.forget,store.account.drop} uses{}
 app.background.do exits{value} faults{?} reads{} writes{} calls{?,store.pref.set} uses{}
-app.ensureServer exits{value} faults{} reads{} writes{} calls{} uses{}
+app.ensureServer exits{value} faults{} reads{} writes{} calls{app.waitUp} uses{}
 app.focus exits{value} faults{} reads{} writes{} calls{} uses{}
 app.open exits{value} faults{} reads{} writes{} calls{app.ensureServer,app.focus,app.window} uses{}
+app.waitUp exits{value} faults{} reads{} writes{} calls{} uses{}
 app.window exits{value} faults{} reads{} writes{} calls{} uses{}
 auth.begin exits{value} faults{} reads{} writes{auth.pending.set} calls{auth.challenge,gmail.authUrl,google.authUrl,microsoft.authUrl} uses{}
 auth.challenge exits{value} faults{} reads{} writes{} calls{} uses{}
@@ -12,6 +13,22 @@ auth.finish exits{signed,unknown} faults{} reads{?,auth.pending.of} writes{?,aut
 auth.forget exits{value} faults{} reads{?} writes{?,auth.access.delete} calls{} uses{}
 auth.refreshBy exits{value} faults{} reads{} writes{} calls{gmail.refresh,google.refresh,microsoft.refresh} uses{}
 auth.token exits{value} faults{} reads{?,auth.access.of} writes{?,auth.access.set} calls{auth.refreshBy} uses{}
+calendar.answerBy exits{value} faults{} reads{} writes{} calls{calendar.google.answer,calendar.graph.answer} uses{}
+calendar.by exits{value} faults{} reads{} writes{} calls{calendar.google,calendar.graph} uses{}
+calendar.events.load exits{value} faults{} reads{} writes{} calls{} uses{}
+calendar.google exits{value} faults{} reads{} writes{} calls{calendar.google.events,net.json} uses{}
+calendar.google.answer exits{value} faults{} reads{} writes{} calls{net.json} uses{}
+calendar.google.events exits{value} faults{} reads{} writes{} calls{calendar.google.page} uses{}
+calendar.google.item exits{value} faults{} reads{} writes{} calls{calendar.when} uses{}
+calendar.google.page exits{value} faults{} reads{} writes{} calls{calendar.google.item,net.json} uses{}
+calendar.graph exits{value} faults{} reads{} writes{} calls{calendar.graph.events,net.json} uses{}
+calendar.graph.answer exits{value} faults{} reads{} writes{} calls{net.json} uses{}
+calendar.graph.events exits{value} faults{} reads{} writes{} calls{calendar.graph.item,net.json} uses{}
+calendar.graph.item exits{value} faults{} reads{} writes{} calls{calendar.when} uses{}
+calendar.keep exits{value} faults{} reads{} writes{} calls{} uses{}
+calendar.note exits{value} faults{} reads{} writes{} calls{} uses{}
+calendar.states.load exits{value} faults{} reads{} writes{} calls{} uses{}
+calendar.when exits{value} faults{} reads{} writes{} calls{} uses{}
 code.copy.do exits{copied,unavailable} faults{} reads{} writes{} calls{} uses{}
 compose.addresses exits{value} faults{} reads{} writes{} calls{} uses{}
 compose.send exits{value} faults{?} reads{} writes{} calls{?,compose.addresses,compose.words,ui.beginSend,ui.endSend} uses{}
@@ -75,6 +92,14 @@ imap.pull exits{full} faults{} reads{} writes{} calls{imap.login,imap.metas} use
 imap.raw exits{value} faults{} reads{} writes{} calls{imap.login,imap.place,net.shape} uses{}
 imap.raws exits{value} faults{} reads{} writes{} calls{imap.login,imap.place,net.shape} uses{}
 inspect.address exits{value} faults{} reads{} writes{} calls{} uses{}
+invite.answer.do exits{answered,gone,missing,needs} faults{} reads{} writes{} calls{auth.token,calendar.answerBy,mail.owner,sync.queue} uses{}
+invite.call exits{value} faults{} reads{} writes{} calls{} uses{}
+invite.of exits{value} faults{} reads{} writes{} calls{invite.parse,render.readMime} uses{}
+invite.parse exits{value} faults{} reads{} writes{} calls{invite.call,invite.people,invite.person,invite.repeat,invite.root} uses{}
+invite.people exits{value} faults{} reads{} writes{} calls{invite.person} uses{}
+invite.person exits{value} faults{} reads{} writes{} calls{} uses{}
+invite.repeat exits{value} faults{} reads{} writes{} calls{} uses{}
+invite.root exits{value} faults{} reads{} writes{} calls{} uses{}
 link.open.do exits{opened,refused} faults{} reads{} writes{} calls{link.remember,link.routed,link.sender,route.launch} uses{}
 link.remember exits{value} faults{?} reads{} writes{} calls{?,route.domainOf,route.put} uses{}
 link.routed exits{value} faults{} reads{} writes{} calls{route.launch,route.match,route.use} uses{}
@@ -89,6 +114,14 @@ mail.compose exits{failed,gone,sent} faults{} reads{} writes{} calls{mail.delive
 mail.deliver exits{value} faults{} reads{} writes{} calls{auth.token,send.by} uses{}
 mail.followLink exits{value} faults{?} reads{} writes{} calls{?} uses{}
 mail.group exits{value} faults{?} reads{} writes{} calls{?,mail.owner} uses{}
+mail.hope.act exits{value} faults{?} reads{} writes{} calls{?,mail.hope.forget,mail.hope.missed,mail.hope.set} uses{}
+mail.hope.answer exits{value} faults{?} reads{mail.said.get} writes{mail.said.set} calls{?,mail.hope.tell} uses{}
+mail.hope.dismiss exits{value} faults{} reads{mail.hopes.get} writes{mail.hopes.set} calls{} uses{}
+mail.hope.forget exits{value} faults{} reads{mail.hopes.get} writes{mail.hopes.set} calls{} uses{}
+mail.hope.mark exits{value} faults{?} reads{} writes{} calls{?,mail.hope.forget,mail.hope.set,mail.hope.tell} uses{}
+mail.hope.missed exits{value} faults{} reads{} writes{} calls{mail.hope.tell} uses{}
+mail.hope.set exits{value} faults{} reads{mail.hopes.get} writes{mail.hopes.set} calls{} uses{}
+mail.hope.tell exits{value} faults{} reads{mail.hopes.get} writes{mail.hopes.set} calls{} uses{}
 mail.keepSource exits{value} faults{} reads{} writes{} calls{render.textOf,route.arrive,store.body.index,store.chunks.keep,store.raw.keep} uses{}
 mail.linkAction exits{value} faults{} reads{} writes{} calls{mail.followLink,mail.linkMenu.show} uses{}
 mail.linkGesture exits{value} faults{} reads{mail.recipe.picking.get} writes{} calls{mail.linkAction,mail.recipe.pick} uses{}
@@ -101,7 +134,7 @@ mail.markAll.do exits{marked} faults{} reads{} writes{} calls{mail.markMany} use
 mail.markMany exits{value} faults{} reads{} writes{} calls{mail.group,mail.setUnread} uses{}
 mail.material exits{value} faults{} reads{} writes{} calls{mail.replyOf,send.quote} uses{}
 mail.more.do exits{end,gone,more} faults{?} reads{} writes{} calls{?,store.boxPlaces,store.depth,store.depth.set,store.older,sync.queue} uses{}
-mail.open.do exits{gone,message} faults{} reads{} writes{} calls{mail.owner,mail.setUnread,mail.source,mail.thread,render.message,route.finds,store.addresses,store.alias,store.own,store.trusted.is} uses{}
+mail.open.do exits{gone,message} faults{} reads{} writes{} calls{invite.of,mail.owner,mail.setUnread,mail.source,mail.thread,render.message,route.finds,store.addresses,store.alias,store.own,store.trusted.is} uses{}
 mail.owner exits{value} faults{} reads{} writes{} calls{mail.splitId,store.accounts,store.message.find} uses{}
 mail.peek.aim exits{value} faults{} reads{mail.peek.get} writes{mail.peek.set} calls{} uses{}
 mail.peek.hide exits{value} faults{} reads{mail.peek.get} writes{mail.peek.set} calls{} uses{}
@@ -128,6 +161,7 @@ mcp.act exits{value} faults{} reads{} writes{} calls{mail.actMany} uses{}
 mcp.answer exits{value} faults{} reads{} writes{} calls{mcp.initialize,mcp.tools.answer,mcp.tools.list} uses{}
 mcp.ask exits{value} faults{} reads{} writes{} calls{mcp.accounts,mcp.folders,mcp.list,mcp.meaning,mcp.overview,mcp.read,mcp.search} uses{}
 mcp.boxFor exits{value} faults{} reads{} writes{} calls{store.newerIn} uses{}
+mcp.calendar exits{value} faults{} reads{} writes{} calls{calendar.events.load,calendar.states.load,mcp.stamp,mcp.time,store.accounts} uses{}
 mcp.change exits{value} faults{} reads{} writes{} calls{mcp.act,mcp.mark,mcp.show,mcp.sync} uses{}
 mcp.filter exits{value} faults{} reads{} writes{} calls{mcp.time,store.box} uses{}
 mcp.folders exits{value} faults{} reads{} writes{} calls{store.folders.load} uses{}
@@ -141,7 +175,7 @@ mcp.path exits{value} faults{} reads{} writes{} calls{mail.owner,mcp.boxFor} use
 mcp.read exits{value} faults{} reads{} writes{} calls{mcp.readOne} uses{}
 mcp.readOne exits{value} faults{} reads{} writes{} calls{mail.owner,mail.source,mcp.stamp,mcp.threadLines,render.brief,render.message} uses{}
 mcp.rows exits{value} faults{} reads{} writes{} calls{mcp.stamp,mcp.who,store.window} uses{}
-mcp.run exits{value} faults{} reads{} writes{} calls{mcp.ask,mcp.change} uses{}
+mcp.run exits{value} faults{} reads{} writes{} calls{mcp.ask,mcp.calendar,mcp.change} uses{}
 mcp.search exits{value} faults{} reads{} writes{} calls{mcp.filter,mcp.rows,mcp.zone,sync.findEverywhere} uses{}
 mcp.show exits{value} faults{} reads{} writes{mail.goto.set} calls{app.focus,app.window,mcp.path} uses{}
 mcp.stamp exits{value} faults{} reads{} writes{} calls{} uses{}
@@ -312,8 +346,12 @@ store.window exits{value} faults{} reads{} writes{} calls{store.filterParams,sto
 sync.account exits{value} faults{} reads{} writes{} calls{auth.token,store.folders.save,sync.foldersBy,sync.keep,sync.pullBy} uses{}
 sync.actBy exits{value} faults{} reads{} writes{} calls{google.act,imap.act} uses{}
 sync.ahead exits{value} faults{?} reads{} writes{} calls{?,store.accounts,sync.prefetch.account,sync.queueIndex} uses{}
-sync.all exits{value} faults{} reads{} writes{} calls{store.accounts,store.boxes.watched,sync.queue,sync.queueIndex} uses{}
+sync.all exits{value} faults{} reads{} writes{} calls{calendar.states.load,store.accounts,store.boxes.watched,sync.queue,sync.queueIndex} uses{}
 sync.box exits{value} faults{} reads{} writes{} calls{auth.token,store.accounts,store.apply,store.box.touch,sync.folderPullBy} uses{}
+sync.calendar exits{value} faults{} reads{} writes{} calls{calendar.keep,store.accounts,sync.calendar.failure,sync.calendar.mark,sync.calendar.pull} uses{}
+sync.calendar.failure exits{value} faults{} reads{} writes{} calls{} uses{}
+sync.calendar.mark exits{value} faults{?} reads{} writes{} calls{?,calendar.note} uses{}
+sync.calendar.pull exits{value} faults{} reads{} writes{} calls{auth.token,calendar.by} uses{}
 sync.countLater exits{value} faults{?} reads{} writes{} calls{?,auth.token,store.accounts,sync.counts} uses{}
 sync.counts exits{value} faults{} reads{} writes{} calls{store.folders.counts,store.folders.load,sync.countsBy} uses{}
 sync.countsBy exits{value} faults{} reads{} writes{} calls{google.counts,imap.counts} uses{}
@@ -327,6 +365,7 @@ sync.inbox exits{value} faults{?} reads{} writes{} calls{?,notify.announce,store
 sync.index exits{value} faults{} reads{} writes{} calls{render.textOf,store.chunks.keep,store.chunks.pending,store.chunks.unchunked,store.chunks.vectors,sync.queueIndex} uses{}
 sync.job exits{value} faults{} reads{mail.syncing.get} writes{mail.syncing.set} calls{sync.index,sync.task} uses{}
 sync.keep exits{value} faults{} reads{} writes{} calls{store.apply} uses{}
+sync.mailTask exits{value} faults{?} reads{} writes{} calls{?,sync.ahead,sync.box,sync.countLater,sync.find,sync.inbox,sync.markRemote,sync.older} uses{}
 sync.markBy exits{value} faults{} reads{} writes{} calls{google.mark,imap.mark} uses{}
 sync.markRemote exits{value} faults{?} reads{} writes{} calls{?,auth.token,store.accounts,store.message.flag,sync.markBy} uses{}
 sync.older exits{value} faults{?} reads{} writes{} calls{?,store.older,sync.older.pull} uses{}
@@ -340,7 +379,7 @@ sync.queueIndex exits{value} faults{} reads{} writes{} calls{} uses{}
 sync.quick exits{value} faults{} reads{} writes{} calls{store.accounts,sync.queue} uses{}
 sync.rawBy exits{value} faults{} reads{} writes{} calls{google.raw,imap.raw} uses{}
 sync.rawsBy exits{value} faults{} reads{} writes{} calls{google.raws,imap.raws} uses{}
-sync.task exits{value} faults{?} reads{} writes{} calls{?,sync.ahead,sync.box,sync.countLater,sync.find,sync.inbox,sync.markRemote,sync.older} uses{}
+sync.task exits{value} faults{} reads{} writes{} calls{sync.calendar,sync.mailTask} uses{}
 theme.choose.do exits{chosen,unknown} faults{} reads{} writes{theme.choice.set} calls{theme.refresh,theme.sheet.load} uses{}
 theme.colors exits{value} faults{} reads{} writes{} calls{theme.toml} uses{}
 theme.desktop exits{value} faults{} reads{} writes{} calls{theme.shape,theme.sheet} uses{}
@@ -358,14 +397,18 @@ ui.closeDraft exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} cal
 ui.editDraft exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{}
 ui.editFolders exits{value} faults{} reads{ui.foldersEdited.get} writes{ui.foldersEdited.set} calls{} uses{}
 ui.endSend exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{}
+ui.flipGroup exits{value} faults{} reads{ui.groupOrder.get} writes{} calls{ui.moveGroup} uses{}
 ui.flipRail exits{value} faults{} reads{ui.railOpen.get} writes{ui.railOpen.set} calls{} uses{}
 ui.flipWide exits{value} faults{} reads{ui.wide.get} writes{ui.wide.set} calls{} uses{}
+ui.holdGroup exits{value} faults{} reads{} writes{ui.groupDrag.set} calls{} uses{}
 ui.leave exits{value} faults{} reads{} writes{} calls{} uses{}
 ui.moveAccount exits{value} faults{} reads{} writes{ui.accountOrder.set} calls{} uses{}
+ui.moveGroup exits{value} faults{} reads{ui.groupOrder.get} writes{} calls{ui.setGrouping} uses{}
 ui.openPalette exits{value} faults{} reads{} writes{ui.paletteAt.set,ui.paletteOpen.set,ui.paletteQuery.set} calls{} uses{}
 ui.saveLayout exits{value} faults{} reads{} writes{ui.layout.set} calls{} uses{}
 ui.saveOrder exits{value} faults{} reads{ui.accountOrder.get} writes{} calls{} uses{}
-ui.setGrouping exits{value} faults{} reads{} writes{ui.grouping.set} calls{} uses{}
+ui.setDateStep exits{value} faults{} reads{ui.groupOrder.get} writes{} calls{ui.setGrouping} uses{}
+ui.setGrouping exits{value} faults{} reads{} writes{ui.groupOrder.set,ui.grouping.set} calls{} uses{}
 ui.setStacked exits{value} faults{} reads{} writes{ui.stacked.set} calls{} uses{}
 ui.startDraft exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{}
 ui.toggleAccount exits{value} faults{} reads{ui.shutAccounts.get} writes{ui.shutAccounts.set} calls{} uses{}
@@ -376,17 +419,25 @@ view src/mail/accounts.tsx#AccountRow reads{} runs{?}
 view src/mail/accounts.tsx#Accounts reads{?} runs{ui.leave}
 view src/mail/accounts.tsx#Appearance reads{?} runs{?,ui.tryLook}
 view src/mail/accounts.tsx#Background reads{?} runs{?}
+view src/mail/accounts.tsx#DateSteps reads{} runs{ui.setDateStep}
 view src/mail/accounts.tsx#FolderChoices reads{?,ui.accountOrder.get} runs{}
 view src/mail/accounts.tsx#Fonts reads{?} runs{?,ui.tryLook}
 view src/mail/accounts.tsx#Gallery reads{} runs{ui.tryLook}
-view src/mail/accounts.tsx#GroupBy reads{?,ui.grouping.get} runs{ui.setGrouping,ui.tryLook}
+view src/mail/accounts.tsx#GroupBy reads{ui.groupDrag.get,ui.groupOrder.get} runs{ui.holdGroup,ui.moveGroup}
+view src/mail/accounts.tsx#GroupRow reads{} runs{ui.flipGroup,ui.moveGroup}
 view src/mail/accounts.tsx#Stacking reads{ui.stacked.get} runs{ui.setStacked,ui.tryLook}
 view src/mail/accounts.tsx#Trusted reads{?} runs{?}
+view src/mail/calendar.tsx#Answers reads{?,mail.said.get} runs{mail.hope.answer}
+view src/mail/calendar.tsx#CalendarPage reads{?} runs{}
+view src/mail/calendar.tsx#Connect reads{} runs{ui.leave}
+view src/mail/calendar.tsx#EventTime reads{?} runs{}
+view src/mail/calendar.tsx#InviteCard reads{?} runs{}
+view src/mail/calendar.tsx#When reads{?} runs{}
 view src/mail/editor.tsx#Editor reads{} runs{ui.editDraft}
 view src/mail/inbox.tsx#AccountBoxes reads{?,ui.foldersEdited.get,ui.shutAccounts.get} runs{}
 view src/mail/inbox.tsx#AccountFolders reads{} runs{ui.editFolders}
 view src/mail/inbox.tsx#AccountHead reads{} runs{ui.toggleAccount}
-view src/mail/inbox.tsx#ActAll reads{} runs{?}
+view src/mail/inbox.tsx#ActAll reads{} runs{mail.hope.act}
 view src/mail/inbox.tsx#Box reads{?,ui.grouping.get,ui.stacked.get} runs{}
 view src/mail/inbox.tsx#BoxTitle reads{?} runs{}
 view src/mail/inbox.tsx#Compose reads{} runs{ui.startDraft}
@@ -394,9 +445,13 @@ view src/mail/inbox.tsx#Empty reads{?} runs{}
 view src/mail/inbox.tsx#FolderName reads{?} runs{}
 view src/mail/inbox.tsx#FolderPicker reads{} runs{ui.editFolders}
 view src/mail/inbox.tsx#FolderSwitch reads{} runs{?}
-view src/mail/inbox.tsx#GroupHead reads{ui.armed.get} runs{ui.arm}
+view src/mail/inbox.tsx#From reads{mail.hopes.get} runs{}
+view src/mail/inbox.tsx#GroupHead reads{mail.hopes.get} runs{}
+view src/mail/inbox.tsx#GroupTools reads{ui.armed.get} runs{ui.arm}
 view src/mail/inbox.tsx#ListEnd reads{?} runs{?}
-view src/mail/inbox.tsx#MarkAll reads{} runs{?}
+view src/mail/inbox.tsx#MarkAll reads{} runs{mail.hope.mark}
+view src/mail/inbox.tsx#MessageRow reads{mail.hopes.get} runs{}
+view src/mail/inbox.tsx#Notice reads{mail.hopes.get} runs{mail.hope.dismiss}
 view src/mail/inbox.tsx#Peek reads{mail.peek.get} runs{}
 view src/mail/inbox.tsx#Rail reads{?,ui.accountOrder.get,ui.railOpen.get} runs{ui.toggleRail}
 view src/mail/inbox.tsx#Servers reads{?} runs{}
@@ -407,7 +462,7 @@ view src/mail/look.tsx#LookList reads{?,ui.grouping.get,ui.stacked.get} runs{}
 view src/mail/palette.tsx#Palette reads{ui.paletteOpen.get,ui.paletteQuery.get} runs{ui.openPalette}
 view src/mail/palette.tsx#Pick reads{} runs{?,ui.openPalette,ui.toggleRail}
 view src/mail/palette.tsx#Picks reads{?,ui.paletteAt.get} runs{}
-view src/mail/reader.tsx#ActButton reads{} runs{?}
+view src/mail/reader.tsx#ActButton reads{} runs{mail.hope.act,mail.hope.forget}
 view src/mail/reader.tsx#Answer reads{?} runs{ui.startDraft}
 view src/mail/reader.tsx#Composer reads{ui.draft.get} runs{}
 view src/mail/reader.tsx#DraftFields reads{} runs{ui.editDraft}
@@ -416,10 +471,10 @@ view src/mail/reader.tsx#DraftForm reads{} runs{compose.send}
 view src/mail/reader.tsx#DraftFrom reads{?} runs{ui.editDraft}
 view src/mail/reader.tsx#File reads{} runs{ui.leave}
 view src/mail/reader.tsx#Message reads{?} runs{}
-view src/mail/reader.tsx#MoveTo reads{?} runs{?}
+view src/mail/reader.tsx#MoveTo reads{?} runs{mail.hope.act}
 view src/mail/reader.tsx#NewMail reads{ui.draft.get} runs{}
 view src/mail/reader.tsx#QuoteSwitch reads{} runs{ui.editDraft}
-view src/mail/reader.tsx#Tools reads{} runs{?}
+view src/mail/reader.tsx#Tools reads{mail.hopes.get} runs{mail.hope.mark}
 view src/mail/reader.tsx#Trust reads{} runs{?}
 view src/mail/reader.tsx#Wide reads{ui.wide.get} runs{ui.toggleWide}
 view src/mail/route.tsx#AddRule reads{} runs{?}
@@ -451,4 +506,4 @@ hook reorder#start reads{} writes{} runs{ui.moveAccount,ui.saveOrder} wraps{} us
 hook theme.server#start reads{} writes{theme.choice.set} runs{theme.refresh} wraps{} uses{}
 hook throttle#close reads{throttle.drainer.get} writes{} runs{?} wraps{} uses{}
 hook throttle#start reads{} writes{throttle.drainer.set} runs{?} wraps{} uses{}
-hook ui#start reads{} writes{ui.accountOrder.set,ui.grouping.set,ui.layout.set,ui.railOpen.set,ui.shutAccounts.set,ui.stacked.set} runs{} wraps{} uses{}
+hook ui#start reads{} writes{ui.accountOrder.set,ui.groupOrder.set,ui.grouping.set,ui.layout.set,ui.railOpen.set,ui.shutAccounts.set,ui.stacked.set} runs{} wraps{} uses{}

@@ -2,6 +2,7 @@ import { operation, tag } from "@tinkered/core";
 import { z } from "zod";
 
 import { accessToken } from "./auth.server";
+import { calendarBy, keepEvents, loadCalendarStates, noteCalendar } from "./calendar.server";
 import { mailAction, mailBoard, provider, syncing } from "./contract";
 import { embedder } from "./embed.server";
 import {
@@ -400,7 +401,7 @@ const queueIndex = operation({
 
 const keepOnClose = tag<readonly string[]>({ label: "sync.keepOnClose", default: ["mark"] });
 
-const task = z.discriminatedUnion("kind", [
+const mailTask = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("inbox"), account: z.string() }),
   z.object({ kind: z.literal("box"), account: z.string(), folder: z.string() }),
   z.object({ kind: z.literal("ahead"), account: z.string() }),
@@ -413,6 +414,11 @@ const task = z.discriminatedUnion("kind", [
     pids: z.array(z.string()),
     unread: z.boolean(),
   }),
+]);
+
+const task = z.discriminatedUnion("kind", [
+  ...mailTask.options,
+  z.object({ kind: z.literal("calendar"), account: z.string() }),
 ]);
 
 export const queueTask = operation({
@@ -700,9 +706,99 @@ export const fetchOlder = operation({
   },
 });
 
-const runTask = operation({
-  label: "sync.task",
-  input: task,
+const pullCalendar = operation({
+  label: "sync.calendar.pull",
+  input: z.object({ account: z.string(), provider }),
+  depends: { accessToken, calendarBy },
+  run: async ({ accessToken, calendarBy }, { input }) => {
+    const access = await accessToken.run({ input: { ...input, aim: "calendar" } });
+    return calendarBy.run({ input: { provider: input.provider, access } });
+  },
+});
+
+const refusedBy = tag<readonly number[]>({ label: "sync.refusedBy", default: [400, 401, 403] });
+
+const turnedOff = tag<{ readonly says: RegExp; readonly text: string }>({
+  label: "sync.calendar.turnedOff",
+  default: {
+    says: /accessNotConfigured|SERVICE_DISABLED|has not been used in project/,
+    text: "The Calendar API is turned off in this app's Google Cloud project.",
+  },
+});
+
+const calendarFailure = operation({
+  label: "sync.calendar.failure",
+  input: z.object({ error: z.unknown() }),
+  depends: { refusedBy, turnedOff },
+  run: ({ refusedBy, turnedOff }, { input }) => {
+    const why = z
+      .object({
+        kind: z.string().catch("failed"),
+        payload: z.object({ status: z.number(), body: z.string() }).partial().catch({}),
+      })
+      .catch({ kind: "failed", payload: {} })
+      .parse(input.error);
+    if (turnedOff.says.test(why.payload.body ?? "")) {
+      return { state: "failed" as const, error: turnedOff.text };
+    }
+
+    const status = why.payload.status ?? 0;
+    const refused = refusedBy.includes(status) || why.kind === "SignedOut";
+    return {
+      state: refused ? ("needs" as const) : ("failed" as const),
+      error: status ? `${why.kind} ${status}` : why.kind,
+    };
+  },
+});
+
+const markCalendar = operation({
+  label: "sync.calendar.mark",
+  input: z.object({
+    account: z.string(),
+    state: z.enum(["ok", "needs", "failed", "off"]),
+    error: z.string(),
+    at: z.number(),
+  }),
+  depends: { noteCalendar, invalidate: mailBoard.invalidate },
+  run: async ({ noteCalendar, invalidate }, { input }) => {
+    noteCalendar.run({ input });
+    await invalidate.run({ input: { events: {}, calendarStates: {} } });
+    return input.state;
+  },
+});
+
+export const syncCalendar = operation({
+  label: "sync.calendar",
+  input: z.object({ account: z.string() }),
+  depends: { listAccounts, pullCalendar, keepEvents, markCalendar, calendarFailure },
+  run: async (deps, { input, clock }) => {
+    const owner = deps.listAccounts.run().find((a) => a.id === input.account);
+    if (!owner) return "gone" as const;
+
+    const at = clock.currentTimeMillis();
+    const mark = { account: owner.id, at, error: "" };
+    if (owner.provider === "gmail") {
+      return deps.markCalendar.run({ input: { ...mark, state: "off" } });
+    }
+
+    const done = await deps.pullCalendar.settle({
+      input: { account: owner.id, provider: owner.provider },
+    });
+    if (done.status === "success") {
+      deps.keepEvents.run({ input: { account: owner.id, events: done.value } });
+      return deps.markCalendar.run({ input: { ...mark, state: "ok" } });
+    }
+
+    const failure = deps.calendarFailure.run({
+      input: { error: done.status === "failed" ? done.error : {} },
+    });
+    return deps.markCalendar.run({ input: { ...mark, ...failure } });
+  },
+});
+
+const runMailTask = operation({
+  label: "sync.mailTask",
+  input: mailTask,
   depends: {
     syncInbox,
     syncBox,
@@ -735,6 +831,16 @@ const runTask = operation({
   },
 });
 
+const runTask = operation({
+  label: "sync.task",
+  input: task,
+  depends: { runMailTask, syncCalendar },
+  run: async ({ runMailTask, syncCalendar }, { input: job }) => {
+    if (job.kind === "calendar") return syncCalendar.run({ input: job });
+    return runMailTask.run({ input: job });
+  },
+});
+
 export const runJob = operation({
   label: "sync.job",
   input: z.custom<Job>(),
@@ -752,17 +858,33 @@ export const runJob = operation({
   },
 });
 
+const calendarEvery = tag<number>({ label: "sync.calendarEvery", default: 10 * 60_000 });
+
 export const syncAll = operation({
   label: "sync.all",
-  depends: { listAccounts, watchedBoxes, queueTask, watchFor, queueIndex },
-  run: ({ listAccounts, watchedBoxes, queueTask, watchFor, queueIndex }, { clock }) => {
+  depends: {
+    listAccounts,
+    watchedBoxes,
+    queueTask,
+    watchFor,
+    queueIndex,
+    loadCalendarStates,
+    calendarEvery,
+  },
+  run: (deps, { clock }) => {
+    const { listAccounts, watchedBoxes, queueTask, watchFor, queueIndex } = deps;
     queueIndex.run();
 
+    const now = clock.currentTimeMillis();
+    const calendars = deps.loadCalendarStates.run({ input: {} });
     const all = listAccounts.run();
     for (const a of all) {
       queueTask.run({ input: { task: { kind: "inbox", account: a.id }, priority: "inbox" } });
+      const last = calendars.find((c) => c.account === a.id);
+      if (last?.state === "off" || (last && now - last.at < deps.calendarEvery)) continue;
+      queueTask.run({ input: { task: { kind: "calendar", account: a.id }, priority: "quiet" } });
     }
-    const since = clock.currentTimeMillis() - watchFor;
+    const since = now - watchFor;
     for (const box of watchedBoxes.run({ input: { since } })) {
       queueTask.run({ input: { task: { kind: "box", ...box }, priority: "inbox" } });
     }

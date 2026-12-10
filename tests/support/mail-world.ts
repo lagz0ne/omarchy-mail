@@ -148,6 +148,8 @@ export type World = {
   opened: string[];
   copied: string[];
   clipboard: boolean;
+  calendar: "on" | "denied" | "missing" | "off";
+  answered: string[];
   localState: Record<string, string>;
   embedReady: boolean;
   embedded: number;
@@ -279,7 +281,158 @@ const imapRows = [
   },
 ];
 
+const calApi = "/calendar/v3";
+
+const guarded =
+  (handle: Fake[1]): Fake[1] =>
+  (world, url, body) =>
+    world.calendar === "denied" || world.calendar === "off"
+      ? json(
+          { error: { code: 403, status: world.calendar === "off" ? "SERVICE_DISABLED" : "" } },
+          403,
+        )
+      : handle(world, url, body);
+
+const calendarList = () =>
+  json({
+    items: [
+      { id: "ann@gmail.com", summary: "Ann", backgroundColor: "#3366ff", primary: true },
+      {
+        id: "team",
+        summary: "Team",
+        summaryOverride: "Work",
+        backgroundColor: "#f63",
+        selected: true,
+      },
+      { id: "holidays", summary: "Holidays", selected: false },
+    ],
+  });
+
+const googlePatch = (world: World, url: URL, body: string) => {
+  world.answered.push(`google:${decodeURIComponent(url.pathname.split("/").at(-1) ?? "")}:${body}`);
+  return json({});
+};
+
+const invited = {
+  id: "ev1",
+  attendees: [
+    { email: "org@x.org" },
+    { email: "ann@gmail.com", self: true, responseStatus: "needsAction" },
+  ],
+};
+
+const googleFind = (world: World, url: URL) => {
+  const known =
+    world.calendar !== "missing" && url.searchParams.get("iCalUID") === "inv-1@google.com";
+  return json({ items: known ? [invited] : [] });
+};
+
+const teamEvents = (_world: World, url: URL) => {
+  if (url.searchParams.get("pageToken")) {
+    const retro = {
+      id: "t2",
+      summary: "Retro",
+      start: { date: "2026-12-12" },
+      end: { date: "2026-12-13" },
+    };
+    return json({ items: [retro] });
+  }
+  const gone = { id: "t1", status: "cancelled", start: { dateTime: "2026-12-11T09:00:00+07:00" } };
+  return json({ nextPageToken: "p2", items: [gone] });
+};
+
+const planning = {
+  id: "ev1_20261211",
+  iCalUID: "inv-1@google.com",
+  summary: "Planning",
+  location: "Room 4",
+  hangoutLink: "https://meet.google.com/abc-defg-hij",
+  recurringEventId: "ev1",
+  start: { dateTime: "2026-12-11T14:00:00+07:00" },
+  end: { dateTime: "2026-12-11T15:00:00+07:00" },
+  organizer: { email: "org@x.org" },
+  attendees: [{ email: "ann@gmail.com", self: true, responseStatus: "tentative" }],
+};
+
+const focus = {
+  id: "own",
+  summary: "Focus",
+  start: { dateTime: "2026-12-12T02:00:00Z" },
+  end: {},
+  organizer: { email: "ann@gmail.com", self: true },
+};
+
+const standup = {
+  id: "e1",
+  iCalUId: "inv-2",
+  subject: "Standup",
+  type: "occurrence",
+  start: { dateTime: "2026-12-11T02:00:00.0000000" },
+  end: { dateTime: "2026-12-11T02:15:00.0000000" },
+  location: { displayName: "" },
+  onlineMeeting: { joinUrl: "https://teams.microsoft.com/l/meetup-join/x" },
+  responseStatus: { response: "notResponded" },
+  organizer: { emailAddress: { address: "lead@x.org" } },
+};
+
+const holiday = {
+  id: "e2",
+  subject: "Holiday",
+  isAllDay: true,
+  isOrganizer: true,
+  start: { dateTime: "2026-12-24T00:00:00.0000000" },
+  end: { dateTime: "2026-12-25T00:00:00.0000000" },
+  responseStatus: { response: "organizer" },
+};
+
+const calendarView = (_world: World, url: URL) => {
+  if (url.searchParams.get("$skip")) {
+    const when = { dateTime: "2026-12-11T00:00:00" };
+    return json({
+      value: [{ id: "e3", subject: "Gone", isCancelled: true, start: when, end: when }],
+    });
+  }
+  const next = `https://graph.microsoft.com${url.pathname}?$skip=1`;
+  return json({ "@odata.nextLink": next, value: [standup, holiday] });
+};
+
+const graphFind = (world: World, url: URL) => {
+  const known = world.calendar !== "missing" && url.searchParams.get("$filter")?.includes("inv-2");
+  return json({ value: known ? [{ id: "e1" }] : [] });
+};
+
+const graphAnswer = (world: World, url: URL) => {
+  world.answered.push(`graph:${url.pathname.split("/").slice(-2).join("/")}`);
+  return new Response(null, { status: 202 });
+};
+
+const google = "www.googleapis.com";
+
+const graph = "graph.microsoft.com";
+
+const calendarFakes: Fake[] = [
+  [at(google, `${calApi}/users/me/calendarList`), guarded(calendarList)],
+  [
+    (url, method) => at(google, /\/events\/[^/]+$/)(url) && method === "PATCH",
+    guarded(googlePatch),
+  ],
+  [(url) => at(google, /\/events$/)(url) && url.searchParams.has("iCalUID"), guarded(googleFind)],
+  [at(google, `${calApi}/calendars/team/events`), guarded(teamEvents)],
+  [
+    at(google, /^\/calendar\/v3\/calendars\/[^/]+\/events$/),
+    guarded(() => json({ items: [planning, focus] })),
+  ],
+  [
+    at(graph, "/v1.0/me/calendars"),
+    guarded(() => json({ value: [{ id: "c1", name: "Calendar", hexColor: "#e33" }] })),
+  ],
+  [at(graph, /\/calendarView$/), guarded(calendarView)],
+  [at(graph, "/v1.0/me/events"), guarded(graphFind)],
+  [at(graph), guarded(graphAnswer)],
+];
+
 const fakes: Fake[] = [
+  ...calendarFakes,
   [at("oauth2.googleapis.com"), tokens("g")],
   [at("openidconnect.googleapis.com"), () => json({ email: "ann@gmail.com", name: "Ann" })],
   [at("gmail.googleapis.com", `${gmail}/profile`), () => json({ historyId: "100" })],
@@ -403,6 +556,8 @@ export async function boot(
     opened: [],
     copied: [],
     clipboard: true,
+    calendar: "on",
+    answered: [],
     localState: {},
     embedReady: true,
     embedded: 0,

@@ -85,6 +85,7 @@ test("mcp: handshake, tool list, ping; notifications and bad requests", async ()
     })
     .parse((await c.rpc("tools/list")).result);
   expect(listed.tools.map((t) => t.name)).toEqual([
+    "calendar",
     "accounts",
     "folders",
     "overview",
@@ -410,4 +411,42 @@ test("mcp: semantic search finds mail by meaning with its passage; loading and o
     indexed: "0 of 0 mails",
     error: "Search by meaning is off in this server.",
   });
+});
+
+test("mcp: calendar lists events across accounts and names the ones not connected", async () => {
+  const c = await client();
+  await c.signIn("google");
+  const calendar = z.object({
+    events: z.array(
+      z.object({
+        start: z.string(),
+        title: z.string(),
+        account: z.string(),
+        call: z.string().optional(),
+      }),
+    ),
+    notConnected: z.array(z.string()),
+  });
+  const read = async (args: unknown) => calendar.parse((await c.tool("calendar", args)).json());
+  const all = { from: "2026-12-10", days: 30 };
+
+  const google = await c.poll(
+    () => read(all),
+    (v) => v.events.length > 0,
+  );
+  expect(google.events.map((e) => e.title)).toEqual(["Planning", "Retro", "Focus"]);
+  expect(google.events[0]?.call).toBe("https://meet.google.com/abc-defg-hij");
+  expect(google.events[1]?.start).toContain("(all day)");
+
+  c.world.calendar = "denied";
+  await c.signIn("microsoft");
+  const later = await c.poll(
+    () => read(all),
+    (v) => v.notConnected.length > 0,
+  );
+  expect(later.notConnected).toHaveLength(1);
+  expect((await read({ from: "2026-12-12", days: 1 })).events.map((e) => e.title)).toEqual([
+    "Retro",
+    "Focus",
+  ]);
 });
