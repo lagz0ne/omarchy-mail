@@ -20,6 +20,12 @@ import {
   tryLook,
   grouping,
   setGrouping,
+  groupOrder,
+  moveGroup,
+  flipGroup,
+  setDateStep,
+  holdGroup,
+  groupDrag,
   layout,
   moveAccount,
   saveOrder,
@@ -225,54 +231,83 @@ test("accounts keep the order they were dragged into; a broken memory is ignored
   await fresh.close();
 });
 
-test("the mail list grouping is remembered; a broken memory falls back to days", async () => {
+test("the mail list grouping is remembered; old memories still read; a broken one falls back", async () => {
   const kept = new Map<string, string>([["mail.group", "fortnight"]]);
   const memory = {
     getItem: (key: string) => kept.get(key) ?? null,
     setItem: (key: string, value: string) => void kept.set(key, value),
   };
-  const app = await createScope({
-    capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })],
-  }).ready;
+  const open = async () =>
+    createScope({ capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })] }).ready;
 
+  const app = await open();
   expect(app.resolve(grouping)).toEqual(["day"]);
-  expect(app.run(setGrouping, { input: { by: ["sender", "week", "month", "sender"] } })).toEqual([
-    "sender",
-    "week",
-  ]);
-  expect(kept.get("mail.group")).toBe('["sender","week"]');
+  expect(app.resolve(groupOrder)).toEqual({ order: ["date", "none", "sender"], step: "day" });
+  expect(
+    app.run(setGrouping, { input: { order: ["sender", "date", "none"], step: "week" } }),
+  ).toEqual(["sender", "week"]);
+  expect(kept.get("mail.group")).toBe('{"order":["sender","date","none"],"step":"week"}');
   await app.close();
 
-  const fresh = await createScope({
-    capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })],
-  }).ready;
+  const fresh = await open();
   expect(fresh.resolve(grouping)).toEqual(["sender", "week"]);
   await fresh.close();
 
-  kept.set("mail.group", "month");
-  const old = await createScope({
-    capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })],
-  }).ready;
-  expect(old.resolve(grouping)).toEqual(["month"]);
-  await old.close();
-
-  kept.set("mail.group", '["day","week"]');
-  const bad = await createScope({
-    capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })],
-  }).ready;
-  expect(bad.resolve(grouping)).toEqual(["day"]);
-  await bad.close();
+  const read = async (memo: string) => {
+    kept.set("mail.group", memo);
+    const scope = await open();
+    const out = { by: scope.resolve(grouping), order: scope.resolve(groupOrder) };
+    await scope.close();
+    return out;
+  };
+  expect(await read("month")).toEqual({
+    by: ["month"],
+    order: { order: ["date", "none", "sender"], step: "month" },
+  });
+  expect(await read("off")).toEqual({
+    by: [],
+    order: { order: ["none", "date", "sender"], step: "day" },
+  });
+  expect(await read('["sender","week"]')).toEqual({
+    by: ["sender", "week"],
+    order: { order: ["sender", "date", "none"], step: "week" },
+  });
+  expect((await read('["day","week"]')).by).toEqual(["day"]);
 });
 
-test("picking a grouping adds it in order; a second date level replaces the first", async () => {
+test("grouping rows: drag to order, None cuts the list, a click turns a row on or off", async () => {
   const app = await createScope({ capsules: [exits({ file: process.env.TINKER_EXITS }), ui()] })
     .ready;
-  const { regroup, arrange } = app.resolve(groups).get();
-  expect(regroup(["day"], "sender")).toEqual(["day", "sender"]);
-  expect(regroup(["day", "sender"], "week")).toEqual(["week", "sender"]);
-  expect(regroup(["day", "sender"], "day")).toEqual(["sender"]);
-  expect(regroup(["sender"], "month")).toEqual(["sender", "month"]);
-  expect(regroup(["day", "sender"], "off")).toEqual([]);
+  const now = () => app.resolve(groupOrder).order;
+
+  expect(app.run(moveGroup, { input: { item: "sender", to: 1 } })).toBe("moved");
+  expect(now()).toEqual(["date", "sender", "none"]);
+  expect(app.resolve(grouping)).toEqual(["day", "sender"]);
+  expect(app.run(moveGroup, { input: { item: "sender", to: 9 } })).toBe("moved");
+  expect(app.run(moveGroup, { input: { item: "sender", to: 2 } })).toBe("same");
+
+  expect(app.run(moveGroup, { input: { item: "none", to: -3 } })).toBe("moved");
+  expect(app.resolve(grouping)).toEqual([]);
+
+  expect(app.run(flipGroup, { input: { item: "sender" } })).toBe("on");
+  expect(now()).toEqual(["sender", "none", "date"]);
+  expect(app.run(flipGroup, { input: { item: "date" } })).toBe("on");
+  expect(app.resolve(grouping)).toEqual(["sender", "day"]);
+  expect(app.run(flipGroup, { input: { item: "sender" } })).toBe("off");
+  expect(now()).toEqual(["date", "none", "sender"]);
+
+  expect(app.run(setDateStep, { input: { step: "month" } })).toEqual(["month"]);
+
+  expect(app.run(holdGroup, { input: { item: "date" } })).toBe("date");
+  expect(app.resolve(groupDrag)).toBe("date");
+  expect(app.run(holdGroup, { input: { item: "" } })).toBe("");
+  await app.close();
+});
+
+test("arranging rows under heads, level by level", async () => {
+  const app = await createScope({ capsules: [exits({ file: process.env.TINKER_EXITS }), ui()] })
+    .ready;
+  const { arrange } = app.resolve(groups).get();
 
   const rows = [
     { at: "today", from: "a" },

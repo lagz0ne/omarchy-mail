@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { createScope } from "@tinkered/core";
 import { z } from "zod";
@@ -6,6 +6,7 @@ import { z } from "zod";
 import { defineMain } from "~/base/main";
 
 import { launcher, openApp } from "@/app/launcher.server";
+import { browsers } from "@/mail/route.server";
 
 const set = z
   .string()
@@ -13,18 +14,45 @@ const set = z
   .transform((v) => v || undefined);
 
 const openEnv = z
-  .object({ HOME: set, XDG_DATA_HOME: set, MAIL_HOME: set, PORT: set, PUBLIC_ORIGIN: set })
+  .object({
+    HOME: set,
+    USERPROFILE: set,
+    XDG_DATA_HOME: set,
+    MAIL_HOME: set,
+    PORT: set,
+    PUBLIC_ORIGIN: set,
+  })
+  .transform((e) => ({ ...e, HOME: e.HOME ?? e.USERPROFILE ?? "/tmp" }))
   .transform((e) => ({
     ...e,
-    XDG_DATA_HOME: e.XDG_DATA_HOME ?? join(e.HOME ?? "/tmp", ".local/share"),
+    XDG_DATA_HOME: e.XDG_DATA_HOME ?? join(e.HOME, ".local/share"),
   }))
   .transform((e) => ({
+    home: e.HOME,
     origin: e.PUBLIC_ORIGIN ?? `http://127.0.0.1:${e.PORT ?? "6245"}`,
     profileDir: join(e.MAIL_HOME ?? join(e.XDG_DATA_HOME, "omarchy-mail"), "window"),
+    service:
+      process.platform === "linux" && e.MAIL_HOME === undefined && e.PORT === undefined
+        ? "omarchy-mail"
+        : null,
   }));
 
+const compiled = !/^bun(\.exe)?$/.test(basename(process.execPath));
+
 export default defineMain(async ({ env, signal, stdout, stderr, exit }) => {
-  const app = createScope({ signal, capsules: [launcher(openEnv.parse(env))] });
+  const own = openEnv.parse(env);
+  const app = createScope({
+    signal,
+    capsules: [
+      browsers({ home: own.home, platform: process.platform }),
+      launcher({
+        origin: own.origin,
+        profileDir: own.profileDir,
+        service: own.service,
+        self: compiled ? [process.execPath, "serve"] : [],
+      }),
+    ],
+  });
   const live = await app.ready;
   const done = await live.settle(openApp);
 

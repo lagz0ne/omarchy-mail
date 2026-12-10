@@ -39,15 +39,53 @@ export type Grouping = readonly GroupLevel[];
 
 export const dateLevels: readonly GroupLevel[] = ["day", "week", "month"];
 
-const groupingShape = z
+export const groupItems = ["date", "sender", "none"] as const;
+
+export type GroupItem = (typeof groupItems)[number];
+
+export const dateSteps = ["day", "week", "month"] as const;
+
+export type DateStep = (typeof dateSteps)[number];
+
+export const arrangementShape = z.object({
+  order: z
+    .array(z.enum(groupItems))
+    .length(groupItems.length)
+    .refine((order) => new Set(order).size === order.length, "an item appears twice"),
+  step: z.enum(dateSteps),
+});
+
+export type Arrangement = z.infer<typeof arrangementShape>;
+
+export const levelsOf = arrangementShape.transform(({ order, step }): Grouping =>
+  order
+    .slice(0, order.indexOf("none"))
+    .map((item): GroupLevel => (item === "date" ? step : "sender")),
+);
+
+const fromLevels = z
   .array(levelShape)
   .refine((by) => new Set(by).size === by.length, "a level appears twice")
-  .refine((by) => by.filter((level) => dateLevels.includes(level)).length <= 1, "two date levels");
+  .refine((by) => by.filter((level) => dateLevels.includes(level)).length <= 1, "two date levels")
+  .transform((by): Arrangement => {
+    const on = by.map((level): GroupItem => (level === "sender" ? "sender" : "date"));
+    const off = groupItems.filter((item) => item !== "none" && !on.includes(item));
+    const step = dateSteps.find((one) => by.includes(one)) ?? "day";
+    return { order: [...on, "none", ...off], step };
+  });
 
 const keptGrouping = z.union([
-  jsonOf.pipe(groupingShape),
-  z.enum(groupings).transform((by): Grouping => (by === "off" ? [] : [by])),
+  jsonOf.pipe(arrangementShape),
+  jsonOf.pipe(fromLevels),
+  z.enum(groupings).transform((by) => fromLevels.parse(by === "off" ? [] : [by])),
 ]);
+
+const firstArrangement: Arrangement = { order: ["date", "none", "sender"], step: "day" };
+
+export const groupOrder = data<Arrangement>({
+  label: "ui.groupOrder",
+  initial: firstArrangement,
+});
 
 export const grouping = data<Grouping>({ label: "ui.grouping", initial: ["day"] });
 
@@ -94,16 +132,68 @@ export const tryLook = operation({
 
 export const setGrouping = operation({
   label: "ui.setGrouping",
-  input: z.object({ by: groupingShape }),
-  depends: { kept: grouping.atScope.controller, memory, groupKey },
-  run: ({ kept, memory, groupKey }, { input }) => {
-    const dated = input.by.findIndex((level) => dateLevels.includes(level));
-    const by = input.by.filter(
-      (level, i) => input.by.indexOf(level) === i && (i === dated || !dateLevels.includes(level)),
-    );
+  input: arrangementShape,
+  depends: {
+    kept: grouping.atScope.controller,
+    order: groupOrder.atScope.controller,
+    memory,
+    groupKey,
+  },
+  run: ({ kept, order, memory, groupKey }, { input }) => {
+    const by = levelsOf.parse(input);
+    order.set(input);
     kept.set(by);
-    memory?.setItem(groupKey, JSON.stringify(by));
+    memory?.setItem(groupKey, JSON.stringify(input));
     return by;
+  },
+});
+
+export const moveGroup = operation({
+  label: "ui.moveGroup",
+  input: z.object({ item: z.enum(groupItems), to: z.number().int() }),
+  depends: { order: groupOrder.atScope.controller, setGrouping },
+  run: ({ order, setGrouping }, { input }) => {
+    const now = order.get();
+    const rest = now.order.filter((item) => item !== input.item);
+    const to = Math.min(Math.max(input.to, 0), rest.length);
+    const next = [...rest.slice(0, to), input.item, ...rest.slice(to)];
+    if (next.join() === now.order.join()) return "same" as const;
+
+    setGrouping.run({ input: { ...now, order: next } });
+    return "moved" as const;
+  },
+});
+
+export const flipGroup = operation({
+  label: "ui.flipGroup",
+  input: z.object({ item: z.enum(["date", "sender"]) }),
+  depends: { order: groupOrder.atScope.controller, moveGroup },
+  run: ({ order, moveGroup }, { input }) => {
+    const now = order.get().order;
+    const at = now.indexOf(input.item);
+    const none = now.indexOf("none");
+    moveGroup.run({ input: { item: input.item, to: none } });
+    return at < none ? ("off" as const) : ("on" as const);
+  },
+});
+
+export const setDateStep = operation({
+  label: "ui.setDateStep",
+  input: z.object({ step: z.enum(dateSteps) }),
+  depends: { order: groupOrder.atScope.controller, setGrouping },
+  run: ({ order, setGrouping }, { input }) =>
+    setGrouping.run({ input: { ...order.get(), step: input.step } }),
+});
+
+export const groupDrag = data<GroupItem | "">({ label: "ui.groupDrag", initial: "" });
+
+export const holdGroup = operation({
+  label: "ui.holdGroup",
+  input: z.object({ item: z.enum([...groupItems, ""]) }),
+  depends: { held: groupDrag.atScope.controller },
+  run: ({ held }, { input }) => {
+    held.set(input.item);
+    return input.item;
   },
 });
 
@@ -459,7 +549,13 @@ export const ui = capsule({
     moveAccount,
     saveOrder,
     grouping,
+    groupOrder,
     setGrouping,
+    moveGroup,
+    flipGroup,
+    setDateStep,
+    groupDrag,
+    holdGroup,
     look,
     tryLook,
     stacked,
@@ -493,8 +589,15 @@ export const ui = capsule({
         order,
       );
 
-      const by = keptGrouping.catch(["day"]).parse(config.memory?.getItem(config.groupKey));
-      load(grouping, { role: "state", explain: "How the mail list is grouped by date" }).set(by);
+      const arranged = keptGrouping
+        .catch(firstArrangement)
+        .parse(config.memory?.getItem(config.groupKey));
+      load(groupOrder, { role: "state", explain: "The grouping rows, in their order" }).set(
+        arranged,
+      );
+      load(grouping, { role: "state", explain: "How the mail list is grouped" }).set(
+        levelsOf.parse(arranged),
+      );
 
       load(stacked, { role: "state", explain: "Whether a conversation shows as one row" }).set(
         config.memory?.getItem(config.stackKey) !== "off",

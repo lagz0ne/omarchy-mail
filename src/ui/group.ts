@@ -1,7 +1,5 @@
 import { resource } from "@tinkered/core";
 
-import { dateLevels, type GroupChoice, type Grouping } from "./index";
-
 export type Head = { readonly key: string; readonly label: string };
 
 export type Arranged<T> =
@@ -12,15 +10,6 @@ export const groups = resource({
   label: "ui.groups",
   config: {},
   factory: () => {
-    const regroup = (by: Grouping, pick: GroupChoice): Grouping => {
-      if (pick === "off") return [];
-      if (by.includes(pick)) return by.filter((level) => level !== pick);
-      if (dateLevels.includes(pick) && by.some((level) => dateLevels.includes(level))) {
-        return by.map((level) => (dateLevels.includes(level) ? pick : level));
-      }
-      return [...by, pick];
-    };
-
     const arrange = <T>(
       rows: readonly T[],
       levels: readonly ((row: T) => Head)[],
@@ -55,6 +44,6 @@ export const groups = resource({
       return under;
     };
 
-    return { regroup, arrange, gather };
+    return { arrange, gather };
   },
 });

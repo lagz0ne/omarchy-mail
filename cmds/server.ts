@@ -45,6 +45,7 @@ const mailEnv = z
   .object({
     PORT: set,
     HOME: set,
+    USERPROFILE: set,
     PUBLIC_ORIGIN: set,
     XDG_DATA_HOME: set,
     XDG_STATE_HOME: set,
@@ -59,7 +60,7 @@ const mailEnv = z
   })
   .transform((e) => ({
     ...e,
-    HOME: e.HOME ?? "/tmp",
+    HOME: e.HOME ?? e.USERPROFILE ?? "/tmp",
     PORT: Number(e.PORT ?? "6245"),
   }))
   .transform((e) => ({
