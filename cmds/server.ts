@@ -13,6 +13,7 @@ import { telemetry } from "~/components/telemetry/index.server";
 
 import { launcher } from "@/app/launcher.server";
 import { mail } from "@/mail";
+import { embedder } from "@/mail/embed.server";
 import { imapClient } from "@/mail/imap.server";
 import { mailServer } from "@/mail/index.server";
 import { keyring } from "@/mail/keyring.server";
@@ -20,7 +21,10 @@ import { mcpRoutes } from "@/mail/mcp.server";
 import { net } from "@/mail/net.server";
 import { notifier } from "@/mail/notify.server";
 import { mailLoads, mailOps } from "@/mail/ops.server";
+import { pusher } from "@/mail/push.server";
+import { browsers, clipboard } from "@/mail/route.server";
 import { mailRoutes } from "@/mail/routes.server";
+import { smtp } from "@/mail/send.server";
 import { store } from "@/mail/store.server";
 import { runJob } from "@/mail/sync.server";
 import { throttle } from "@/mail/throttle.server";
@@ -35,10 +39,13 @@ const set = z
   .optional()
   .transform((v) => v || undefined);
 
+const ms = set.transform((v) => (v === undefined ? undefined : Number(v)));
+
 const mailEnv = z
   .object({
     PORT: set,
     HOME: set,
+    USERPROFILE: set,
     PUBLIC_ORIGIN: set,
     XDG_DATA_HOME: set,
     XDG_STATE_HOME: set,
@@ -48,11 +55,12 @@ const mailEnv = z
     GOOGLE_CLIENT_SECRET: set,
     MICROSOFT_CLIENT_ID: set,
     MAIL_SYNC_MS: set,
+    MAIL_QUICK_MS: ms,
     MAIL_SHELL: set.transform((by) => (by === undefined ? null : { by, pid: process.pid })),
   })
   .transform((e) => ({
     ...e,
-    HOME: e.HOME ?? "/tmp",
+    HOME: e.HOME ?? e.USERPROFILE ?? "/tmp",
     PORT: Number(e.PORT ?? "6245"),
   }))
   .transform((e) => ({
@@ -62,6 +70,7 @@ const mailEnv = z
   }))
   .transform((e) => ({
     port: e.PORT,
+    home: e.HOME,
     origin: e.PUBLIC_ORIGIN ?? `http://127.0.0.1:${e.PORT}`,
     dataDir: e.MAIL_HOME ?? join(e.XDG_DATA_HOME, "omarchy-mail"),
     colors: e.THEME_FILE ?? join(e.XDG_STATE_HOME, "omarchy/current/theme/colors.toml"),
@@ -75,6 +84,7 @@ const mailEnv = z
       microsoft: e.MICROSOFT_CLIENT_ID ? { id: e.MICROSOFT_CLIENT_ID } : undefined,
     },
     syncEvery: e.MAIL_SYNC_MS === undefined ? undefined : Number(e.MAIL_SYNC_MS),
+    quickEvery: e.MAIL_QUICK_MS,
     shell: e.MAIL_SHELL,
   }));
 
@@ -157,13 +167,26 @@ export default defineMain(async ({ env, args, signal, stdout, stderr, exit }) =>
       net(),
       keyring(),
       imapClient(),
+      pusher({ on: own.syncEvery !== 0 }),
+      embedder({
+        worker: new URL(
+          env.NODE_ENV === "production" ? "./embed-worker.js" : "./embed-worker.ts",
+          import.meta.url,
+        ),
+        models: join(own.dataDir, "models"),
+        ort: join(own.dataDir, "ort", "1.30.0"),
+      }),
+      smtp(),
       notifier(),
+      browsers({ home: own.home, platform: process.platform }),
+      clipboard({ platform: process.platform }),
       launcher({ origin, profileDir: join(own.dataDir, "window") }),
       mailServer({
         clients: own.clients,
         origin,
         signer: crypto.randomUUID(),
         syncEvery: own.syncEvery,
+        quickEvery: own.quickEvery,
         shell: own.shell,
       }),
       mail.board({ serve: true, load: mailLoads }),

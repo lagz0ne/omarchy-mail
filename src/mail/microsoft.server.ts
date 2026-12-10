@@ -22,6 +22,11 @@ const scopes = tag<string>({
   ].join(" "),
 });
 
+const calendarScopes = tag<string>({
+  label: "microsoft.calendarScopes",
+  default: "offline_access https://graph.microsoft.com/Calendars.ReadWrite",
+});
+
 const tokens = z.object({
   access_token: z.string(),
   expires_in: z.number(),
@@ -45,8 +50,8 @@ const microsoftClient = operation({
 export const microsoftAuthUrl = operation({
   label: "microsoft.authUrl",
   input: z.object({ state: z.string(), challenge: z.string() }),
-  depends: { microsoftClient, login, scopes },
-  run: ({ microsoftClient, login, scopes }, { input }) => {
+  depends: { microsoftClient, login, scopes, calendarScopes },
+  run: ({ microsoftClient, login, scopes, calendarScopes }, { input }) => {
     const own = microsoftClient.run();
     const url = new URL(`${login}/authorize`);
     url.search = new URLSearchParams({
@@ -54,7 +59,7 @@ export const microsoftAuthUrl = operation({
       redirect_uri: own.redirect,
       response_type: "code",
       response_mode: "query",
-      scope: scopes,
+      scope: `${scopes} ${calendarScopes}`,
       prompt: "select_account",
       code_challenge: input.challenge,
       code_challenge_method: "S256",
@@ -102,9 +107,9 @@ export const microsoftExchange = operation({
 
 export const microsoftRefresh = operation({
   label: "microsoft.refresh",
-  input: z.object({ refresh: z.string() }),
-  depends: { microsoftClient, sendJson, login, scopes },
-  run: async ({ microsoftClient, sendJson, login, scopes }, { input, clock }) => {
+  input: z.object({ refresh: z.string(), aim: z.enum(["mail", "calendar"]).optional() }),
+  depends: { microsoftClient, sendJson, login, scopes, calendarScopes },
+  run: async ({ microsoftClient, sendJson, login, scopes, calendarScopes }, { input, clock }) => {
     const own = microsoftClient.run();
     const got = tokens.parse(
       await sendJson.run({
@@ -114,7 +119,7 @@ export const microsoftRefresh = operation({
           method: "POST",
           form: {
             client_id: own.id,
-            scope: scopes,
+            scope: input.aim === "calendar" ? calendarScopes : scopes,
             refresh_token: input.refresh,
             grant_type: "refresh_token",
           },

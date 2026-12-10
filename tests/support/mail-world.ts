@@ -7,6 +7,7 @@ import { routes } from "~/components/requests/index.server";
 
 import { launcher } from "@/app/launcher.server";
 import { mail } from "@/mail";
+import { embedder, type OpenEmbedder } from "@/mail/embed.server";
 import { imapClient, type OpenImap } from "@/mail/imap.server";
 import { mailServer } from "@/mail/index.server";
 import { keyring, type SecretStore } from "@/mail/keyring.server";
@@ -14,15 +15,21 @@ import { mcpRoutes } from "@/mail/mcp.server";
 import { backoff, net, type Http } from "@/mail/net.server";
 import { type Note, notifier } from "@/mail/notify.server";
 import { mailLoads, mailOps } from "@/mail/ops.server";
+import { pusher, type WatchImap } from "@/mail/push.server";
+import { browsers, clipboard } from "@/mail/route.server";
 import { mailRoutes } from "@/mail/routes.server";
+import { smtp, type SendSmtp } from "@/mail/send.server";
 import { store } from "@/mail/store.server";
 import { runJob } from "@/mail/sync.server";
 import { throttle } from "@/mail/throttle.server";
+import { ui } from "@/ui";
 
 export const origin = "http://127.0.0.1:6245";
 
 export const mime = [
   "From: Ann Lee <ann@example.org>",
+  "Message-ID: <ann-1@example.org>",
+  "References: <root@example.org>",
   "To: Me <me@example.org>, Bo <bo@example.org>",
   "Cc: Cy <cy@example.org>",
   "Subject: Hello there",
@@ -56,6 +63,7 @@ export const mime = [
 
 export const plain = [
   "From: bo@example.org",
+  "Message-ID: <plain@example.org>",
   "Subject: Plain",
   "Content-Type: text/plain",
   "",
@@ -81,6 +89,44 @@ const gmeta = (id: string, labels: string[]) =>
     },
   });
 
+const concepts: Readonly<Record<string, string>> = {
+  hello: "greet",
+  hi: "greet",
+  greetings: "greet",
+  chào: "greet",
+  invoice: "money",
+  bill: "money",
+  hóa: "money",
+  đơn: "money",
+};
+
+const fakeEmbedder =
+  (world: World): OpenEmbedder =>
+  () => ({
+    on: true,
+    ready: () => world.embedReady,
+    embed: async (texts) => {
+      world.embedded += texts.filter((t) => t.startsWith("passage: ")).length;
+      return texts.map((text) => {
+        const vec = new Float32Array(32);
+        const words =
+          text
+            .replace(/^(query|passage): /, "")
+            .toLowerCase()
+            .match(/\p{L}+/gu) ?? [];
+        for (const word of words) {
+          const concept = concepts[word] ?? word;
+          let at = 0;
+          for (const c of concept) at = (at * 31 + (c.codePointAt(0) ?? 0)) % 32;
+          vec[at] = (vec[at] ?? 0) + 1;
+        }
+        const norm = Math.hypot(...vec) || 1;
+        return vec.map((x) => x / norm);
+      });
+    },
+    close: async () => undefined,
+  });
+
 export type World = {
   requests: Request[];
   history: "pages" | "dead" | "broken";
@@ -94,9 +140,19 @@ export type World = {
   broken: "none" | "garbage" | "shape" | "cut" | "down" | "stall";
   logs: { message: string; attributes: Record<string, unknown> }[];
   notes: Note[];
+  sent: { host: string; user: string; to: readonly string[]; raw: string }[];
+  smtpFails: boolean;
   extra: number;
   window: boolean;
   commands: string[];
+  opened: string[];
+  copied: string[];
+  clipboard: boolean;
+  calendar: "on" | "denied" | "missing" | "off";
+  answered: string[];
+  localState: Record<string, string>;
+  embedReady: boolean;
+  embedded: number;
 };
 
 type Fake = [
@@ -138,6 +194,7 @@ const gmailMessage = (url: URL) => {
     m6: ["SENT"],
     m4: ["INBOX", "UNREAD"],
     m5: null,
+    m9: ["Label_1"],
   };
   const found = id in labels ? labels[id] : ["INBOX"];
   return found ? gmeta(id, found) : json({}, 404);
@@ -224,19 +281,177 @@ const imapRows = [
   },
 ];
 
+const calApi = "/calendar/v3";
+
+const guarded =
+  (handle: Fake[1]): Fake[1] =>
+  (world, url, body) =>
+    world.calendar === "denied" || world.calendar === "off"
+      ? json(
+          { error: { code: 403, status: world.calendar === "off" ? "SERVICE_DISABLED" : "" } },
+          403,
+        )
+      : handle(world, url, body);
+
+const calendarList = () =>
+  json({
+    items: [
+      { id: "ann@gmail.com", summary: "Ann", backgroundColor: "#3366ff", primary: true },
+      {
+        id: "team",
+        summary: "Team",
+        summaryOverride: "Work",
+        backgroundColor: "#f63",
+        selected: true,
+      },
+      { id: "holidays", summary: "Holidays", selected: false },
+    ],
+  });
+
+const googlePatch = (world: World, url: URL, body: string) => {
+  world.answered.push(`google:${decodeURIComponent(url.pathname.split("/").at(-1) ?? "")}:${body}`);
+  return json({});
+};
+
+const invited = {
+  id: "ev1",
+  attendees: [
+    { email: "org@x.org" },
+    { email: "ann@gmail.com", self: true, responseStatus: "needsAction" },
+  ],
+};
+
+const googleFind = (world: World, url: URL) => {
+  const known =
+    world.calendar !== "missing" && url.searchParams.get("iCalUID") === "inv-1@google.com";
+  return json({ items: known ? [invited] : [] });
+};
+
+const teamEvents = (_world: World, url: URL) => {
+  if (url.searchParams.get("pageToken")) {
+    const retro = {
+      id: "t2",
+      summary: "Retro",
+      start: { date: "2026-12-12" },
+      end: { date: "2026-12-13" },
+    };
+    return json({ items: [retro] });
+  }
+  const gone = { id: "t1", status: "cancelled", start: { dateTime: "2026-12-11T09:00:00+07:00" } };
+  return json({ nextPageToken: "p2", items: [gone] });
+};
+
+const planning = {
+  id: "ev1_20261211",
+  iCalUID: "inv-1@google.com",
+  summary: "Planning",
+  location: "Room 4",
+  hangoutLink: "https://meet.google.com/abc-defg-hij",
+  recurringEventId: "ev1",
+  start: { dateTime: "2026-12-11T14:00:00+07:00" },
+  end: { dateTime: "2026-12-11T15:00:00+07:00" },
+  organizer: { email: "org@x.org" },
+  attendees: [{ email: "ann@gmail.com", self: true, responseStatus: "tentative" }],
+};
+
+const focus = {
+  id: "own",
+  summary: "Focus",
+  start: { dateTime: "2026-12-12T02:00:00Z" },
+  end: {},
+  organizer: { email: "ann@gmail.com", self: true },
+};
+
+const standup = {
+  id: "e1",
+  iCalUId: "inv-2",
+  subject: "Standup",
+  type: "occurrence",
+  start: { dateTime: "2026-12-11T02:00:00.0000000" },
+  end: { dateTime: "2026-12-11T02:15:00.0000000" },
+  location: { displayName: "" },
+  onlineMeeting: { joinUrl: "https://teams.microsoft.com/l/meetup-join/x" },
+  responseStatus: { response: "notResponded" },
+  organizer: { emailAddress: { address: "lead@x.org" } },
+};
+
+const holiday = {
+  id: "e2",
+  subject: "Holiday",
+  isAllDay: true,
+  isOrganizer: true,
+  start: { dateTime: "2026-12-24T00:00:00.0000000" },
+  end: { dateTime: "2026-12-25T00:00:00.0000000" },
+  responseStatus: { response: "organizer" },
+};
+
+const calendarView = (_world: World, url: URL) => {
+  if (url.searchParams.get("$skip")) {
+    const when = { dateTime: "2026-12-11T00:00:00" };
+    return json({
+      value: [{ id: "e3", subject: "Gone", isCancelled: true, start: when, end: when }],
+    });
+  }
+  const next = `https://graph.microsoft.com${url.pathname}?$skip=1`;
+  return json({ "@odata.nextLink": next, value: [standup, holiday] });
+};
+
+const graphFind = (world: World, url: URL) => {
+  const known = world.calendar !== "missing" && url.searchParams.get("$filter")?.includes("inv-2");
+  return json({ value: known ? [{ id: "e1" }] : [] });
+};
+
+const graphAnswer = (world: World, url: URL) => {
+  world.answered.push(`graph:${url.pathname.split("/").slice(-2).join("/")}`);
+  return new Response(null, { status: 202 });
+};
+
+const google = "www.googleapis.com";
+
+const graph = "graph.microsoft.com";
+
+const calendarFakes: Fake[] = [
+  [at(google, `${calApi}/users/me/calendarList`), guarded(calendarList)],
+  [
+    (url, method) => at(google, /\/events\/[^/]+$/)(url) && method === "PATCH",
+    guarded(googlePatch),
+  ],
+  [(url) => at(google, /\/events$/)(url) && url.searchParams.has("iCalUID"), guarded(googleFind)],
+  [at(google, `${calApi}/calendars/team/events`), guarded(teamEvents)],
+  [
+    at(google, /^\/calendar\/v3\/calendars\/[^/]+\/events$/),
+    guarded(() => json({ items: [planning, focus] })),
+  ],
+  [
+    at(graph, "/v1.0/me/calendars"),
+    guarded(() => json({ value: [{ id: "c1", name: "Calendar", hexColor: "#e33" }] })),
+  ],
+  [at(graph, /\/calendarView$/), guarded(calendarView)],
+  [at(graph, "/v1.0/me/events"), guarded(graphFind)],
+  [at(graph), guarded(graphAnswer)],
+];
+
 const fakes: Fake[] = [
+  ...calendarFakes,
   [at("oauth2.googleapis.com"), tokens("g")],
   [at("openidconnect.googleapis.com"), () => json({ email: "ann@gmail.com", name: "Ann" })],
   [at("gmail.googleapis.com", `${gmail}/profile`), () => json({ historyId: "100" })],
   [
     at("gmail.googleapis.com", `${gmail}/messages`),
-    (_w, url) =>
-      json({
+    (_w, url) => {
+      const q = url.searchParams.get("q");
+      if (q === "explode") return json({}, 500);
+      if (q?.startsWith("before:")) return json({ messages: [{ id: "o1" }, { id: "o2" }] });
+      if (q !== null) {
+        return json({ messages: q === "invoice" ? [{ id: "m9" }, { id: "m1" }] : [] });
+      }
+      return json({
         messages:
           url.searchParams.get("labelIds") === "SENT"
             ? [{ id: "m6" }]
             : [{ id: "m1" }, { id: "m2" }, { id: "m3" }],
-      }),
+      });
+    },
   ],
   [
     at("gmail.googleapis.com", `${gmail}/labels`),
@@ -251,6 +466,30 @@ const fakes: Fake[] = [
           { id: "UNREAD", name: "UNREAD", type: "system" },
         ],
       }),
+  ],
+  [
+    at("gmail.googleapis.com", /\/labels\/\w+$/),
+    (_w, url) =>
+      json({
+        id: url.pathname.split("/").at(-1),
+        messagesTotal: 120,
+        messagesUnread: url.pathname.endsWith("/INBOX") ? 7 : 2,
+      }),
+  ],
+  [
+    at("gmail.googleapis.com", `${gmail}/messages/send`),
+    (world, _url, body) => {
+      const sent = z
+        .object({ raw: z.string(), threadId: z.string().optional() })
+        .parse(JSON.parse(body));
+      world.sent.push({
+        host: "gmail.googleapis.com",
+        user: sent.threadId ?? "",
+        to: [],
+        raw: Buffer.from(sent.raw, "base64url").toString(),
+      });
+      return json({ id: "s1", threadId: sent.threadId ?? "s1" });
+    },
   ],
   [at("gmail.googleapis.com", `${gmail}/history`), historyPage],
   [
@@ -292,6 +531,8 @@ export async function boot(
     syncEvery?: number;
     clock?: ReturnType<typeof makeTestClock>;
     tags?: readonly Tag.Binding<unknown>[];
+    embed?: "fake" | "off";
+    push?: WatchImap;
   } = {},
 ) {
   const world: World = {
@@ -307,9 +548,19 @@ export async function boot(
     broken: "none",
     logs: [],
     notes: [],
+    sent: [],
+    smtpFails: false,
     extra: 0,
     window: false,
     commands: [],
+    opened: [],
+    copied: [],
+    clipboard: true,
+    calendar: "on",
+    answered: [],
+    localState: {},
+    embedReady: true,
+    embedded: 0,
   };
   const kept = new Map<string, string>();
   const http: Http = async (request) => {
@@ -366,9 +617,26 @@ export async function boot(
     return {
       usable: () => usable,
       folders: async () => (login.host === "imap.gmail.com" ? gmailFolders : imapFolders),
-      list: async (box, limit) => {
-        world.imap.push(`list${where(box)}`);
+      status: async (box) => {
+        const rows = rowsIn(box);
+        const unseen = rows.filter((r) => !r.flags.has("\\Seen")).length;
+        return { path: box, messages: rows.length + 40, unseen: unseen + 3 };
+      },
+      list: async (box, limit, skip) => {
+        world.imap.push(skip > 0 ? `older:${skip}:${limit}${where(box)}` : `list${where(box)}`);
         if (world.imapDown) throw new Error("connection lost");
+        if (skip > 0) {
+          const old = (uid: number) => ({
+            uid,
+            envelope: {
+              subject: `Old ${uid}`,
+              date: new Date(Date.UTC(2025, 0, uid)),
+              from: [{ name: "Old", address: "old@outlook.com" }],
+            },
+            flags: new Set(["\\Seen"]),
+          });
+          return { validity: "7", rows: [old(5), old(6)] };
+        }
         const extra = Array.from({ length: box === "INBOX" ? world.extra : 0 }, (_, i) => ({
           uid: 90 + i,
           envelope: { subject: `New ${i}`, from: [{ name: "Eve", address: "eve@outlook.com" }] },
@@ -384,6 +652,23 @@ export async function boot(
           : uids.filter((uid) => rowsIn(box).some((r) => String(r.uid) === uid));
         return known.map((uid) => ({ uid: Number(uid), source: new TextEncoder().encode(plain) }));
       },
+      find: async (box, query, limit) => {
+        const asked = query.kind === "raw" ? query.raw : query.words.join("+");
+        world.imap.push(`find:${box}:${asked}`);
+        if (world.imapDown) throw new Error("connection lost");
+        if (!asked.includes("invoice")) return [];
+
+        const old = {
+          uid: box === "Sent Items" ? 71 : 70,
+          envelope: {
+            subject: `Old invoice in ${box}`,
+            date: "2025-01-02T00:00:00Z",
+            from: [{ name: "Shop", address: "shop@example.org" }],
+          },
+          flags: new Set(["\\Seen"]),
+        };
+        return [old].slice(0, limit);
+      },
       flag: async (box, uids, flag, on) => {
         const what = flag === "\\Seen" ? "flag" : "flagged";
         world.imap.push(`${what}:${uids.join(",")}:${on}${where(box)}`);
@@ -396,6 +681,17 @@ export async function boot(
         world.imap.push("logout");
       },
     };
+  };
+
+  const sendSmtp: SendSmtp = async (login, mail) => {
+    if (world.smtpFails) throw new Error("535 5.7.139 Authentication unsuccessful");
+    world.sent.push({
+      host: login.host,
+      user: login.user,
+      to: mail.to,
+      raw: new TextDecoder().decode(mail.raw),
+    });
+    return "250 2.0.0 OK";
   };
 
   const stop = new AbortController();
@@ -417,7 +713,22 @@ export async function boot(
       net({ fetch: http }),
       keyring({ store: secrets }),
       imapClient({ open }),
+      options.push ? pusher({ watch: options.push, first: 1, every: 20 }) : pusher({ on: false }),
+      options.embed === "off" ? embedder() : embedder({ open: fakeEmbedder(world) }),
+      smtp({ send: sendSmtp }),
       notifier({ send: async (note) => void world.notes.push(note) }),
+      browsers({
+        home: "/home/me",
+        read: async (path) => world.localState[path] ?? null,
+        which: (bin) => ["microsoft-edge-stable", "chromium", "firefox"].includes(bin),
+        spawn: (argv) => void world.opened.push(argv.join(" ")),
+      }),
+      clipboard({
+        copy: async (text) => {
+          world.copied.push(text);
+          return world.clipboard;
+        },
+      }),
       launcher({
         origin,
         profileDir: "/tmp/mail-window",
@@ -451,6 +762,7 @@ export async function boot(
       memory.client({ peer: server }),
       mail.board({ read: memory.client }),
       mail.api({ remote: memory.client }),
+      ui(),
     ],
   }).ready;
 

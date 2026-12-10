@@ -268,3 +268,128 @@ export function GroupIcon() {
     </Icon>
   );
 }
+
+export function EyeIcon({ on }: { on: boolean }) {
+  return (
+    <Icon size={12}>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      {on ? <circle cx="12" cy="12" r="3" /> : <path d="m3 3 18 18" />}
+    </Icon>
+  );
+}
+
+export function SlidersIcon() {
+  return (
+    <Icon size={12}>
+      <path d="M4 6h10M18 6h2M4 18h4M12 18h8" />
+      <circle cx="16" cy="6" r="2" />
+      <circle cx="10" cy="18" r="2" />
+    </Icon>
+  );
+}
+
+export function ReplyIcon() {
+  return (
+    <Icon>
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    </Icon>
+  );
+}
+
+export function ReplyAllIcon() {
+  return (
+    <Icon>
+      <path d="M12 14 7 9l5-5" />
+      <path d="M7 14 2 9l5-5" />
+      <path d="M7 9h8.5a5.5 5.5 0 0 1 0 11H13" />
+    </Icon>
+  );
+}
+
+export function ForwardIcon() {
+  return (
+    <Icon>
+      <path d="m15 14 5-5-5-5" />
+      <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+    </Icon>
+  );
+}
+
+export function PenIcon() {
+  return (
+    <Icon>
+      <path d="M12 20h9" />
+      <path d="M16.4 3.6a2 2 0 0 1 2.9 2.9L7.5 18.3 3.5 19.5l1.2-4z" />
+    </Icon>
+  );
+}
+
+export function CopyIcon() {
+  return (
+    <Icon size={12}>
+      <rect x="9" y="9" width="12" height="12" rx="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </Icon>
+  );
+}
+
+export function OutIcon() {
+  return (
+    <Icon size={12}>
+      <path d="M15 3h6v6" />
+      <path d="M10 14 21 3" />
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    </Icon>
+  );
+}
+
+export function WandIcon() {
+  return (
+    <Icon>
+      <path d="m15 4 1.5-1.5M20 9l1.5-1.5M18 5.5 19.5 4M3 21l11-11" />
+      <path d="m12.5 8.5 3 3" />
+      <path d="M17 13h2M11 3v2" />
+    </Icon>
+  );
+}
+
+export function CalendarIcon() {
+  return (
+    <Icon>
+      <rect x="3" y="4.5" width="18" height="16.5" rx="2.5" />
+      <path d="M3 9.5h18" />
+      <path d="M8 2.5v4" />
+      <path d="M16 2.5v4" />
+    </Icon>
+  );
+}
+
+export function VideoIcon() {
+  return (
+    <Icon>
+      <rect x="2.5" y="6" width="13" height="12" rx="2.5" />
+      <path d="m15.5 10.5 6-3.5v10l-6-3.5" />
+    </Icon>
+  );
+}
+
+export function PinIcon() {
+  return (
+    <Icon>
+      <path d="M12 21s-7-5.6-7-11.5a7 7 0 0 1 14 0C19 15.4 12 21 12 21z" />
+      <circle cx="12" cy="9.5" r="2.5" />
+    </Icon>
+  );
+}
+
+export function RepeatIcon() {
+  return (
+    <Icon>
+      <path d="M17 2.5 20.5 6 17 9.5" />
+      <path d="M3.5 11.5V10a4 4 0 0 1 4-4h13" />
+      <path d="M7 21.5 3.5 18 7 14.5" />
+      <path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13" />
+    </Icon>
+  );
+}

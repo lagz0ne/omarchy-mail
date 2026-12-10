@@ -35,6 +35,8 @@ const scopes = tag<string>({
     "profile",
     "https://www.googleapis.com/auth/gmail.modify",
     "https://www.googleapis.com/auth/gmail.send",
+    "https://www.googleapis.com/auth/calendar.events",
+    "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
   ].join(" "),
 });
 
@@ -232,7 +234,7 @@ const googleMeta = operation({
         },
       }),
     );
-    if (!m.labelIds.includes(input.label)) return null;
+    if (input.label && !m.labelIds.includes(input.label)) return null;
     const head = new Map(m.payload.headers.map((h) => [h.name.toLowerCase(), h.value]));
     const from = splitFrom.run({ input: head.get("from") ?? "" });
     return {
@@ -301,7 +303,9 @@ const googleFull = operation({
     const { rows } = await googleMetas.run({
       input: { access: token, pids: list.messages.map((m) => m.id), label: "INBOX" },
     });
-    return { kind: "full" as const, rows, removed: [], cursor: profile.historyId };
+
+    const floor = list.nextPageToken ? Math.min(...rows.map((r) => r.date)) : 0;
+    return { kind: "full" as const, rows, removed: [], cursor: profile.historyId, floor };
   },
 });
 
@@ -473,6 +477,54 @@ export const googleFolders = operation({
   },
 });
 
+const sentShape = z.object({ id: z.string().default("") });
+
+export const googleSend = operation({
+  label: "google.send",
+  input: z.object({ access: z.string(), raw: z.instanceof(Uint8Array), thread: z.string() }),
+  depends: { sendJson, api },
+  run: async ({ sendJson, api }, { input }) => {
+    const json = {
+      raw: Buffer.from(input.raw).toString("base64url"),
+      threadId: input.thread || undefined,
+    };
+    const got = sentShape.parse(
+      await sendJson.run({
+        input: {
+          url: `${api}/messages/send`,
+          method: "POST",
+          token: input.access,
+          json,
+          shape: sentShape,
+        },
+      }),
+    );
+    return got.id;
+  },
+});
+
+const labelCount = z.object({
+  id: z.string(),
+  messagesTotal: z.number().default(0),
+  messagesUnread: z.number().default(0),
+});
+
+export const googleCounts = operation({
+  label: "google.counts",
+  input: z.object({ access: z.string(), ids: z.array(z.string()) }),
+  depends: { sendJson, api },
+  run: async ({ sendJson, api }, { input }) =>
+    Promise.all(
+      input.ids.map(async (id) => {
+        const url = `${api}/labels/${encodeURIComponent(id)}`;
+        const got = labelCount.parse(
+          await sendJson.run({ input: { shape: labelCount, url, token: input.access } }),
+        );
+        return { id, unread: got.messagesUnread, total: got.messagesTotal };
+      }),
+    ),
+});
+
 export const googleFolderPull = operation({
   label: "google.folderPull",
   input: z.object({ access: z.string(), folder: z.string() }),
@@ -489,6 +541,49 @@ export const googleFolderPull = operation({
     );
     const { rows } = await googleMetas.run({
       input: { access: input.access, pids: list.messages.map((m) => m.id), label: input.folder },
+    });
+
+    const floor = list.nextPageToken ? Math.min(...rows.map((r) => r.date)) : 0;
+    return { rows, floor };
+  },
+});
+
+export const googleOlder = operation({
+  label: "google.older",
+  input: z.object({ access: z.string(), folder: z.string(), before: z.number(), page: z.number() }),
+  depends: { sendJson, googleMetas, api },
+  run: async ({ sendJson, googleMetas, api }, { input }) => {
+    const url = new URL(`${api}/messages`);
+    url.search = new URLSearchParams({
+      labelIds: input.folder,
+      q: `before:${Math.floor(input.before / 1000)}`,
+      maxResults: String(input.page),
+      includeSpamTrash: "true",
+    }).toString();
+    const list = listed.parse(
+      await sendJson.run({ input: { shape: listed, url: url.href, token: input.access } }),
+    );
+    const { rows } = await googleMetas.run({
+      input: { access: input.access, pids: list.messages.map((m) => m.id), label: input.folder },
+    });
+    return { rows, end: !list.nextPageToken };
+  },
+});
+
+const findLimit = tag<number>({ label: "google.findLimit", default: 50 });
+
+export const googleFind = operation({
+  label: "google.find",
+  input: z.object({ access: z.string(), q: z.string() }),
+  depends: { sendJson, googleMetas, api, findLimit },
+  run: async ({ sendJson, googleMetas, api, findLimit }, { input }) => {
+    const url = new URL(`${api}/messages`);
+    url.search = new URLSearchParams({ q: input.q, maxResults: String(findLimit) }).toString();
+    const list = listed.parse(
+      await sendJson.run({ input: { shape: listed, url: url.href, token: input.access } }),
+    );
+    const { rows } = await googleMetas.run({
+      input: { access: input.access, pids: list.messages.map((m) => m.id), label: "" },
     });
     return rows;
   },

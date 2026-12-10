@@ -5,9 +5,11 @@ import { z } from "zod";
 
 import { mail } from "@/mail";
 import { parts, Settings, tabs } from "@/mail/accounts";
+import { CalendarPage } from "@/mail/calendar";
 import { Box, Idle, Rail } from "@/mail/inbox";
 import { Palette } from "@/mail/palette";
-import { OpenFailed, Reader } from "@/mail/reader";
+import { NewMail, OpenFailed, Reader } from "@/mail/reader";
+import { LinkMenu, RecipeEditor } from "@/mail/route";
 import { ThemeStyle } from "@/theme/theme-style";
 import { ui } from "@/ui";
 import { PaneSizes } from "@/ui/panes";
@@ -21,6 +23,9 @@ function App() {
       <Palette />
       <Rail />
       <Outlet />
+      <NewMail />
+      <LinkMenu />
+      <RecipeEditor />
     </div>
   );
 }
@@ -67,6 +72,12 @@ const message = createRoute({
       images={message.useLoaderDeps().images}
     />
   ),
+});
+
+const calendar = createRoute({
+  getParentRoute: () => root,
+  path: "/calendar",
+  component: CalendarPage,
 });
 
 const accounts = createRoute({
@@ -122,6 +133,7 @@ const settingsPart = createRoute({
 export const routeTree = root.addChildren([
   index,
   box.addChildren([idle, message]),
+  calendar,
   accounts,
   settingsIndex,
   settings,

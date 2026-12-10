@@ -6,6 +6,15 @@ export type Memory = {
   readonly setItem: (key: string, value: string) => void;
 };
 
+const jsonOf = z.string().transform((text, ctx): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    ctx.addIssue({ code: "custom", message: "not JSON" });
+    return z.NEVER;
+  }
+});
+
 const memory = tag<Memory | null>({ label: "ui.memory", default: null });
 
 const railKey = tag<string>({ label: "ui.railKey", default: "mail.rail" });
@@ -16,13 +25,69 @@ const orderKey = tag<string>({ label: "ui.orderKey", default: "mail.order" });
 
 const groupKey = tag<string>({ label: "ui.groupKey", default: "mail.group" });
 
-export const groupings = ["day", "week", "month", "sender", "off"] as const;
+export const groupLevels = ["day", "week", "month", "sender"] as const;
 
-const groupShape = z.enum(groupings);
+export const groupings = [...groupLevels, "off"] as const;
 
-export type Grouping = z.infer<typeof groupShape>;
+const levelShape = z.enum(groupLevels);
 
-export const grouping = data<Grouping>({ label: "ui.grouping", initial: "day" });
+export type GroupLevel = z.infer<typeof levelShape>;
+
+export type GroupChoice = (typeof groupings)[number];
+
+export type Grouping = readonly GroupLevel[];
+
+export const dateLevels: readonly GroupLevel[] = ["day", "week", "month"];
+
+export const groupItems = ["date", "sender", "none"] as const;
+
+export type GroupItem = (typeof groupItems)[number];
+
+export const dateSteps = ["day", "week", "month"] as const;
+
+export type DateStep = (typeof dateSteps)[number];
+
+export const arrangementShape = z.object({
+  order: z
+    .array(z.enum(groupItems))
+    .length(groupItems.length)
+    .refine((order) => new Set(order).size === order.length, "an item appears twice"),
+  step: z.enum(dateSteps),
+});
+
+export type Arrangement = z.infer<typeof arrangementShape>;
+
+export const levelsOf = arrangementShape.transform(({ order, step }): Grouping =>
+  order
+    .slice(0, order.indexOf("none"))
+    .map((item): GroupLevel => (item === "date" ? step : "sender")),
+);
+
+const fromLevels = z
+  .array(levelShape)
+  .refine((by) => new Set(by).size === by.length, "a level appears twice")
+  .refine((by) => by.filter((level) => dateLevels.includes(level)).length <= 1, "two date levels")
+  .transform((by): Arrangement => {
+    const on = by.map((level): GroupItem => (level === "sender" ? "sender" : "date"));
+    const off = groupItems.filter((item) => item !== "none" && !on.includes(item));
+    const step = dateSteps.find((one) => by.includes(one)) ?? "day";
+    return { order: [...on, "none", ...off], step };
+  });
+
+const keptGrouping = z.union([
+  jsonOf.pipe(arrangementShape),
+  jsonOf.pipe(fromLevels),
+  z.enum(groupings).transform((by) => fromLevels.parse(by === "off" ? [] : [by])),
+]);
+
+const firstArrangement: Arrangement = { order: ["date", "none", "sender"], step: "day" };
+
+export const groupOrder = data<Arrangement>({
+  label: "ui.groupOrder",
+  initial: firstArrangement,
+});
+
+export const grouping = data<Grouping>({ label: "ui.grouping", initial: ["day"] });
 
 const stackKey = tag<string>({ label: "ui.stackKey", default: "mail.stack" });
 
@@ -67,18 +132,239 @@ export const tryLook = operation({
 
 export const setGrouping = operation({
   label: "ui.setGrouping",
-  input: z.object({ by: groupShape }),
-  depends: { kept: grouping.atScope.controller, memory, groupKey },
-  run: ({ kept, memory, groupKey }, { input }) => {
-    kept.set(input.by);
-    memory?.setItem(groupKey, input.by);
-    return input.by;
+  input: arrangementShape,
+  depends: {
+    kept: grouping.atScope.controller,
+    order: groupOrder.atScope.controller,
+    memory,
+    groupKey,
+  },
+  run: ({ kept, order, memory, groupKey }, { input }) => {
+    const by = levelsOf.parse(input);
+    order.set(input);
+    kept.set(by);
+    memory?.setItem(groupKey, JSON.stringify(input));
+    return by;
+  },
+});
+
+export const moveGroup = operation({
+  label: "ui.moveGroup",
+  input: z.object({ item: z.enum(groupItems), to: z.number().int() }),
+  depends: { order: groupOrder.atScope.controller, setGrouping },
+  run: ({ order, setGrouping }, { input }) => {
+    const now = order.get();
+    const rest = now.order.filter((item) => item !== input.item);
+    const to = Math.min(Math.max(input.to, 0), rest.length);
+    const next = [...rest.slice(0, to), input.item, ...rest.slice(to)];
+    if (next.join() === now.order.join()) return "same" as const;
+
+    setGrouping.run({ input: { ...now, order: next } });
+    return "moved" as const;
+  },
+});
+
+export const flipGroup = operation({
+  label: "ui.flipGroup",
+  input: z.object({ item: z.enum(["date", "sender"]) }),
+  depends: { order: groupOrder.atScope.controller, moveGroup },
+  run: ({ order, moveGroup }, { input }) => {
+    const now = order.get().order;
+    const at = now.indexOf(input.item);
+    const none = now.indexOf("none");
+    moveGroup.run({ input: { item: input.item, to: none } });
+    return at < none ? ("off" as const) : ("on" as const);
+  },
+});
+
+export const setDateStep = operation({
+  label: "ui.setDateStep",
+  input: z.object({ step: z.enum(dateSteps) }),
+  depends: { order: groupOrder.atScope.controller, setGrouping },
+  run: ({ order, setGrouping }, { input }) =>
+    setGrouping.run({ input: { ...order.get(), step: input.step } }),
+});
+
+export const groupDrag = data<GroupItem | "">({ label: "ui.groupDrag", initial: "" });
+
+export const holdGroup = operation({
+  label: "ui.holdGroup",
+  input: z.object({ item: z.enum([...groupItems, ""]) }),
+  depends: { held: groupDrag.atScope.controller },
+  run: ({ held }, { input }) => {
+    held.set(input.item);
+    return input.item;
   },
 });
 
 export const railOpen = data({ label: "ui.railOpen", initial: true });
 
 export const shutAccounts = data<readonly string[]>({ label: "ui.shutAccounts", initial: [] });
+
+export const foldersEdited = data<string>({ label: "ui.foldersEdited", initial: "" });
+
+export const editFolders = operation({
+  label: "ui.editFolders",
+  input: z.object({ account: z.string() }),
+  depends: { edited: foldersEdited.atScope.controller },
+  run: ({ edited }, { input }) => {
+    const next = edited.get() === input.account ? "" : input.account;
+    edited.set(next);
+    return next;
+  },
+});
+
+export const armed = data<string>({ label: "ui.armed", initial: "" });
+
+export const arm = operation({
+  label: "ui.arm",
+  input: z.object({ key: z.string() }),
+  depends: { armed: armed.atScope.controller },
+  run: ({ armed }, { input }) => {
+    armed.set(input.key);
+    return input.key;
+  },
+});
+
+export const draftPhases = ["closed", "editing", "sending", "failed"] as const;
+
+export const draftModes = ["reply", "all", "forward", "new"] as const;
+
+const draftShape = z.object({
+  phase: z.enum(draftPhases),
+  key: z.string(),
+  mode: z.enum(draftModes),
+  account: z.string(),
+  reply: z.string(),
+  to: z.string(),
+  cc: z.string(),
+  subject: z.string(),
+  html: z.string(),
+  text: z.string(),
+  quote: z.boolean(),
+  error: z.string(),
+});
+
+export type Draft = z.infer<typeof draftShape>;
+
+export const closedDraft: Draft = {
+  phase: "closed",
+  key: "",
+  mode: "new",
+  account: "",
+  reply: "",
+  to: "",
+  cc: "",
+  subject: "",
+  html: "",
+  text: "",
+  quote: true,
+  error: "",
+};
+
+export const draft = data<Draft>({ label: "ui.draft", initial: closedDraft });
+
+const newKey = tag<() => string>({ label: "ui.newKey", default: () => crypto.randomUUID() });
+
+const prefixes = tag<Readonly<Record<Draft["mode"], { add: string; has: RegExp }>>>({
+  label: "ui.subjectPrefixes",
+  default: {
+    reply: { add: "Re: ", has: /^re:/i },
+    all: { add: "Re: ", has: /^re:/i },
+    forward: { add: "Fwd: ", has: /^fwd?:/i },
+    new: { add: "", has: /^/ },
+  },
+});
+
+export const startDraft = operation({
+  label: "ui.startDraft",
+  input: draftShape.pick({
+    mode: true,
+    account: true,
+    reply: true,
+    to: true,
+    cc: true,
+    subject: true,
+  }),
+  depends: { kept: draft.atScope.controller, newKey, prefixes },
+  run: ({ kept, newKey, prefixes }, { input }) => {
+    const was = kept.get();
+    const same = was.reply === input.reply && was.mode === input.mode;
+    if (was.phase === "sending" || (was.phase !== "closed" && same)) return was;
+
+    const prefix = prefixes[input.mode];
+    const subject = prefix.has.test(input.subject) ? input.subject : prefix.add + input.subject;
+    const carry = was.phase !== "closed" && was.reply === input.reply;
+    const body = carry ? { html: was.html, text: was.text } : { html: "", text: "" };
+    const next = {
+      ...closedDraft,
+      ...input,
+      ...body,
+      phase: "editing" as const,
+      key: newKey(),
+      subject,
+    };
+    kept.set(next);
+    return next;
+  },
+});
+
+export const editDraft = operation({
+  label: "ui.editDraft",
+  input: draftShape
+    .pick({ account: true, to: true, cc: true, subject: true, html: true, text: true, quote: true })
+    .partial(),
+  depends: { kept: draft.atScope.controller },
+  run: ({ kept }, { input }) => {
+    const was = kept.get();
+    if (was.phase !== "editing" && was.phase !== "failed") return was;
+
+    const next = { ...was, ...input, phase: "editing" as const, error: "" };
+    kept.set(next);
+    return next;
+  },
+});
+
+export const closeDraft = operation({
+  label: "ui.closeDraft",
+  depends: { kept: draft.atScope.controller },
+  run: ({ kept }) => {
+    const was = kept.get();
+    if (was.phase === "sending") return was;
+
+    kept.set(closedDraft);
+    return closedDraft;
+  },
+});
+
+export const beginSend = operation({
+  label: "ui.beginSend",
+  depends: { kept: draft.atScope.controller },
+  run: ({ kept }) => {
+    const was = kept.get();
+    if (was.phase !== "editing" && was.phase !== "failed") return null;
+
+    const next = { ...was, phase: "sending" as const, error: "" };
+    kept.set(next);
+    return next;
+  },
+});
+
+export const endSend = operation({
+  label: "ui.endSend",
+  input: z.object({ key: z.string(), error: z.string() }),
+  depends: { kept: draft.atScope.controller },
+  run: ({ kept }, { input }) => {
+    const was = kept.get();
+    if (was.phase !== "sending" || was.key !== input.key) return was;
+
+    const next = input.error
+      ? { ...was, phase: "failed" as const, error: input.error }
+      : closedDraft;
+    kept.set(next);
+    return next;
+  },
+});
 
 export const accountOrder = data<readonly string[]>({ label: "ui.accountOrder", initial: [] });
 
@@ -148,15 +434,6 @@ export const saveLayout = operation({
     memory?.setItem(layoutKey, JSON.stringify(next));
     return next;
   },
-});
-
-const jsonOf = z.string().transform((text, ctx): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    ctx.addIssue({ code: "custom", message: "not JSON" });
-    return z.NEVER;
-  }
 });
 
 const idList = jsonOf.pipe(z.array(z.string())).catch([]);
@@ -258,11 +535,27 @@ export const ui = capsule({
     toggleRail,
     shutAccounts,
     toggleAccount,
+    foldersEdited,
+    editFolders,
+    armed,
+    arm,
+    draft,
+    startDraft,
+    editDraft,
+    closeDraft,
+    beginSend,
+    endSend,
     accountOrder,
     moveAccount,
     saveOrder,
     grouping,
+    groupOrder,
     setGrouping,
+    moveGroup,
+    flipGroup,
+    setDateStep,
+    groupDrag,
+    holdGroup,
     look,
     tryLook,
     stacked,
@@ -296,8 +589,15 @@ export const ui = capsule({
         order,
       );
 
-      const by = groupShape.catch("day").parse(config.memory?.getItem(config.groupKey));
-      load(grouping, { role: "state", explain: "How the mail list is grouped by date" }).set(by);
+      const arranged = keptGrouping
+        .catch(firstArrangement)
+        .parse(config.memory?.getItem(config.groupKey));
+      load(groupOrder, { role: "state", explain: "The grouping rows, in their order" }).set(
+        arranged,
+      );
+      load(grouping, { role: "state", explain: "How the mail list is grouped" }).set(
+        levelsOf.parse(arranged),
+      );
 
       load(stacked, { role: "state", explain: "Whether a conversation shows as one row" }).set(
         config.memory?.getItem(config.stackKey) !== "off",

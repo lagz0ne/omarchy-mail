@@ -8,14 +8,21 @@ export type ImapLogin = {
   readonly signal?: AbortSignal;
 };
 
+export type ImapQuery =
+  | { readonly kind: "raw"; readonly raw: string }
+  | { readonly kind: "words"; readonly words: readonly string[] };
+
 export type ImapSession = {
   readonly usable: () => boolean;
   readonly folders: () => Promise<unknown[]>;
+  readonly status: (box: string) => Promise<unknown>;
   readonly list: (
     box: string,
     limit: number,
+    skip: number,
   ) => Promise<{ readonly validity: string; readonly rows: unknown[] }>;
   readonly sources: (box: string, uids: readonly string[]) => Promise<unknown[]>;
+  readonly find: (box: string, query: ImapQuery, limit: number) => Promise<unknown[]>;
   readonly flag: (box: string, uids: readonly string[], flag: string, on: boolean) => Promise<void>;
   readonly move: (box: string, uids: readonly string[], to: string) => Promise<void>;
   readonly close: () => Promise<void>;
@@ -40,7 +47,8 @@ const opener = tag<OpenImap>({
     return {
       usable: () => client.usable,
       folders: async () => client.list(),
-      list: async (box, limit) => {
+      status: async (box) => client.status(box, { messages: true, unseen: true }),
+      list: async (box, limit, skip) => {
         const lock = await client.getMailboxLock(box, { readOnly: true });
         try {
           const box = client.mailbox;
@@ -48,8 +56,9 @@ const opener = tag<OpenImap>({
           const rows: unknown[] = [];
           const query = { uid: true, envelope: true, flags: true, bodyStructure: true };
 
-          for await (const m of exists > 0
-            ? client.fetch(`${Math.max(1, exists - limit + 1)}:*`, query)
+          const end = exists - skip;
+          for await (const m of end > 0
+            ? client.fetch(`${Math.max(1, end - limit + 1)}:${end}`, query)
             : []) {
             rows.push(m);
           }
@@ -68,6 +77,39 @@ const opener = tag<OpenImap>({
             found.push(m);
           }
           return found;
+        } finally {
+          lock.release();
+        }
+      },
+      find: async (box, query, limit) => {
+        const lock = await client.getMailboxLock(box, { readOnly: true });
+        try {
+          const sets =
+            query.kind === "raw"
+              ? [await client.search({ gmraw: query.raw }, { uid: true })]
+              : await Promise.all(
+                  query.words.map((w) =>
+                    client.search(
+                      { or: [{ subject: w }, { from: w }, { body: w }] },
+                      { uid: true },
+                    ),
+                  ),
+                );
+
+          const [first = [], ...rest] = sets.map((set) => set || []);
+          const uids = first
+            .filter((uid) => rest.every((set) => set.includes(uid)))
+            .toSorted((a, b) => b - a)
+            .slice(0, limit);
+
+          const rows: unknown[] = [];
+          const fields = { uid: true, envelope: true, flags: true, bodyStructure: true };
+          for await (const m of uids.length
+            ? client.fetch(uids.join(","), fields, { uid: true })
+            : []) {
+            rows.push(m);
+          }
+          return rows;
         } finally {
           lock.release();
         }
@@ -153,10 +195,24 @@ export const imapClient = capsule({
           }
         },
         folders: (input: ImapLogin) => door.using(input, (s) => s.folders()),
-        list: (input: ImapLogin & { readonly box: string; readonly limit: number }) =>
-          door.using(input, (s) => s.list(input.box, input.limit)),
+        status: (input: ImapLogin & { readonly box: string }) =>
+          door.using(input, (s) => s.status(input.box)),
+        list: (
+          input: ImapLogin & {
+            readonly box: string;
+            readonly limit: number;
+            readonly skip?: number;
+          },
+        ) => door.using(input, (s) => s.list(input.box, input.limit, input.skip ?? 0)),
         sources: (input: ImapLogin & { readonly box: string; readonly uids: readonly string[] }) =>
           door.using(input, (s) => s.sources(input.box, input.uids)),
+        find: (
+          input: ImapLogin & {
+            readonly box: string;
+            readonly query: ImapQuery;
+            readonly limit: number;
+          },
+        ) => door.using(input, (s) => s.find(input.box, input.query, input.limit)),
         flag: (
           input: ImapLogin & {
             readonly box: string;

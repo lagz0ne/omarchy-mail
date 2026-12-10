@@ -2,13 +2,16 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useData, useRun } from "@tinkered/react";
 import type { ReactNode } from "react";
 
-import { ui } from "@/ui";
+import { type Draft, ui } from "@/ui";
 import { Go } from "@/ui/go";
 import {
   ArchiveIcon,
   BackIcon,
   ClipIcon,
   ImageIcon,
+  ForwardIcon,
+  ReplyAllIcon,
+  ReplyIcon,
   ShieldIcon,
   SpamIcon,
   StarIcon,
@@ -17,9 +20,10 @@ import {
   WideIcon,
 } from "@/ui/icons";
 
+import { InviteCard } from "./calendar";
+import { sendDraft } from "./compose";
 import {
   type Account,
-  type ActAnswer,
   type Address,
   type MailAction,
   mailApi,
@@ -27,8 +31,11 @@ import {
   type Opened,
   type ThreadItem,
 } from "./contract";
+import { Editor } from "./editor";
 import { Face } from "./face";
+import { forget, hopeAct, hopeMark, hopes } from "./hope";
 import { Dest, When } from "./inbox";
+import { Finds, Teach } from "./route";
 
 type OpenAnswer = Opened | { kind: "gone"; id: string };
 
@@ -93,7 +100,7 @@ export function Reader({ out, box, images }: { out: OpenAnswer; box: string; ima
         </section>
       );
     case "message":
-      return <Message key={out.id} message={out} box={box} images={images} />;
+      return <Message key={out.thread[0]?.id ?? out.id} message={out} box={box} images={images} />;
   }
 }
 
@@ -198,38 +205,39 @@ function ActButton({
   on?: boolean;
   children: ReactNode;
 }) {
-  const act = useRun(mailApi["mail.act"]);
+  const act = useRun(hopeAct);
+  const settle = useRun(forget);
   const navigate = useNavigate();
   const router = useRouter();
   const stays = action === "star" || action === "unstar";
 
   return (
-    <>
-      <button
-        type="button"
-        className={`icon-key${on === undefined ? "" : " star"}${on ? " on" : ""}`}
-        title={`${label} (${keyHint})`}
-        aria-label={label}
-        aria-pressed={on}
-        data-act={stays ? "star" : action}
-        data-ui={stays ? "star" : action}
-        disabled={act.isPending}
-        onClick={() =>
-          void act.runAsync({ input: { id, box, action } }).then((out) => {
-            if (out.kind !== "done") return undefined;
-            return stays ? router.invalidate() : navigate({ to: "/box/$box", params: { box } });
-          })
+    <button
+      type="button"
+      className={`icon-key${on === undefined ? "" : " star"}${on ? " on" : ""}`}
+      title={`${label} (${keyHint})`}
+      aria-label={label}
+      aria-pressed={on}
+      data-act={stays ? "star" : action}
+      data-ui={stays ? "star" : action}
+      onClick={() => {
+        const going = act.runAsync({ input: { ids: [id], box, action } });
+        if (!stays) {
+          void navigate({ to: "/box/$box", params: { box } });
+          return;
         }
-      >
-        {children}
-      </button>
-      <Unsupported out={act.data} />
-    </>
+        void going
+          .then((out) => (out === "done" ? router.invalidate() : undefined))
+          .then(() => settle.run({ input: { ids: [id] } }));
+      }}
+    >
+      {children}
+    </button>
   );
 }
 
 function MoveTo({ id, box }: { id: string; box: string }) {
-  const act = useRun(mailApi["mail.act"]);
+  const act = useRun(hopeAct);
   const navigate = useNavigate();
   const account = id.slice(0, id.indexOf(":"));
   const folders = useData(mailBoard.folders.where({})).filter((f) => f.account === account);
@@ -242,16 +250,12 @@ function MoveTo({ id, box }: { id: string; box: string }) {
       aria-label="Move to folder"
       title="Move to folder"
       value=""
-      disabled={act.isPending}
       onChange={(event) => {
         const to = event.target.value;
         if (!to) return;
 
-        void act
-          .runAsync({ input: { id, box, action: "move", to } })
-          .then((out) =>
-            out.kind === "done" ? navigate({ to: "/box/$box", params: { box } }) : undefined,
-          );
+        act.run({ input: { ids: [id], box, action: "move", to } });
+        void navigate({ to: "/box/$box", params: { box } });
       }}
     >
       <option value="">Move…</option>
@@ -266,19 +270,78 @@ function MoveTo({ id, box }: { id: string; box: string }) {
   );
 }
 
-function Tools({ message, box }: { message: Opened; box: string }) {
-  const mark = useRun(mailApi["mail.mark"]);
+function Answer({ message }: { message: Opened }) {
+  const start = useRun(ui.startDraft);
   const id = message.id;
+  const account = id.slice(0, id.indexOf(":"));
+  const own = useData(mailBoard.accounts.where({})).find((a) => a.id === account);
+  const self = new Set([own?.email ?? "", message.alias].map((a) => a.toLowerCase()));
+  const sender = message.from.address;
+  const others = [...message.to, ...message.cc]
+    .map((p) => p.address)
+    .filter((a, i, all) => all.indexOf(a) === i)
+    .filter((a) => !self.has(a.toLowerCase()) && a.toLowerCase() !== sender.toLowerCase());
+  const base = { account, reply: id, subject: message.subject };
+
+  return (
+    <>
+      <button
+        type="button"
+        className="icon-key"
+        title="Reply (r)"
+        aria-label="Reply"
+        data-act="reply"
+        data-ui="reply"
+        onClick={() => start.run({ input: { ...base, mode: "reply", to: sender, cc: "" } })}
+      >
+        <ReplyIcon />
+      </button>
+      <button
+        type="button"
+        className="icon-key"
+        title="Reply all (a)"
+        aria-label="Reply all"
+        data-act="reply-all"
+        data-ui="reply-all"
+        disabled={others.length === 0}
+        onClick={() =>
+          start.run({ input: { ...base, mode: "all", to: sender, cc: others.join(", ") } })
+        }
+      >
+        <ReplyAllIcon />
+      </button>
+      <button
+        type="button"
+        className="icon-key"
+        title="Forward (Shift+F)"
+        aria-label="Forward"
+        data-act="forward"
+        data-ui="forward"
+        onClick={() => start.run({ input: { ...base, mode: "forward", to: "", cc: "" } })}
+      >
+        <ForwardIcon />
+      </button>
+    </>
+  );
+}
+
+function Tools({ message, box }: { message: Opened; box: string }) {
+  const mark = useRun(hopeMark);
+  const navigate = useNavigate();
+  const id = message.id;
+  const starred = useData(hopes, (h) => h.starred[id]) ?? message.starred;
 
   return (
     <div className="tools" role="toolbar" aria-label="Mail actions" data-ui="actions">
+      <Answer message={message} />
+      <span className="sep" />
       <ActButton
         id={id}
         box={box}
-        action={message.starred ? "unstar" : "star"}
-        label={message.starred ? "Unstar" : "Star"}
+        action={starred ? "unstar" : "star"}
+        label={starred ? "Unstar" : "Star"}
         keyHint="s"
-        on={message.starred}
+        on={starred}
       >
         <StarIcon />
       </ActButton>
@@ -288,7 +351,10 @@ function Tools({ message, box }: { message: Opened; box: string }) {
         title="Mark unread (u)"
         aria-label="Mark unread"
         data-ui="unread"
-        onClick={() => mark.run({ input: { id, unread: true } })}
+        onClick={() => {
+          mark.run({ input: { ids: [id], unread: true } });
+          void navigate({ to: "/box/$box", params: { box } });
+        }}
       >
         <UnreadIcon />
       </button>
@@ -304,6 +370,7 @@ function Tools({ message, box }: { message: Opened; box: string }) {
       </ActButton>
       <MoveTo id={id} box={box} />
       <span className="sep" />
+      <Teach id={id} />
       <Wide />
     </div>
   );
@@ -330,31 +397,22 @@ function Wide() {
   );
 }
 
-function Unsupported({ out }: { out: ActAnswer | undefined }) {
-  switch (out?.kind) {
-    case undefined:
-    case "done":
-      return null;
-    case "unsupported":
-      return (
-        <small className="label warn" data-ui="unsupported">
-          No {out.action} folder here
-        </small>
-      );
-    case "gone":
-      return (
-        <small className="label warn" data-ui="gone">
-          Gone
-        </small>
-      );
-  }
-}
-
 function Message({ message, box, images }: { message: Opened; box: string; images: boolean }) {
   const owner = message.id.slice(0, message.id.indexOf(":"));
   const mark = useData(mailBoard.accounts.where({})).find((a) => a.id === owner);
   const items = message.thread.some((t) => t.id === message.id) ? message.thread : [];
   const at = items.findIndex((t) => t.id === message.id);
+  const self: ThreadItem = {
+    id: message.id,
+    fromName: message.from.name,
+    fromAddr: message.from.address,
+    date: message.date,
+    unread: false,
+    text: "",
+    srcdoc: message.srcdoc,
+    to: message.to,
+    cc: message.cc,
+  };
 
   return (
     <section className="reader" aria-label="Message" data-ui="reader">
@@ -371,126 +429,322 @@ function Message({ message, box, images }: { message: Opened; box: string; image
           </Go>
           {message.subject || "(no subject)"}
         </h2>
-        <Tools message={message} box={box} />
+        <Tools key={message.id} message={message} box={box} />
       </header>
       <div
         className="pages"
         data-ui="pages"
         aria-label={items.length ? `Conversation of ${items.length} mails` : undefined}
       >
-        {items.length === 0 ? (
-          <Sheet message={message} box={box} images={images} mark={mark} n="" />
-        ) : (
-          items.map((item, i) =>
-            item.id === message.id ? (
-              <Sheet
-                key={item.id}
-                message={message}
-                box={box}
-                images={images}
-                mark={mark}
-                n={`${i + 1}/${items.length}`}
-              />
+        {(items.length === 0 ? [self] : items).map((item, i) => (
+          <Sheet
+            key={item.id}
+            item={item.id === message.id ? self : item}
+            on={item.id === message.id}
+            mark={mark}
+            alias={message.alias}
+            n={items.length ? `${i + 1}/${items.length}` : ""}
+            lead={
+              item.id === message.id ? (
+                <>
+                  <InviteCard message={message} />
+                  <Finds message={message} />
+                </>
+              ) : null
+            }
+          >
+            {item.id === message.id ? (
+              <Foot message={message} box={box} images={images} />
             ) : (
-              <SheetPeek
-                key={item.id}
-                item={item}
-                box={box}
-                n={`${i + 1}/${items.length}`}
-                act={i === at - 1 ? "thread-prev" : i === at + 1 ? "thread-next" : ""}
-              />
-            ),
-          )
-        )}
+              <SheetGo item={item} box={box} near={i - at} />
+            )}
+          </Sheet>
+        ))}
       </div>
+      <Composer message={message} />
     </section>
   );
 }
 
-function Sheet({
-  message,
-  box,
-  images,
-  mark,
-  n,
-}: {
-  message: Opened;
-  box: string;
-  images: boolean;
-  mark: Account | undefined;
-  n: string;
-}) {
-  const sender = message.from.name || message.from.address;
+function Composer({ message }: { message: Opened }) {
+  const draft = useData(ui.draft);
+  if (draft.phase === "closed" || draft.reply !== message.id) return null;
+
+  return <DraftForm draft={draft} />;
+}
+
+const draftNames: Record<Draft["mode"], string> = {
+  reply: "Reply",
+  all: "Reply all",
+  forward: "Forward",
+  new: "New mail",
+};
+
+export function DraftForm({ draft }: { draft: Draft }) {
+  const send = useRun(sendDraft);
 
   return (
-    <article className="sheet on" aria-current="page" data-ui="page" data-key={message.id}>
-      <div className="who" data-ui="who">
-        <Face address={message.from.address} name={sender} size="lg" />
+    <form
+      className="composer"
+      aria-label={draftNames[draft.mode]}
+      aria-busy={draft.phase === "sending"}
+      data-ui="composer"
+      data-mode={draft.mode}
+      data-phase={draft.phase}
+      onSubmit={(event) => {
+        event.preventDefault();
+        send.run();
+      }}
+    >
+      <DraftFields draft={draft} />
+      <Editor draft={draft} />
+      <DraftFoot draft={draft} />
+    </form>
+  );
+}
+
+function DraftFields({ draft }: { draft: Draft }) {
+  const edit = useRun(ui.editDraft);
+  const sending = draft.phase === "sending";
+
+  return (
+    <>
+      <label className="field" data-ui="to">
+        <small className="label">To</small>
+        <input
+          value={draft.to}
+          readOnly={sending}
+          spellCheck={false}
+          autoFocus={draft.mode === "forward" || draft.mode === "new"}
+          onChange={(event) => edit.run({ input: { to: event.target.value } })}
+        />
+      </label>
+      {(draft.cc || draft.mode === "all") && (
+        <label className="field" data-ui="cc">
+          <small className="label">Cc</small>
+          <input
+            value={draft.cc}
+            readOnly={sending}
+            spellCheck={false}
+            onChange={(event) => edit.run({ input: { cc: event.target.value } })}
+          />
+        </label>
+      )}
+      <label className="field" data-ui="subject">
+        <small className="label">Subject</small>
+        <input
+          value={draft.subject}
+          readOnly={sending}
+          onChange={(event) => edit.run({ input: { subject: event.target.value } })}
+        />
+      </label>
+    </>
+  );
+}
+
+function DraftFoot({ draft }: { draft: Draft }) {
+  const close = useRun(ui.closeDraft);
+  const sending = draft.phase === "sending";
+  const ready = draft.to.split(/[\s,;]+/).some(Boolean);
+
+  return (
+    <div className="composer-foot" data-ui="composer-foot">
+      <DraftFrom draft={draft} />
+      <QuoteSwitch draft={draft} />
+      {draft.error && (
+        <small className="label warn" title={draft.error} data-ui="send-error">
+          {draft.error}
+        </small>
+      )}
+      <button
+        type="button"
+        className="key"
+        disabled={sending}
+        data-ui="discard"
+        onClick={() => close.run()}
+      >
+        Discard
+      </button>
+      <button
+        type="submit"
+        className="key send"
+        disabled={sending || !ready}
+        title="Send (Ctrl+Enter)"
+        data-ui="send"
+      >
+        {sending ? "Sending…" : draft.phase === "failed" ? "Try again" : "Send"}
+      </button>
+    </div>
+  );
+}
+
+function QuoteSwitch({ draft }: { draft: Draft }) {
+  const edit = useRun(ui.editDraft);
+  if (!draft.reply) return null;
+
+  return (
+    <button
+      type="button"
+      className="key quiet-key"
+      role="switch"
+      aria-checked={draft.quote}
+      disabled={draft.phase === "sending"}
+      title={draft.quote ? "The original mail goes below yours" : "Only your text goes"}
+      data-ui="quote-original"
+      onClick={() => edit.run({ input: { quote: !draft.quote } })}
+    >
+      {draft.quote ? "With the original" : "Without the original"}
+    </button>
+  );
+}
+
+function DraftFrom({ draft }: { draft: Draft }) {
+  const accounts = useData(mailBoard.accounts.where({}));
+  const edit = useRun(ui.editDraft);
+  const from = accounts.find((a) => a.id === draft.account);
+  if (draft.mode !== "new" || accounts.length < 2) {
+    return (
+      <small className="label" data-ui="from">
+        From {from ? from.email : draft.account}
+      </small>
+    );
+  }
+
+  return (
+    <label className="label from-pick" data-ui="from">
+      From
+      <select
+        value={draft.account}
+        disabled={draft.phase === "sending"}
+        onChange={(event) => edit.run({ input: { account: event.target.value } })}
+      >
+        {accounts.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.email}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function NewMail() {
+  const draft = useData(ui.draft);
+  if (draft.phase === "closed" || draft.mode !== "new") return null;
+
+  return (
+    <div className="dock" data-ui="dock">
+      <DraftForm draft={draft} />
+    </div>
+  );
+}
+
+function Sheet({
+  item,
+  on,
+  mark,
+  alias,
+  n,
+  lead,
+  children,
+}: {
+  item: ThreadItem;
+  on: boolean;
+  mark: Account | undefined;
+  alias: string;
+  n: string;
+  lead: ReactNode;
+  children: ReactNode;
+}) {
+  const sender = item.fromName || item.fromAddr;
+
+  return (
+    <article
+      className={`sheet${on ? " on" : ""}${item.unread ? " unread" : ""}`}
+      aria-current={on ? "page" : undefined}
+      data-ui="page"
+      data-key={item.id}
+    >
+      <div key="who" className="who" data-ui="who">
+        <Face address={item.fromAddr} name={sender} size="lg" />
         <div className="who-top" data-ui="from">
-          <b title={message.from.address}>{sender}</b>
-          <small>{message.from.address}</small>
-          <When at={message.date} />
+          <b title={item.fromAddr}>{sender}</b>
+          <small>{item.fromAddr}</small>
+          <When at={item.date} />
           {n && <small className="sheet-n">{n}</small>}
         </div>
-        <div className="who-to" data-hue={mark?.hue} data-ui="to">
-          <Dest mark={mark} alias="" />
-          <span className="to">
-            <People list={message.to} alias={message.alias} me={mark?.email.toLowerCase()} />
-            {message.cc.length > 0 && (
-              <span className="cc" data-ui="cc">
-                <small>cc</small>
-                <People list={message.cc} alias={message.alias} me={mark?.email.toLowerCase()} />
-              </span>
-            )}
-          </span>
-        </div>
+        <SheetTo item={item} mark={mark} alias={alias} />
       </div>
-      <iframe
-        className="body"
-        data-ui="body"
-        title={message.subject}
-        sandbox="allow-popups allow-popups-to-escape-sandbox"
-        referrerPolicy="no-referrer"
-        srcDoc={message.srcdoc}
-      />
-      <Foot message={message} box={box} images={images} />
+      {lead}
+      <SheetBody key="body" item={item} on={on} />
+      {children}
     </article>
   );
 }
 
-function SheetPeek({
+function SheetTo({
   item,
-  box,
-  n,
-  act,
+  mark,
+  alias,
 }: {
   item: ThreadItem;
-  box: string;
-  n: string;
-  act: string;
+  mark: Account | undefined;
+  alias: string;
 }) {
+  if (item.to.length + item.cc.length === 0) return null;
+  const me = mark?.email.toLowerCase();
+
   return (
-    <article className={item.unread ? "sheet unread" : "sheet"} data-ui="page" data-key={item.id}>
-      <Go
-        to={["box", box, item.id]}
-        className="sheet-go"
-        title={`Open ${item.fromName}'s mail`}
-        data={act ? { "data-act": act, "data-ui": "open" } : { "data-ui": "open" }}
-      >
-        <span className="who" data-ui="who">
-          <Face address={item.fromAddr} name={item.fromName} size="lg" />
-          <span className="who-top" data-ui="from">
-            <b title={item.fromAddr}>{item.fromName}</b>
-            <small>{item.fromAddr}</small>
-            <When at={item.date} />
-            <small className="sheet-n">{n}</small>
+    <div className="who-to" data-hue={mark?.hue} data-ui="to">
+      <Dest mark={mark} alias="" />
+      <span className="to">
+        <People list={item.to} alias={alias} me={me} />
+        {item.cc.length > 0 && (
+          <span className="cc" data-ui="cc">
+            <small>cc</small>
+            <People list={item.cc} alias={alias} me={me} />
           </span>
-        </span>
-        <span className="sheet-text" data-ui="text">
-          {item.text || "Open to read this mail."}
-        </span>
-      </Go>
-    </article>
+        )}
+      </span>
+    </div>
+  );
+}
+
+function SheetGo({ item, box, near }: { item: ThreadItem; box: string; near: number }) {
+  const name = near === -1 ? "thread-prev" : near === 1 ? "thread-next" : "";
+
+  return (
+    <Go
+      to={["box", box, item.id]}
+      className="sheet-go"
+      title={`Open ${item.fromName}'s mail`}
+      data={name ? { "data-act": name, "data-ui": "open" } : { "data-ui": "open" }}
+    >
+      {null}
+    </Go>
+  );
+}
+
+function SheetBody({ item, on }: { item: ThreadItem; on: boolean }) {
+  if (!item.srcdoc) {
+    return (
+      <span className="sheet-text" data-ui="text">
+        {item.text || "Open to read this mail."}
+      </span>
+    );
+  }
+
+  return (
+    <iframe
+      className="body"
+      data-ui="body"
+      title={`${item.fromName || item.fromAddr}'s mail`}
+      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+      data-mail={item.id}
+      referrerPolicy="no-referrer"
+      tabIndex={on ? undefined : -1}
+      srcDoc={item.srcdoc}
+    />
   );
 }
 

@@ -130,16 +130,23 @@ theme's squircle.
 
 - "All inboxes" leads, then one section per account: face, local part in
   bold, `@domain` dimmed, a chevron that appears on hover.
-- An account's folders hang off a 1px guide line in the account hue, so two
-  "Inbox" items never look alike or unowned. Collapsing animates the height
+- An account's folders sit indented under its head, no guide line: the folder
+  icons already line them up. Collapsing animates the height
   (`grid-template-rows: 1fr → 0fr`).
+- Dragging the rail's edge stops at its narrowest width (140px); dragging on
+  past 96px folds it, and dragging a folded rail's edge out unfolds it.
 - Collapsed, the rail is a column of account faces; the current one gets a
   ring, a failing one a warm dot.
 
 ## 9. Lists and hover preview
 
 - Row: sender + date, subject + destination, snippet. Unread: warm dot,
-  700 weight, warm date. Selected: `--veil-2`, a warm bar that springs in.
+  700 weight, warm date. Selected: `--veil-2`, a warm bar that springs in,
+  `--s-2` from the row's edge (absolute, so it never moves the text).
+- Grouping is an ordered list of levels (one date level: day, week or month;
+  and sender), picked in order in Settings; the tiles show the order. The first
+  level's heads are sticky, the next ones are plain sub-heads aligned with the
+  row text.
 - **Hover preview.** Resting on a row for 420ms opens a glass card beside the
   list with the sender's face, subject and the first lines of the mail
   (links, image markers and spacer lines removed, 8 lines). Moving to the next
@@ -186,6 +193,18 @@ Short, and never in the way.
   no frame may show a blank or sliver reader.
 - Opening a mail never waits on an animation: the new mail is drawn at
   once, then its head and body fade up (180ms, body 30ms later).
+- **Actions never wait on the server.** Archive, trash, spam, move, star and
+  mark read/unread go through `src/mail/hope.ts`: the change shows at once (an
+  overlay of hoped-for ids in `mail.hopes`), the provider call runs behind it,
+  and the overlay is dropped only after the list has re-read the store. A row
+  that leaves fades and slides right (180ms), then its height closes (260ms);
+  a group head whose rows all left closes with them. If the server says no,
+  the overlay goes, the row opens again (height first, then fade) and a glass
+  toast at the foot of the list says what failed; it fades by itself after 6s
+  (hover holds it).
+- The open row already reads as read while it is open; the reader does not
+  wait for the mark to come back.
+- A new star pops in with the spring.
 - `prefers-reduced-motion` turns all of it off.
 
 ## 12. Performance
@@ -292,3 +311,12 @@ Every component and container carries `data-ui` (and `data-key` for list entries
 ## Customization galleries
 
 Every Appearance category is the same shape: the icon rail, one narrow gallery column of square tiles, and the preview (which never moves). A category is a `Gallery` of `Tile`s (src/mail/accounts.tsx): a picture on top (swatch, "Aa" in the font, or a small drawing of what the option does), the name below, the longer note as the tooltip. Hover previews it, click picks it. A new category adds a rail icon and a `Gallery`; it does not invent another layout.
+
+## Calendar
+
+Mail shows the calendar where it meets mail; it is not a calendar app.
+
+- **Invite card** (`InviteCard`, src/mail/calendar.tsx) sits at the top of an invite's sheet: a day tile (month in warm, day number), the title, local times with the organiser's time beside them when their zone differs, then repeats, place, Join, and who is coming. Yes / Maybe / No is a segmented control; the picked one lifts. A cancelled invite strikes its title and shows no answers.
+- **Answers never wait.** Picking one shows at once (`hopeAnswer`, src/mail/hope.ts) and goes back with a notice if the provider refuses. An account whose calendar is not allowed yet shows "Connect calendar" instead, which signs in again.
+- **Calendar page** (`/calendar`, rail entry above Settings) is an agenda, not a grid: one list per day with sticky day heads (today in warm), one row per event with time, a calendar-coloured bar, title, place, and on the right only what needs you (an answer that is not yes, a Join button, the account). The event happening now is raised; past ones dim; declined ones are struck through. Accounts that need connecting are listed at the top.
+- Rows and cards fade and rise in with `@starting-style`; nothing jumps.

@@ -1,15 +1,30 @@
-import { makeTestClock } from "@tinkered/core/testing";
+import { exits } from "@tinkered/cli/test";
+import { createScope } from "@tinkered/core";
+import { makeTestClock, memory } from "@tinkered/core/testing";
+import PostalMime from "postal-mime";
 import { afterEach, expect, test } from "vite-plus/test";
 
 import { mail } from "@/mail";
+import { sendDraft, sendWords } from "@/mail/compose";
 import type { Account, MailAction, Opened, Row } from "@/mail/contract";
 import { drawFace, orgOf } from "@/mail/face.server";
+import { dismiss, forget, hopeAct, hopeMark, hopes } from "@/mail/hope";
 import { announce } from "@/mail/notify.server";
+import { threadPage } from "@/mail/ops.server";
+import { askMore } from "@/mail/paging";
 import { aimPeek, hidePeek, peek, showPeek } from "@/mail/peek";
 import { proxyLink } from "@/mail/render.server";
-import { addressesOf, aliasOf, foldText } from "@/mail/store.server";
-import { markRemote } from "@/mail/sync.server";
+import {
+  addressesOf,
+  aliasOf,
+  foldText,
+  fusion,
+  keepChunks,
+  vectorCoverage,
+} from "@/mail/store.server";
+import { findRemote, indexLater, markRemote } from "@/mail/sync.server";
 import { throttle } from "@/mail/throttle.server";
+import { closeDraft, draft, editDraft, startDraft } from "@/ui";
 
 import { boot, origin, until } from "./support/mail-world";
 
@@ -291,6 +306,7 @@ test("Outlook: sign in at the root, IMAP fills the inbox, open and flag over IMA
   await until(() => w.world.imap.includes("sources:11,12"));
   const opened = await w.open(one?.id ?? "");
   expect(opened.kind).toBe("message");
+  await until(() => w.world.imap.includes("flag:11:true"));
   expect(w.world.imap).toEqual([
     "login:outlook.office365.com",
     "list",
@@ -415,6 +431,98 @@ test("search: sender, subject and body words, as prefixes, across accounts; acce
   expect(blank.rows()).toEqual([]);
 });
 
+test("remote search: each account's server is asked once, its finds join the local ones, failures say so", async () => {
+  const w = await world();
+  const all = w.box("all");
+  const seen = w.accounts();
+  const searches = w.tab.resolve(mail.board.searches.where({ q: "invoice" }));
+  searches.watch(() => undefined);
+  const states = () =>
+    searches
+      .get()
+      .map((s) => `${s.account[0]}:${s.state}:${s.found}`)
+      .sort();
+  await w.signIn("google");
+  await w.signIn("microsoft");
+  await w.signIn("gmail");
+  await until(() => seen.list().length === 3 && seen.list().every((a) => a.syncedAt > 0));
+
+  const pull = (box: string) => w.tab.run(mail.api["mail.pull"], { input: { box } });
+  const found = w.box("search:invoice");
+  expect(await pull("search: Invoice ")).toEqual({ kind: "queued" });
+  expect(await pull("search:invoice")).toEqual({ kind: "fresh" });
+  await until(() => states().every((s) => s.includes(":done:")) && states().length === 3);
+  expect(states()).toEqual(["g:done:2", "m:done:3", "t:done:1"]);
+  await until(() => found.rows().length === 6);
+  expect(
+    found
+      .rows()
+      .map((r) => r.id.split(":")[1])
+      .sort(),
+  ).toEqual(["Archive/70", "INBOX/70", "Sent Items/71", "[Gmail]/All Mail/70", "m1", "m9"]);
+  expect(found.rows().find((r) => r.id.endsWith(":m9"))?.subject).toBe("Subject m9");
+  expect(w.world.imap.filter((step) => step.startsWith("find")).toSorted()).toEqual([
+    "find:Archive:invoice",
+    "find:INBOX:invoice",
+    "find:Sent Items:invoice",
+    "find:[Gmail]/All Mail:invoice",
+  ]);
+  expect(all.rows().some((r) => r.id.endsWith(":m9") || r.id.endsWith("/70"))).toBe(false);
+
+  const broken = w.tab.resolve(mail.board.searches.where({ q: "explode" }));
+  broken.watch(() => undefined);
+  expect(await pull("search:explode")).toEqual({ kind: "queued" });
+  await until(
+    () => broken.get().length === 3 && broken.get().every((s) => s.state !== "searching"),
+  );
+  expect(broken.get().find((s) => s.account.startsWith("g"))?.state).toBe("failed");
+  expect(await pull("search:explode")).toEqual({ kind: "queued" });
+
+  expect(await w.server.run(findRemote, { input: { account: "nobody", q: "x" } })).toBe("gone");
+});
+
+test("meaning: kept mail is cut into passages and indexed; a search ranks words and meaning together", async () => {
+  const w = await world({
+    tags: [
+      fusion({
+        k: 60,
+        floor: 0.3,
+        spread: 1,
+        near: 40,
+        weights: { words: 1, found: 0.5, meant: 1.5 },
+      }),
+    ],
+  });
+  await w.signIn("google");
+  await until(() => w.server.run(vectorCoverage).indexed === 2);
+  const embedded = w.world.embedded;
+
+  const greet = w.box("search:greetings");
+  await until(() => greet.rows().length === 1);
+  expect(greet.rows()[0]?.id).toMatch(/:m1$/);
+  const words = w.box("search:subject");
+  await until(() => words.rows().length === 2);
+
+  w.world.embedReady = false;
+  const early = w.box("search:chào");
+  await new Promise((r) => setTimeout(r, 50));
+  expect(early.rows()).toEqual([]);
+  w.world.embedReady = true;
+  const later = w.box("search: chào");
+  await until(() => later.rows().length === 1);
+
+  expect(await w.server.run(indexLater)).toBe(0);
+  expect(w.world.embedded).toBe(embedded);
+
+  const cut = (text: string) => {
+    w.server.run(keepChunks, { input: { account: "x", pid: "y", text } });
+    return w.server.run(keepChunks, { input: { account: "x", pid: "y", text } });
+  };
+  expect(cut("")).toBe(1);
+  expect(cut(`${"word ".repeat(1000)}`)).toBe(4);
+  expect(cut("Thanks!\n\nOn Mon, Ann wrote:\n> old text\n> more")).toBe(1);
+});
+
 test("fold: lower case, no accents, and đ as d", async () => {
   const w = await world();
   expect(w.server.run(foldText, { input: ["Hóa ĐƠN tháng", "plain"] })).toEqual([
@@ -454,6 +562,32 @@ test("brief: the first lines of a mail, from its kept source; or gone", async ()
     kind: "gone",
     id: "g-0:zz",
   });
+});
+
+test("thread page: a far mail's text only; a near mail's whole page, its images once trusted", async () => {
+  const w = await world();
+  const mime = new TextEncoder().encode(
+    [
+      "From: Ann <ann@shop.com>",
+      "To: Bo <bo@example.com>",
+      "Subject: Hi",
+      "Content-Type: text/html; charset=utf-8",
+      "",
+      '<p>Hello   there <img src="https://shop.com/a.png"></p>',
+    ].join("\r\n"),
+  );
+  const page = (full: boolean) =>
+    w.server.run(threadPage, { input: { id: "g-1:x", mime, from: "ann@shop.com", full } });
+
+  expect(await page(false)).toEqual({ text: "Hello there", srcdoc: "", to: [], cc: [] });
+  const near = await page(true);
+  expect(near).toMatchObject({ text: "Hello there", to: [{ address: "bo@example.com" }], cc: [] });
+  expect(near.srcdoc).not.toContain("/api/img?");
+
+  await w.tab.run(mail.api["image.trust"], { input: { domain: "shop.com", trust: true } });
+  const trusted = await page(true);
+  expect(trusted.srcdoc).toContain("Hello");
+  expect(trusted.srcdoc).toContain("/api/img?");
 });
 
 test("peek: aimed, shown once the brief is back, moved, hidden", async () => {
@@ -521,7 +655,9 @@ test("folders: each provider's own, and a folder's mail once it is opened", asyn
   expect(await pull(`${gid}~SENT`)).toEqual({ kind: "fresh" });
   expect(await pull(gid)).toEqual({ kind: "fresh" });
   expect(await pull("nobody~SENT")).toEqual({ kind: "gone", id: "nobody~SENT" });
-  expect(await pull("search:x")).toEqual({ kind: "gone", id: "search:x" });
+  expect(await pull("search:x")).toEqual({ kind: "queued" });
+  expect(await pull("search:x")).toEqual({ kind: "fresh" });
+  expect(await pull("search:  ")).toEqual({ kind: "fresh" });
   expect(all.rows().some((r) => r.id.endsWith(":m6"))).toBe(false);
 
   await w.signIn("microsoft");
@@ -548,6 +684,243 @@ test("folders: each provider's own, and a folder's mail once it is opened", asyn
   const before = w.world.imap.filter((step) => step === "list@Sent Items").length;
   await w.tab.run(mail.api["mail.sync"], { input: {} });
   await until(() => w.world.imap.filter((step) => step === "list@Sent Items").length > before);
+});
+
+test("folder counts: unread from the provider for each shown folder; inbox and spam show unless hidden", async () => {
+  const w = await world();
+  const reader = w.tab.resolve(mail.board.folders.where({}));
+  reader.watch(() => undefined);
+  const folder = (account: string, id: string) =>
+    reader.get().find((f) => f.account[0] === account && f.id === id);
+  const counted = (account: string, id: string) => {
+    const f = folder(account, id);
+    return f ? `${f.shown ? "shown" : "hidden"} ${f.unread}/${f.total}` : "none";
+  };
+  const show = (account: string, id: string, on: boolean) =>
+    w.tab.run(mail.api["folder.show"], { input: { account, id, on } });
+
+  await w.signIn("gmail");
+  await until(() => counted("t", "[Gmail]/Spam") === "shown 3/40");
+  expect(counted("t", "INBOX")).toBe("shown 4/42");
+  expect(counted("t", "[Gmail]/Trash")).toBe("hidden 0/0");
+  expect(counted("t", "[Gmail]/Sent Mail")).toBe("hidden 0/0");
+
+  await w.signIn("google");
+  await until(() => counted("g", "INBOX") === "shown 7/120");
+  expect(counted("g", "SENT")).toBe("hidden 0/0");
+  const gid = folder("g", "INBOX")?.account ?? "";
+
+  expect(await show(gid, "SENT", true)).toEqual({ kind: "shown", on: true });
+  await until(() => counted("g", "SENT") === "shown 2/120");
+  expect(await show(gid, "SENT", false)).toEqual({ kind: "shown", on: false });
+  await until(() => counted("g", "SENT") === "hidden 2/120");
+  expect(await show(gid, "INBOX", false)).toEqual({ kind: "fixed" });
+  expect(await show(gid, "Nope", true)).toEqual({ kind: "gone", id: `${gid}~Nope` });
+
+  await w.tab.run(mail.api["mail.mark"], { input: { id: `${gid}:m1`, unread: false } });
+  await until(() => counted("g", "INBOX") === "shown 6/120");
+  await w.tab.run(mail.api["mail.mark"], { input: { id: `${gid}:m1`, unread: false } });
+  expect(counted("g", "INBOX")).toBe("shown 6/120");
+  await w.tab.run(mail.api["mail.mark"], { input: { id: `${gid}:m1`, unread: true } });
+  await until(() => counted("g", "INBOX") === "shown 7/120");
+});
+
+let sendKeys = 0;
+
+const sender =
+  (w: Awaited<ReturnType<typeof world>>) =>
+  (input: { account: string; to: string[]; subject: string; text: string; reply: string }) =>
+    w.tab.run(mail.api["mail.send"], {
+      input: {
+        ...input,
+        cc: [],
+        html: "",
+        mode: input.reply ? "reply" : "new",
+        quote: false,
+        key: `send-key-${++sendKeys}`,
+      },
+    });
+
+test("send once: the draft refuses a second submit while sending, the server refuses a key it has", async () => {
+  const w = await world();
+  const all = w.box("all");
+  const seen = w.accounts();
+  await w.signIn("microsoft");
+  await until(() => all.rows().length === 2);
+  const mid = seen.list()[0]?.id ?? "";
+  const reply = `${mid}:INBOX/11`;
+  const start = () =>
+    w.tab.run(startDraft, {
+      input: { mode: "reply", account: mid, reply, to: "dee@outlook.com", cc: "", subject: "One" },
+    });
+
+  start();
+  w.tab.run(editDraft, { input: { text: "Once only" } });
+  const twice = await Promise.all([w.tab.run(sendDraft), w.tab.run(sendDraft)]);
+  expect(twice).toEqual(["sent", "refused"]);
+  expect(w.world.sent).toHaveLength(1);
+  expect(w.tab.resolve(draft).phase).toBe("closed");
+
+  start();
+  w.world.smtpFails = true;
+  expect(await w.tab.run(sendDraft)).toBe("failed");
+  expect(w.tab.resolve(draft)).toMatchObject({
+    phase: "failed",
+    error: "535 5.7.139 Authentication unsuccessful",
+  });
+  w.world.smtpFails = false;
+  expect(await w.tab.run(sendDraft)).toBe("sent");
+  expect(w.world.sent).toHaveLength(2);
+
+  w.tab.run(startDraft, {
+    input: { mode: "new", account: "nobody", reply: "", to: "a@b.org", cc: "", subject: "x" },
+  });
+  expect(await w.tab.run(sendDraft)).toBe("gone");
+  expect(w.tab.resolve(draft).error).toBe("That mail or account is gone");
+  w.tab.run(closeDraft);
+
+  const input = {
+    account: mid,
+    to: ["dee@outlook.com"],
+    cc: [],
+    subject: "Two",
+    text: "",
+    html: "",
+    mode: "new" as const,
+    quote: false,
+    reply: "",
+  };
+  const same = (key: string) => w.tab.run(mail.api["mail.send"], { input: { ...input, key } });
+  expect(await Promise.all([same("key-same-1"), same("key-same-1")])).toEqual([
+    { kind: "sent" },
+    { kind: "duplicate" },
+  ]);
+  expect(await same("key-same-1")).toEqual({ kind: "sent" });
+  expect(w.world.sent).toHaveLength(3);
+  expect(w.tab.run(sendWords, { input: { kind: "duplicate" } })).toBe(
+    "This mail is already on its way",
+  );
+});
+
+test("compose: rich text goes as HTML and text, the original quoted or not, reply all, forward, new", async () => {
+  const w = await world();
+  const all = w.box("all");
+  const seen = w.accounts();
+  await w.signIn("microsoft");
+  await until(() => all.rows().length === 2);
+  const mid = seen.list()[0]?.id ?? "";
+  const reply = `${mid}:INBOX/11`;
+  const write = async (
+    start: { mode: "reply" | "all" | "forward" | "new"; reply: string; to: string; cc: string },
+    edit: { quote?: boolean } = {},
+  ) => {
+    w.tab.run(startDraft, { input: { ...start, account: mid, subject: "Plain" } });
+    w.tab.run(editDraft, { input: { html: "<p>Hi <b>there</b></p>", text: "Hi there", ...edit } });
+    expect(await w.tab.run(sendDraft)).toBe("sent");
+    const out = w.world.sent.at(-1);
+    return { to: out?.to ?? [], mail: await PostalMime.parse(out?.raw ?? "") };
+  };
+
+  const quoted = await write({ mode: "reply", reply, to: "bo@example.org", cc: "" });
+  expect(quoted.mail.subject).toBe("Re: Plain");
+  expect(quoted.mail.inReplyTo).toBe("<plain@example.org>");
+  expect(quoted.mail.html).toContain("<b>there</b>");
+  expect(quoted.mail.html).toContain("wrote:<br><blockquote");
+  expect(quoted.mail.html).toContain("&lt;now&gt;");
+  expect(quoted.mail.text).toMatch(
+    /^Hi there\n\nOn .+, bo@example\.org wrote:\n> See https:\/\/x\.org/,
+  );
+
+  const bare = await write(
+    { mode: "reply", reply, to: "bo@example.org", cc: "" },
+    { quote: false },
+  );
+  expect(bare.mail.text?.trim()).toBe("Hi there");
+
+  const everyone = await write({
+    mode: "all",
+    reply,
+    to: "bo@example.org",
+    cc: "a@x.org, b@x.org",
+  });
+  expect(everyone.mail.cc?.map((c) => c.address)).toEqual(["a@x.org", "b@x.org"]);
+  expect(everyone.to).toEqual(["bo@example.org", "a@x.org", "b@x.org"]);
+
+  const forward = await write({ mode: "forward", reply, to: "z@x.org", cc: "" });
+  expect(forward.mail.subject).toBe("Fwd: Plain");
+  expect(forward.mail.inReplyTo).toBeUndefined();
+  expect(forward.mail.text).toContain(
+    "---------- Forwarded message ---------\nFrom: bo@example.org",
+  );
+
+  const fresh = await write({ mode: "new", reply: "", to: "z@x.org", cc: "" });
+  expect(fresh.mail.subject).toBe("Plain");
+  expect(fresh.mail.text?.trim()).toBe("Hi there");
+});
+
+test("send over Outlook SMTP: a reply carries In-Reply-To and References; gone and failed say so", async () => {
+  const w = await world();
+  const all = w.box("all");
+  const seen = w.accounts();
+  const send = sender(w);
+  await w.signIn("microsoft");
+  await until(() => all.rows().length === 2);
+  const mid = seen.list()[0]?.id ?? "";
+  const mail1 = { account: mid, to: ["dee@outlook.com"], subject: "Re: IMAP one", text: "Thanks!" };
+
+  expect(await send({ ...mail1, reply: `${mid}:INBOX/11` })).toEqual({ kind: "sent" });
+  const raw = w.world.sent.at(-1)?.raw ?? "";
+  expect(w.world.sent.at(-1)).toMatchObject({
+    host: "smtp.office365.com",
+    user: "bo@outlook.com",
+    to: ["dee@outlook.com"],
+  });
+  expect(raw).toContain("In-Reply-To: <plain@example.org>");
+  expect(raw).toContain("References: <plain@example.org>");
+  expect(raw).toContain("Subject: Re: IMAP one");
+  expect(raw).toContain("Thanks!");
+
+  expect(await send({ ...mail1, reply: "" })).toEqual({ kind: "sent" });
+  expect(w.world.sent.at(-1)?.raw).not.toContain("In-Reply-To");
+  const lost = `${mid}:INBOX/404`;
+  expect(await send({ ...mail1, reply: lost })).toEqual({ kind: "gone", id: lost });
+  expect(await send({ ...mail1, account: "nobody", reply: "" })).toEqual({
+    kind: "gone",
+    id: "nobody",
+  });
+  w.world.smtpFails = true;
+  expect(await send({ ...mail1, reply: "" })).toEqual({
+    kind: "failed",
+    error: "535 5.7.139 Authentication unsuccessful",
+  });
+});
+
+test("send over the Gmail API: a reply joins its thread; a reply from another account does not", async () => {
+  const w = await world();
+  const all = w.box("all");
+  const seen = w.accounts();
+  const send = sender(w);
+  await w.signIn("google");
+  await until(() => all.rows().some((r) => r.id.endsWith(":m1")));
+  const gid = seen.list()[0]?.id ?? "";
+  const mail1 = { account: gid, to: ["ann@example.org"], subject: "Re: Hello", text: "Hi" };
+
+  expect(await send({ ...mail1, reply: `${gid}:m1` })).toEqual({ kind: "sent" });
+  expect(w.world.sent.at(-1)).toMatchObject({
+    host: "gmail.googleapis.com",
+    user: "t-m1",
+    raw: expect.stringContaining("References: <root@example.org> <ann-1@example.org>"),
+  });
+
+  await w.signIn("gmail");
+  await until(() => seen.list().length === 2 && all.rows().length > 3);
+  const tid = seen.list().find((a) => a.provider === "gmail")?.id ?? "";
+  const other = all.rows().find((r) => r.id.startsWith(tid))?.id ?? "";
+  expect(await send({ ...mail1, reply: other })).toEqual({ kind: "sent" });
+  expect(w.world.sent.at(-1)?.user).toBe("");
+
+  expect(await send({ ...mail1, account: tid, reply: "" })).toEqual({ kind: "sent" });
+  expect(w.world.sent.at(-1)).toMatchObject({ host: "smtp.gmail.com", user: "cy@gmail.com" });
 });
 
 test("notifications: none for a first sync, one for one new message, one for many", async () => {
@@ -652,6 +1025,93 @@ test("mail actions on Gmail: labels change at Google, and the boxes follow", asy
   expect(await act(`${gid}:nope`, "archive")).toEqual({ kind: "gone", id: `${gid}:nope` });
 });
 
+test("a whole group at once: mark all read or unread, archive or trash all in one call", async () => {
+  const w = await world();
+  const all = w.box("all");
+  await w.signIn("google");
+  await until(() => all.rows().length === 2);
+  const ids = all.rows().map((r) => r.id);
+  const gid = all.rows()[0]?.account ?? "";
+
+  expect(
+    await w.tab.run(mail.api["mail.markAll"], {
+      input: { ids: [...ids, `${gid}:nope`], unread: true },
+    }),
+  ).toEqual({ kind: "marked", marked: 2, gone: 1 });
+  await until(() => all.rows().every((r) => r.unread));
+  expect(await w.tab.run(mail.api["mail.markAll"], { input: { ids, unread: false } })).toEqual({
+    kind: "marked",
+    marked: 2,
+    gone: 0,
+  });
+  await until(() => all.rows().every((r) => !r.unread));
+
+  const before = (await w.batches()).length;
+  expect(
+    await w.tab.run(mail.api["mail.actAll"], {
+      input: { ids: [...ids, `${gid}:nope`], box: "all", action: "trash" },
+    }),
+  ).toEqual({ kind: "acted", action: "trash", done: 2, unsupported: 0, gone: 1, failed: 0 });
+  await until(() => all.rows().length === 0);
+  const after = (await w.batches()).slice(before);
+  expect(after.map((b) => [[...b.ids].sort(), b.addLabelIds])).toEqual([[["m1", "m2"], ["TRASH"]]]);
+});
+
+test("paging: a list grows past what is kept by asking the server for older mail, then ends", async () => {
+  const w = await world();
+  const all = w.box("all");
+  const pages = w.tab.resolve(mail.board.pages.where({ box: "all" }));
+  pages.watch(() => undefined);
+  await w.signIn("google");
+  await until(() => all.rows().length === 2);
+  await until(() => pages.get()[0]?.state === "idle");
+  expect(pages.get()).toEqual([{ box: "all", depth: 200, state: "idle" }]);
+
+  expect(await w.tab.run(mail.api["mail.more"], { input: { box: "all" } })).toEqual({
+    kind: "more",
+    depth: 300,
+    asked: 1,
+  });
+  await until(() => all.rows().length === 4);
+  expect(all.rows().filter((r) => r.id.endsWith(":o1") || r.id.endsWith(":o2"))).toHaveLength(2);
+  expect(
+    w.world.requests.some((r) => new URL(r.url).searchParams.get("q")?.startsWith("before:")),
+  ).toBe(true);
+  await until(() => pages.get()[0]?.state === "end");
+  expect(await w.tab.run(mail.api["mail.more"], { input: { box: "all" } })).toEqual({
+    kind: "end",
+    depth: 300,
+  });
+  expect(await w.tab.run(askMore, { input: { box: "all" } })).toBe("end");
+
+  await w.tab.run(mail.api["mail.sync"], { input: {} });
+  await until(() => all.rows().length === 4);
+  expect(await w.tab.run(mail.api["mail.more"], { input: { box: "search:invoice" } })).toEqual({
+    kind: "gone",
+    id: "search:invoice",
+  });
+});
+
+test("paging on IMAP: older mail by stepping back past what is kept", async () => {
+  const w = await world();
+  const all = w.box("all");
+  const seen = w.accounts();
+  await w.signIn("microsoft");
+  await until(() => all.rows().length === 2);
+  const mid = seen.list()[0]?.id ?? "";
+  const box = w.box(mid);
+  await until(() => box.rows().length === 2);
+
+  expect(await w.tab.run(mail.api["mail.more"], { input: { box: mid } })).toEqual({
+    kind: "more",
+    depth: 300,
+    asked: 1,
+  });
+  await until(() => box.rows().length === 4);
+  expect(w.world.imap).toContain("older:2:100");
+  expect(box.rows().map((r) => r.subject)).toEqual(["IMAP two", "IMAP one", "Old 6", "Old 5"]);
+});
+
 test("mail actions on Outlook: flags and moves over IMAP, or unsupported", async () => {
   const w = await world();
   const all = w.box("all");
@@ -700,11 +1160,15 @@ test("tokens: an old access token is refreshed; Outlook turns its refresh token"
   await w.signIn("gmail");
   await until(() => seen.list().length === 3 && seen.list().every((a) => a.syncedAt > 0));
 
+  const hosts = ["login.microsoftonline.com", "oauth2.googleapis.com", "www.googleapis.com"];
+  const grants = (host: string) =>
+    w.world.requests.filter((r) => r.url.includes("token") && new URL(r.url).host === host).length;
+  const before = hosts.map(grants);
   clock.advance(2 * 3600_000);
   w.world.noRefresh = true;
   await w.tab.run(mail.api["mail.sync"], { input: {} });
-  const grants = w.world.requests.filter((r) => r.url.includes("token")).length;
-  expect(grants).toBeGreaterThanOrEqual(6);
+  await until(() => hosts.every((host, i) => grants(host) > (before[i] ?? 0)));
+  expect(hosts.map(grants).every((n, i) => n > (before[i] ?? 0))).toBe(true);
   const gmailAccount = seen.list().find((a) => a.provider === "gmail")?.id ?? "";
   expect(w.kept.get(`refresh:${gmailAccount}`)).toBe("t-rt");
   const outlook = seen.list().find((a) => a.provider === "microsoft")?.id ?? "";
@@ -761,4 +1225,76 @@ test("the loop syncs by itself", async () => {
   await until(() => seen.list()[0]?.syncedAt !== 0);
 
   await until(() => w.world.requests.filter((r) => r.url.includes("/history")).length >= 2, 4000);
+});
+
+test("hopes: an action shows at once, stays when the server agrees, and comes back when it does not", async () => {
+  const w = await world();
+  const all = w.box("all");
+  await w.signIn("google");
+  await until(() => all.rows().length === 2);
+  const [one = "", two = ""] = all.rows().map((r) => r.id);
+  const seen = () => w.tab.resolve(hopes);
+
+  const archiving = w.tab.run(hopeAct, { input: { ids: [one], box: "all", action: "archive" } });
+  expect(seen().away).toEqual({ [one]: true });
+  expect(await archiving).toBe("done");
+  expect(all.rows().map((r) => r.id)).toEqual([two]);
+  expect(seen().away).toEqual({});
+
+  expect(await w.tab.run(hopeAct, { input: { ids: [two], box: "all", action: "star" } })).toBe(
+    "done",
+  );
+  expect(seen().starred).toEqual({ [two]: true });
+  expect(w.tab.run(forget, { input: { ids: [two] } }).starred).toEqual({});
+
+  const marking = w.tab.run(hopeMark, { input: { ids: [two], unread: true } });
+  expect(seen().unread).toEqual({ [two]: true });
+  expect(await marking).toBe("marked");
+  expect(seen().unread).toEqual({});
+  expect(all.rows().find((r) => r.id === two)?.unread).toBe(true);
+
+  w.world.broken = "down";
+  const trashing = w.tab.run(hopeAct, { input: { ids: [two], box: "all", action: "trash" } });
+  expect(seen().away).toEqual({ [two]: true });
+  expect(await trashing).toBe("missed");
+  expect(seen().away).toEqual({});
+  expect(seen().notice).toEqual({ n: 1, text: "Could not trash this mail. It is back." });
+  expect(all.rows().map((r) => r.id)).toEqual([two]);
+
+  expect(w.tab.run(dismiss, {})).toBe("dismissed");
+  expect(w.tab.run(dismiss, {})).toBe("quiet");
+  expect(seen().notice.text).toBe("");
+});
+
+test("hopes: an action the account has no folder for, and a mark the server refuses, say so", async () => {
+  const w = await world();
+  const all = w.box("all");
+  await w.signIn("microsoft");
+  await until(() => all.rows().length === 2);
+  const [one = "", two = ""] = all.rows().map((r) => r.id);
+
+  expect(
+    await w.tab.run(hopeAct, { input: { ids: [one, two], box: "all", action: "trash" } }),
+  ).toBe("missed");
+  expect(w.tab.resolve(hopes).notice.text).toBe("This account cannot trash mail here.");
+  expect(w.tab.resolve(hopes).away).toEqual({});
+
+  const nobody = await createScope({ capsules: [] }).ready;
+  const tab = await createScope({
+    capsules: [
+      exits({ file: process.env.TINKER_EXITS }),
+      memory.client({ peer: nobody }),
+      mail.board({ read: memory.client }),
+      mail.api({ remote: memory.client }),
+    ],
+  }).ready;
+  closers.push(
+    () => nobody.close(),
+    () => tab.close(),
+  );
+  expect(await tab.run(hopeMark, { input: { ids: [one, two], unread: true } })).toBe("missed");
+  expect(tab.resolve(hopes)).toMatchObject({
+    unread: {},
+    notice: { n: 1, text: "Could not mark 2 mails unread." },
+  });
 });

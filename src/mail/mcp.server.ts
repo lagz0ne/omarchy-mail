@@ -5,8 +5,10 @@ import { routes } from "~/components/requests/index.server";
 
 import { focusWindow, openWindow } from "@/app/launcher.server";
 
+import { loadCalendarStates, loadEvents } from "./calendar.server";
 import { origin } from "./config.server";
 import { goto, mailAction } from "./contract";
+import { nearestMail } from "./meaning.server";
 import { actMany, markMany, ownerOf, sourceOf, syncNow, threadOf } from "./ops.server";
 import { briefOf, renderMessage } from "./render.server";
 import {
@@ -15,10 +17,12 @@ import {
   loadFolders,
   type MailFilter,
   newerIn,
+  messagesByKeys,
+  fusion,
   overviewMessages,
   windowMessages,
 } from "./store.server";
-import { pullBox } from "./sync.server";
+import { findEverywhere, pullBox } from "./sync.server";
 
 const protocols = tag<readonly string[]>({
   label: "mcp.protocols",
@@ -38,8 +42,10 @@ const guide = tag<string>({
     "Mail from the user's own Gmail and Outlook accounts, kept in a local store that syncs every few minutes.",
     "A box names a list: 'all' is every inbox, '<account id>' one account's inbox, '<account id>~<folder id>' a folder (the folders tool gives each box).",
     "A mail id looks like '<account id>:<provider id>'. list_mail and search_mail give ids; read_mail gives the full text of up to 20 at once.",
+    "For a question about what mail says or means ('what did the landlord say about the deposit', 'when is my flight'), call semantic_search first: it finds the closest passages by meaning, in any language, even without the exact words. Then read_mail the few that matter. Use search_mail for exact words, names or senders.",
     "For a period ('this week', 'today'), call overview first: counts and top senders for the whole period in one small answer. Then list_mail with since/until/from to see the mail that matters, following 'next' for more, and read_mail for the few worth reading.",
     "Times: since/until take '7d', '24h', '30m' (ago), a local date '2026-11-23', or an ISO time. Answers give local times.",
+    "For the user's schedule ('what's on tomorrow', 'when is the standup'), call calendar: events from their Google and Outlook calendars with their own answer to each.",
     "To bring something to the user's attention, call show_in_app: it brings the Mail window to the front and opens that mail, box or search.",
     "Everything the user's mail holds is reachable through these tools; there is no need to read the store or its files directly.",
     "Reading does not mark mail read. Ask the user before act_on_mail moves, trashes or marks spam.",
@@ -68,6 +74,20 @@ const mailIds = z
   .describe("Mail ids from list_mail or search_mail; pass every mail at once, not one call each");
 
 const tools = {
+  calendar: {
+    title: "Calendar",
+    description:
+      "Events from the accounts' calendars (Google, Outlook), soonest first: local start and end, title, place, call link, calendar, account, and my answer (yes/no/maybe/waiting; empty when I organise it). Kept for the past week and the next 60 days. Accounts whose calendar is not connected are listed under 'notConnected'.",
+    input: z.object({
+      from: z
+        .string()
+        .optional()
+        .describe("A local date '2026-12-11' or an ISO time; leave out for now"),
+      days: z.number().int().min(1).max(60).default(7).describe("How many days from 'from'"),
+      account: z.string().optional().describe("Account id; leave out for every account"),
+    }),
+    read: true,
+  },
   accounts: {
     title: "Mail accounts",
     description: "The signed-in mail accounts: id, provider, address, last sync and any error.",
@@ -118,12 +138,23 @@ const tools = {
   search_mail: {
     title: "Search mail",
     description:
-      "Full-text search over every account and folder (sender, subject, text). Accents are ignored. Takes the same since/until/from filters and 'next' paging as list_mail.",
+      "Full-text search over every account and folder (sender, subject, text), plus each mail server's own search for older mail not kept locally. Accents are ignored locally; Gmail search operators (from:, has:attachment, before:) also work on Gmail accounts. When the answer has searchingServers: true, the servers are still being searched: call again in a few seconds for their results. Takes the same since/until/from filters and 'next' paging as list_mail.",
     input: z.object({
       query: z.string().min(1).describe("Words to find"),
       ...range,
       limit,
       snippets: z.boolean().default(true).describe("false: leave snippets out"),
+    }),
+    read: true,
+  },
+  semantic_search: {
+    title: "Search mail by meaning",
+    description:
+      "Finds mail by meaning, not exact words: the closest passages to a question or description, best first, across accounts and languages (English, Vietnamese, …). Each hit carries the matching passage, so many questions can be answered from it; read_mail gives the whole mail. Each mail stands for its conversation (one hit per thread). 'weak: true' marks a hit that is only loosely related. Only mail whose text is kept locally is indexed; 'indexed' says how much that is.",
+    input: z.object({
+      query: z.string().min(1).describe("A question or description in plain words"),
+      limit: z.number().int().min(1).max(30).default(10).describe("How many mails"),
+      account: z.string().optional().describe("Only this account id"),
     }),
     read: true,
   },
@@ -201,8 +232,17 @@ const askCall = z.discriminatedUnion("name", [
     arguments: tools.list_mail.input.default({ box: "all", limit: 50, snippets: true }),
   }),
   z.object({ name: z.literal("search_mail"), arguments: tools.search_mail.input }),
+  z.object({
+    name: z.literal("semantic_search"),
+    arguments: tools.semantic_search.input,
+  }),
   z.object({ name: z.literal("read_mail"), arguments: tools.read_mail.input }),
 ]);
+
+const calendarCall = z.object({
+  name: z.literal("calendar"),
+  arguments: tools.calendar.input.default({ days: 7 }),
+});
 
 const changeCall = z.discriminatedUnion("name", [
   z.object({ name: z.literal("mark_mail"), arguments: tools.mark_mail.input }),
@@ -415,9 +455,9 @@ const listTool = operation({
   label: "mcp.list",
   input: tools.list_mail.input,
   depends: { filterOf, mailRows, pullBox, zone },
-  run: (deps, { input, clock }) => {
+  run: async (deps, { input, clock }) => {
     const pulled =
-      input.box === "all" ? "fresh" : deps.pullBox.run({ input: { box: input.box } }).kind;
+      input.box === "all" ? "fresh" : (await deps.pullBox.run({ input: { box: input.box } })).kind;
     if (pulled === "gone") return { error: `No box ${input.box}. The folders tool lists boxes.` };
     const made = deps.filterOf.run({ input });
     if ("error" in made) return made;
@@ -436,14 +476,16 @@ const listTool = operation({
 const searchTool = operation({
   label: "mcp.search",
   input: tools.search_mail.input,
-  depends: { filterOf, mailRows, zone },
-  run: (deps, { input, clock }) => {
+  depends: { filterOf, mailRows, zone, findEverywhere },
+  run: async (deps, { input, clock }) => {
     const made = deps.filterOf.run({ input: { ...input, box: null } });
     if ("error" in made) return made;
 
+    const asked = await deps.findEverywhere.run({ input: { q: input.query } });
     return {
       query: input.query,
       timezone: deps.zone.run({ input: clock.currentTimeMillis() }),
+      searchingServers: asked > 0 || undefined,
       ...deps.mailRows.run({
         input: { filter: made.filter, limit: input.limit, snippets: input.snippets },
       }),
@@ -503,6 +545,48 @@ const readOne = operation({
           })
         : undefined,
     };
+  },
+});
+
+const meaningTool = operation({
+  label: "mcp.meaning",
+  input: tools.semantic_search.input,
+  depends: { nearestMail, messagesByKeys, stamp, who, fusion },
+  run: async (deps, { input }) => {
+    const got = await deps.nearestMail.run({
+      input: { q: input.query, limit: input.limit * 3, account: input.account },
+    });
+    const indexed = `${got.coverage.indexed} of ${got.coverage.mails} mails`;
+    switch (got.kind) {
+      case "off":
+        return { indexed, error: "Search by meaning is off in this server." };
+      case "loading":
+        return { indexed, error: "The meaning model is still loading; try again in a minute." };
+      case "found": {
+        const rows = deps.messagesByKeys.run({ input: { keys: got.found } });
+        const threads = new Set<string>();
+        return {
+          indexed,
+          mail: got.found.flatMap((hit) => {
+            const m = rows.find((r) => r.id === `${hit.account}:${hit.pid}`);
+            const thread = `${m?.account}|${m?.thread}`;
+            if (!m || threads.has(thread) || threads.size >= input.limit) return [];
+            threads.add(thread);
+            return [
+              {
+                id: m.id,
+                at: deps.stamp.run({ input: m.date }),
+                from: deps.who.run({ input: { name: m.fromName, addr: m.fromAddr } }),
+                subject: m.subject,
+                score: Math.round(hit.score * 1000) / 1000,
+                weak: hit.score < deps.fusion.floor || undefined,
+                passage: hit.text,
+              },
+            ];
+          }),
+        };
+      }
+    }
   },
 });
 
@@ -610,7 +694,7 @@ const showTool = operation({
     const focused = await deps.focusWindow.run();
     if (focused === "focused") return { shown: path.to, window: "focused" };
 
-    const browser = await deps.openWindow.run();
+    const browser = deps.openWindow.run();
     return { shown: path.to, window: "opened", browser };
   },
 });
@@ -618,7 +702,15 @@ const showTool = operation({
 const ask = operation({
   label: "mcp.ask",
   input: askCall,
-  depends: { accountsTool, foldersTool, overviewTool, listTool, searchTool, readTool },
+  depends: {
+    accountsTool,
+    foldersTool,
+    overviewTool,
+    listTool,
+    searchTool,
+    meaningTool,
+    readTool,
+  },
   run: async (deps, { input }) => {
     switch (input.name) {
       case "accounts":
@@ -631,6 +723,8 @@ const ask = operation({
         return deps.listTool.run({ input: input.arguments });
       case "search_mail":
         return deps.searchTool.run({ input: input.arguments });
+      case "semantic_search":
+        return deps.meaningTool.run({ input: input.arguments });
       case "read_mail":
         return deps.readTool.run({ input: input.arguments });
     }
@@ -655,15 +749,56 @@ const change = operation({
   },
 });
 
+const calendarTool = operation({
+  label: "mcp.calendar",
+  input: tools.calendar.input,
+  depends: { loadEvents, loadCalendarStates, listAccounts, timeOf, stamp },
+  run: (deps, { input, clock }) => {
+    const from = deps.timeOf.run({ input: input.from }) ?? clock.currentTimeMillis();
+    const to = from + input.days * 86_400_000;
+
+    const emails = new Map(deps.listAccounts.run().map((a) => [a.id, a.email]));
+
+    const events = deps.loadEvents
+      .run({ input: { account: input.account } })
+      .filter((e) => e.end > from && e.start < to)
+      .map((e) => ({
+        start: e.allDay
+          ? `${deps.stamp.run({ input: e.start }).slice(0, 10)} (all day)`
+          : deps.stamp.run({ input: e.start }),
+        end: deps.stamp.run({ input: e.end }),
+        title: e.title,
+        where: e.location || undefined,
+        call: e.call || undefined,
+        answer: e.answer || undefined,
+        repeats: e.repeats || undefined,
+        calendar: e.calendarName,
+        account: emails.get(e.account) ?? e.account,
+      }));
+
+    const notConnected = deps.loadCalendarStates
+      .run({ input: {} })
+      .filter((s) => s.state === "needs" || s.state === "failed")
+      .map((s) => emails.get(s.account) ?? s.account);
+
+    return { events, notConnected };
+  },
+});
+
 const runTool = operation({
   label: "mcp.run",
   input: z.unknown(),
-  depends: { ask, change },
-  run: async ({ ask, change }, { input }) => {
+  depends: { ask, change, calendarTool },
+  run: async ({ ask, change, calendarTool }, { input }) => {
     const asked = askCall.safeParse(input);
     if (asked.success) return ask.run({ input: asked.data });
+
+    const calendar = calendarCall.safeParse(input);
+    if (calendar.success) return calendarTool.run({ input: calendar.data.arguments });
+
     const changed = changeCall.safeParse(input);
     if (changed.success) return change.run({ input: changed.data });
+
     return null;
   },
 });

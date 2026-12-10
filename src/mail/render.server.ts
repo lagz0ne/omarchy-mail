@@ -145,6 +145,8 @@ const textPage = operation({
 });
 
 const parsedMail = z.object({
+  messageId: z.string().optional().catch(undefined),
+  references: z.string().optional().catch(undefined),
   subject: z.string().optional(),
   from: z.unknown().optional(),
   to: z.unknown().optional(),

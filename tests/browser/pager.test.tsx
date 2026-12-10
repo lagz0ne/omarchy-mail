@@ -4,7 +4,7 @@ import { expect, test } from "vite-plus/test";
 
 import { pager } from "@/ui/pager";
 
-test("the open page sits in the middle; the page scrolled to the middle is opened", async () => {
+test("the open page sits in the middle; the page scrolled to the middle is opened; a wheel scrolls one page", async () => {
   const app = await createScope({ capsules: [exits({ store: localStorage }), pager({ window })] })
     .ready;
   const sheet = (n: number, on: boolean) =>
@@ -28,10 +28,13 @@ test("the open page sits in the middle; the page scrolled to the middle is opene
   const turn = (on: Element | null, deltaY: number, deltaX = 0) =>
     on?.dispatchEvent(new WheelEvent("wheel", { deltaY, deltaX, bubbles: true, cancelable: true }));
   const side = document.getElementById("g0");
+  pages.scrollLeft = 260;
   expect(turn(side, -60)).toBe(false);
-  expect(opened).toEqual(["g2", "g0"]);
   expect(turn(side, -60)).toBe(false);
-  expect(opened).toEqual(["g2", "g0"]);
+  await expect.poll(() => pages.scrollLeft).toBe(0);
+  pages.dispatchEvent(new Event("scrollend"));
+  expect(opened.at(-1)).toBe("g0");
+  expect(opened.filter((id) => id === "g0").length).toBeLessThanOrEqual(2);
   expect(turn(document.getElementById("g1"), 60)).toBe(true);
   expect(turn(side, 2, 50)).toBe(true);
   await app.close();

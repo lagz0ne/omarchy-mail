@@ -82,6 +82,9 @@ export const oauthCallback = operation({
       input: { id: who.id, provider: who.provider, email: who.email, name: who.name },
     });
     deps.queueTask.run({ input: { task: { kind: "inbox", account: who.id }, priority: "view" } });
+    deps.queueTask.run({
+      input: { task: { kind: "calendar", account: who.id }, priority: "view" },
+    });
     return Response.redirect(`${deps.origin}/box/${who.id}`, 302);
   },
 });

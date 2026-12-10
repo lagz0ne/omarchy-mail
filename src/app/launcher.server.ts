@@ -1,5 +1,9 @@
+import { join } from "node:path";
+
 import { capsule, operation, tag } from "@tinkered/core";
 import { z } from "zod";
+
+import { browsers } from "@/mail/route.server";
 
 export type Run = (
   argv: readonly string[],
@@ -10,7 +14,10 @@ export type Spawn = (argv: readonly string[]) => void;
 const runner = tag<Run>({
   label: "launcher.run",
   default: async (argv) => {
-    const child = Bun.spawn([...argv], { stdout: "pipe", stderr: "ignore" });
+    const bin = argv[0];
+    if (bin === undefined || Bun.which(bin) === null) return { code: 127, out: "" };
+
+    const child = Bun.spawn([...argv], { stdout: "pipe", stderr: "ignore", windowsHide: true });
     const out = await new Response(child.stdout).text();
     return { code: await child.exited, out };
   },
@@ -19,7 +26,11 @@ const runner = tag<Run>({
 const spawner = tag<Spawn>({
   label: "launcher.spawn",
   default: (argv) => {
-    Bun.spawn([...argv], { stdio: ["ignore", "ignore", "ignore"] }).unref();
+    Bun.spawn([...argv], {
+      stdio: ["ignore", "ignore", "ignore"],
+      detached: true,
+      windowsHide: true,
+    }).unref();
   },
 });
 
@@ -37,12 +48,9 @@ const profileDir = tag<string>({ label: "launcher.profileDir" });
 
 const profileName = tag<string>({ label: "launcher.profileName", default: "OmarchyMail" });
 
-const browsers = tag<readonly string[]>({
-  label: "launcher.browsers",
-  default: ["chromium", "google-chrome-stable", "microsoft-edge-stable", "brave"],
-});
+const service = tag<string | null>({ label: "launcher.service", default: "omarchy-mail" });
 
-const service = tag<string>({ label: "launcher.service", default: "omarchy-mail" });
+const self = tag<readonly string[]>({ label: "launcher.self", default: [] });
 
 const waitFor = tag<{ readonly tries: number; readonly every: number }>({
   label: "launcher.waitFor",
@@ -58,8 +66,8 @@ export const launcher = capsule({
     origin: origin.required,
     profileDir: profileDir.required,
     profileName,
-    browsers,
     service,
+    self,
     waitFor,
   },
   hooks: {
@@ -70,17 +78,32 @@ export const launcher = capsule({
   },
 });
 
-export const ensureServer = operation({
-  label: "app.ensureServer",
+const waitUp = operation({
+  label: "app.waitUp",
   depends: { launcher },
-  run: async ({ launcher: l }, { clock, raise }) => {
-    const health = `${l.origin}/api/health`;
-    if (await l.alive(health)) return "running" as const;
-
-    await l.run(["systemctl", "--user", "start", l.service]);
+  run: async ({ launcher: l }, { clock }) => {
     for (let n = 0; n < l.waitFor.tries; n++) {
       await clock.sleep(l.waitFor.every);
-      if (await l.alive(health)) return "started" as const;
+      if (await l.alive(`${l.origin}/api/health`)) return true;
+    }
+    return false;
+  },
+});
+
+export const ensureServer = operation({
+  label: "app.ensureServer",
+  depends: { launcher, waitUp },
+  run: async ({ launcher: l, waitUp }, { raise }) => {
+    if (await l.alive(`${l.origin}/api/health`)) return "running" as const;
+
+    const unit = l.service
+      ? await l.run(["systemctl", "--user", "start", l.service])
+      : { code: 1, out: "" };
+    if (unit.code === 0 && (await waitUp.run())) return "started" as const;
+
+    if (l.self.length > 0) {
+      l.spawn(l.self);
+      if (await waitUp.run()) return "spawned" as const;
     }
     return raise("ServerDown", { origin: l.origin });
   },
@@ -118,23 +141,27 @@ export const focusWindow = operation({
 
 export const openWindow = operation({
   label: "app.window",
-  depends: { launcher },
-  run: async ({ launcher: l }, { raise }) => {
-    for (const browser of l.browsers) {
-      const which = await l.run(["which", browser]);
-      if (which.code !== 0) continue;
-
-      l.spawn([
-        browser,
-        `--app=${l.origin}/`,
-        `--user-data-dir=${l.profileDir}`,
-        `--profile-directory=${l.profileName}`,
-        "--no-first-run",
-        "--no-default-browser-check",
-      ]);
-      return browser;
+  depends: { launcher, browsers },
+  run: ({ launcher: l, browsers: b }) => {
+    const bin = b.catalog
+      .filter((browser) => browser.family === "chromium")
+      .flatMap((browser) => browser.bins)
+      .map((one) => (one.startsWith("~/") ? join(b.home, one.slice(2)) : one))
+      .find((one) => b.which(one));
+    if (!bin) {
+      l.spawn([...b.system, `${l.origin}/`]);
+      return "system";
     }
-    return raise("NoBrowser", { tried: l.browsers });
+
+    l.spawn([
+      bin,
+      `--app=${l.origin}/`,
+      `--user-data-dir=${l.profileDir}`,
+      `--profile-directory=${l.profileName}`,
+      "--no-first-run",
+      "--no-default-browser-check",
+    ]);
+    return bin;
   },
 });
 
@@ -146,7 +173,7 @@ export const openApp = operation({
     const focused = await focusWindow.run();
     if (focused === "focused") return { server, window: "focused" as const };
 
-    const browser = await openWindow.run();
+    const browser = openWindow.run();
     return { server, window: "opened" as const, browser };
   },
 });

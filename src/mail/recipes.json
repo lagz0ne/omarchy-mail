@@ -1,0 +1,58 @@
+{
+  "name": "Mail built-in recipes",
+  "about": "Each recipe says where a one-time code or a sign-in link sits in one sender's mail. kind: code | link | none (none silences a sender). from: domains (subdomains count) or addresses. subject: words the subject must hold. For code: after = the label before it, pattern = a regular expression of its shape. For link: host = the sites the link may point to, text = words on its button. Add one with a pull request; check it against real mail with Mail's recipe helper first.",
+  "recipes": [
+    {
+      "id": "anthropic.signin",
+      "name": "Claude sign-in link",
+      "kind": "link",
+      "from": ["mail.anthropic.com"],
+      "subject": "secure link",
+      "host": ["claude.ai", "platform.claude.com", "console.anthropic.com"],
+      "text": "sign in"
+    },
+    {
+      "id": "github.device",
+      "name": "GitHub device code",
+      "kind": "code",
+      "from": ["github.com"],
+      "subject": "verify your device",
+      "after": "verification code",
+      "pattern": "\\d{6}"
+    },
+    {
+      "id": "link.verification",
+      "name": "Link verification code",
+      "kind": "code",
+      "from": ["link.com"],
+      "subject": "verification code",
+      "after": "verification code",
+      "pattern": "\\d{3}[ -]?\\d{3}"
+    },
+    {
+      "id": "microsoft.security",
+      "name": "Microsoft account security code",
+      "kind": "code",
+      "from": ["accountprotection.microsoft.com"],
+      "after": "security code",
+      "pattern": "\\d{4,8}"
+    },
+    {
+      "id": "vercel.security",
+      "name": "Vercel security code",
+      "kind": "code",
+      "from": ["vercel.com"],
+      "subject": "security code",
+      "after": "security code",
+      "pattern": "\\d{6}"
+    },
+    {
+      "id": "telegram.code",
+      "name": "Telegram login code",
+      "kind": "code",
+      "from": ["telegram.org"],
+      "after": "code",
+      "pattern": "\\d{5,6}"
+    }
+  ]
+}

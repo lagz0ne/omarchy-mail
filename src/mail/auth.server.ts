@@ -117,9 +117,11 @@ export const finishSignIn = operation({
   },
 });
 
+const aim = z.enum(["mail", "calendar"]);
+
 const refreshBy = operation({
   label: "auth.refreshBy",
-  input: z.object({ provider, refresh: z.string() }),
+  input: z.object({ provider, refresh: z.string(), aim: aim.optional() }),
   depends: { googleRefresh, microsoftRefresh, gmailRefresh },
   run: async ({ googleRefresh, microsoftRefresh, gmailRefresh }, { input }) => {
     const call = { input: { refresh: input.refresh } };
@@ -127,7 +129,7 @@ const refreshBy = operation({
       case "google":
         return googleRefresh.run(call);
       case "microsoft":
-        return microsoftRefresh.run(call);
+        return microsoftRefresh.run({ input: { refresh: input.refresh, aim: input.aim } });
       case "gmail":
         return gmailRefresh.run(call);
     }
@@ -136,17 +138,21 @@ const refreshBy = operation({
 
 export const accessToken = operation({
   label: "auth.token",
-  input: z.object({ account: z.string(), provider }),
+  input: z.object({ account: z.string(), provider, aim: aim.optional() }),
   depends: { tokens: access.atScope.controller, vault: keyring, refreshBy },
   run: async ({ tokens, vault, refreshBy }, { input, clock, raise }) => {
-    const kept = tokens.of({ account: input.account }).get();
+    const separate = input.aim === "calendar" && input.provider === "microsoft";
+    const key = separate ? `${input.account}#calendar` : input.account;
+    const kept = tokens.of({ account: key }).get();
     if (kept && kept.expires - 60_000 > clock.currentTimeMillis()) return kept.token;
     const refresh = await vault.get(`refresh:${input.account}`);
     if (!refresh) return raise("SignedOut", { account: input.account });
 
-    const got = await refreshBy.run({ input: { provider: input.provider, refresh } });
+    const got = await refreshBy.run({
+      input: { provider: input.provider, refresh, aim: separate ? "calendar" : undefined },
+    });
     if (got.refresh) await vault.set(`refresh:${input.account}`, got.refresh);
-    tokens.set({ account: input.account, token: got.access, expires: got.expires });
+    tokens.set({ account: key, token: got.access, expires: got.expires });
     return got.access;
   },
 });
@@ -157,6 +163,7 @@ export const forgetTokens = operation({
   depends: { tokens: access.atScope.controller, vault: keyring },
   run: async ({ tokens, vault }, { input }) => {
     tokens.delete({ account: input.account });
+    tokens.delete({ account: `${input.account}#calendar` });
     await vault.delete(`refresh:${input.account}`);
   },
 });

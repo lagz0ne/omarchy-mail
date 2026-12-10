@@ -2,16 +2,41 @@ import { operation, tag } from "@tinkered/core";
 import { z } from "zod";
 
 import { accessToken, forgetTokens } from "./auth.server";
+import { answerBy, loadCalendarStates, loadEvents } from "./calendar.server";
 import { mailAction, mailApi, mailBoard, provider } from "./contract";
-import { briefOf, renderMessage } from "./render.server";
+import { inviteOf } from "./invite.server";
+import { loadBox } from "./meaning.server";
+import {
+  draftRecipe,
+  dropRecipe,
+  importRecipes,
+  loadRecipes,
+  saveRecipe,
+  tryRecipe,
+} from "./recipe.server";
+import { briefOf, readMime, renderMessage } from "./render.server";
+import {
+  copyCode,
+  findsOf,
+  loadRoutes,
+  loadTargets,
+  openLink,
+  setRoute,
+  unsetRoute,
+} from "./route.server";
+import { buildMail, quoteOf, sendBy } from "./send.server";
 import { keepSource } from "./source.server";
 import {
   dropAccount,
+  claimSend,
   findMessage,
+  finishSend,
   flagMessage,
   listAccounts,
   loadAccounts,
   loadFolders,
+  loadSearches,
+  loadPages,
   placesOf,
   applyAct,
   boxOf,
@@ -20,14 +45,13 @@ import {
   setPref,
   isTrusted,
   trustDomain,
-  loadMessages,
   readRaw,
   ownAddresses,
   aliasOf,
   addressesOf,
   threadRows,
 } from "./store.server";
-import { actBy, pullBox, queueTask, rawBy, syncAll } from "./sync.server";
+import { actBy, pullBox, queueTask, rawBy, showMore, syncAll } from "./sync.server";
 
 export const splitId = operation({
   label: "mail.splitId",
@@ -94,7 +118,7 @@ const setUnread = operation({
       flagMessage.run({ input: { account: input.account, pid, unread: input.unread } });
     }
     queueTask.run({ input: { task: { kind: "mark", ...input }, priority: "view" } });
-    await invalidate.run({ input: { messages: {} } });
+    await invalidate.run({ input: { messages: {}, folders: {} } });
   },
 });
 
@@ -126,29 +150,57 @@ export const groupIds = operation({
 });
 
 const textMax = tag<number>({ label: "mail.threadText", default: 700 });
+const pageReach = tag<number>({ label: "mail.threadPages", default: 2 });
+
+const blank = { text: "", srcdoc: "", to: [], cc: [] };
+
+export const threadPage = operation({
+  label: "mail.threadPage",
+  input: z.object({
+    id: z.string(),
+    mime: z.instanceof(Uint8Array),
+    from: z.string(),
+    full: z.boolean(),
+  }),
+  depends: { briefOf, renderMessage, isTrusted, textMax },
+  run: async ({ briefOf, renderMessage, isTrusted, textMax }, { input }) => {
+    const brief = await briefOf.run({ input: { mime: input.mime } });
+    const text = brief.text.replaceAll(/\s+/g, " ").trim().slice(0, textMax);
+    if (!input.full) return { ...blank, text };
+
+    const domain = input.from.split("@").at(-1)?.toLowerCase() ?? "";
+    const images = domain !== "" && isTrusted.run({ input: { domain } });
+    const page = await renderMessage.run({ input: { id: input.id, mime: input.mime, images } });
+    return { text, srcdoc: page.srcdoc, to: page.to, cc: page.cc };
+  },
+});
 
 export const threadOf = operation({
   label: "mail.thread",
   input: z.object({ account: z.string(), pid: z.string(), thread: z.string() }),
-  depends: { threadRows, readRaw, briefOf, textMax },
-  run: async ({ threadRows, readRaw, briefOf, textMax }, { input }) => {
+  depends: { threadRows, readRaw, threadPage, pageReach },
+  run: async ({ threadRows, readRaw, threadPage, pageReach }, { input }) => {
     const rows = threadRows.run({ input: { account: input.account, thread: input.thread } });
     if (rows.length < 2) return [];
 
+    const at = rows.findIndex((r) => r.pid === input.pid);
     return Promise.all(
-      rows.map(async (r) => {
+      rows.map(async (r, i) => {
+        const id = `${input.account}:${r.pid}`;
         const mime =
-          r.pid === input.pid
-            ? null
-            : readRaw.run({ input: { account: input.account, pid: r.pid } });
-        const brief = mime ? await briefOf.run({ input: { mime } }) : null;
+          i === at ? null : readRaw.run({ input: { account: input.account, pid: r.pid } });
+        const page = mime
+          ? await threadPage.run({
+              input: { id, mime, from: r.from_addr, full: Math.abs(i - at) <= pageReach },
+            })
+          : blank;
         return {
-          id: `${input.account}:${r.pid}`,
+          id,
           fromName: r.from_name || r.from_addr,
           fromAddr: r.from_addr,
           date: r.date,
           unread: r.unread === 1,
-          text: brief ? brief.text.replaceAll(/\s+/g, " ").trim().slice(0, textMax) : "",
+          ...page,
         };
       }),
     );
@@ -168,6 +220,8 @@ export const openMessage = operation({
     aliasOf,
     addressesOf,
     threadOf,
+    findsOf,
+    inviteOf,
   },
   run: async (
     {
@@ -180,6 +234,8 @@ export const openMessage = operation({
       aliasOf,
       addressesOf,
       threadOf,
+      findsOf,
+      inviteOf,
     },
     { input },
   ) => {
@@ -203,6 +259,10 @@ export const openMessage = operation({
       starred: found.starred,
       domain,
       trusted,
+      finds: await findsOf.run({ input: { mime } }),
+      invite: await inviteOf.run({
+        input: { mime, own: [owner.email, ...(ownAddresses.run().get(owner.id) ?? [])] },
+      }),
       thread: await threadOf.run({ input: { account: owner.id, pid, thread: found.thread } }),
       alias: aliasOf.run({
         input: {
@@ -218,16 +278,23 @@ export const openMessage = operation({
 export const briefMessage = operation({
   label: "mail.brief.do",
   input: mailApi["mail.brief"].input,
-  depends: { ownerOf, sourceOf, briefOf },
-  run: async ({ ownerOf, sourceOf, briefOf }, { input }) => {
+  depends: { ownerOf, sourceOf, briefOf, renderMessage, isTrusted },
+  run: async ({ ownerOf, sourceOf, briefOf, renderMessage, isTrusted }, { input }) => {
     const found = ownerOf.run({ input: input.id });
     if (!found) return { kind: "gone" as const, id: input.id };
 
-    const { owner, pid } = found;
+    const { owner, pid, domain } = found;
     const mime = await sourceOf.run({
       input: { account: owner.id, provider: owner.provider, user: owner.email, pid },
     });
-    return { kind: "brief" as const, id: input.id, ...(await briefOf.run({ input: { mime } })) };
+    const images = domain !== "" && isTrusted.run({ input: { domain } });
+    const page = await renderMessage.run({ input: { id: input.id, mime, images } });
+    return {
+      kind: "brief" as const,
+      id: input.id,
+      ...(await briefOf.run({ input: { mime } })),
+      srcdoc: page.srcdoc,
+    };
   },
 });
 
@@ -337,6 +404,33 @@ export const actOn = operation({
   },
 });
 
+export const markAll = operation({
+  label: "mail.markAll.do",
+  input: mailApi["mail.markAll"].input,
+  depends: { markMany },
+  run: async ({ markMany }, { input }) => {
+    const out = await markMany.run({ input });
+    return { kind: "marked" as const, marked: out.marked.length, gone: out.gone.length };
+  },
+});
+
+export const actAll = operation({
+  label: "mail.actAll.do",
+  input: mailApi["mail.actAll"].input,
+  depends: { actMany },
+  run: async ({ actMany }, { input }) => {
+    const out = await actMany.run({ input });
+    return {
+      kind: "acted" as const,
+      action: input.action,
+      done: out.done.length,
+      unsupported: out.unsupported.length,
+      gone: out.gone.length,
+      failed: out.failed.flatMap((f) => f.ids).length,
+    };
+  },
+});
+
 export const trustImages = operation({
   label: "image.trust.do",
   input: mailApi["image.trust"].input,
@@ -359,6 +453,180 @@ export const setBackground = operation({
   },
 });
 
+const person = z.object({ name: z.string().default(""), address: z.string().default("") });
+
+const people = z.array(person).catch([]);
+
+export const replyOf = operation({
+  label: "mail.replyOf",
+  input: z.string(),
+  depends: { ownerOf, sourceOf, readMime },
+  run: async ({ ownerOf, sourceOf, readMime }, { input }) => {
+    const found = ownerOf.run({ input });
+    if (!found) return null;
+
+    const { owner, pid } = found;
+    const mime = await sourceOf.run({
+      input: { account: owner.id, provider: owner.provider, user: owner.email, pid },
+    });
+    const mail = await readMime.run({ input: { mime } });
+    const id = mail.messageId ?? "";
+    const before = (mail.references ?? "").split(/\s+/).filter(Boolean);
+    const from = person.catch({ name: "", address: found.from }).parse(mail.from);
+    return {
+      account: owner.id,
+      inReplyTo: id,
+      references: id ? [...before, id] : before,
+      thread: found.thread,
+      original: {
+        from,
+        date: found.date,
+        to: people.parse(mail.to),
+        cc: people.parse(mail.cc),
+        subject: mail.subject ?? "",
+        html: mail.html ?? "",
+        text: mail.text ?? "",
+      },
+    };
+  },
+});
+
+const deliver = operation({
+  label: "mail.deliver",
+  input: z.object({
+    account: z.string(),
+    provider,
+    user: z.string(),
+    raw: z.instanceof(Uint8Array),
+    to: z.array(z.string()),
+    thread: z.string(),
+  }),
+  depends: { accessToken, sendBy },
+  run: async ({ accessToken, sendBy }, { input }) => {
+    const { account, provider, ...mail } = input;
+    const sent = await accessToken
+      .run({ input: { account, provider } })
+      .then((access) => sendBy.settle({ input: { provider, access, ...mail } }))
+      .catch((error: unknown) => ({ status: "failed" as const, error }));
+    if (sent.status === "success") return "";
+
+    const cause = sent.status === "failed" ? sent.error : sent.reason;
+    return cause instanceof Error ? cause.message : String(cause);
+  },
+});
+
+const noReply = tag<{ account: string; inReplyTo: string; references: string[]; thread: string }>({
+  label: "mail.noReply",
+  default: { account: "", inReplyTo: "", references: [], thread: "" },
+});
+
+const noQuote = tag<{ html: string; text: string }>({
+  label: "mail.noQuote",
+  default: { html: "", text: "" },
+});
+
+const sendMaterial = operation({
+  label: "mail.material",
+  input: z.object({
+    reply: z.string(),
+    mode: z.enum(["reply", "all", "forward", "new"]),
+    quote: z.boolean(),
+  }),
+  depends: { replyOf, quoteOf, noReply, noQuote },
+  run: async ({ replyOf, quoteOf, noReply, noQuote }, { input }) => {
+    if (!input.reply) return { reply: noReply, quote: noQuote };
+
+    const found = await replyOf.run({ input: input.reply });
+    if (!found) return null;
+
+    const forward = input.mode === "forward";
+    const quote = input.quote
+      ? quoteOf.run({ input: { forward, original: found.original } })
+      : noQuote;
+    return { reply: forward ? noReply : found, quote };
+  },
+});
+
+const composeSend = operation({
+  label: "mail.compose",
+  input: mailApi["mail.send"].input,
+  depends: { listAccounts, sendMaterial, buildMail, deliver, queueTask },
+  run: async (deps, { input }) => {
+    const owner = deps.listAccounts.run().find((a) => a.id === input.account);
+    if (!owner) return { kind: "gone" as const, id: input.account };
+
+    const material = await deps.sendMaterial.run({ input });
+    if (!material) return { kind: "gone" as const, id: input.reply };
+
+    const { reply, quote } = material;
+    const { to, cc, subject } = input;
+    const from = { name: owner.name, address: owner.email };
+    const raw = await deps.buildMail.run({
+      input: {
+        from,
+        to,
+        cc,
+        subject,
+        text: input.text + quote.text,
+        html: input.html ? input.html + quote.html : "",
+        inReplyTo: reply.inReplyTo,
+        references: reply.references,
+      },
+    });
+
+    const thread = owner.provider === "google" && reply.account === owner.id ? reply.thread : "";
+    const { id: account, provider, email: user } = owner;
+    const error = await deps.deliver.run({
+      input: { account, provider, user, raw, to: [...to, ...cc], thread },
+    });
+    if (error) return { kind: "failed" as const, error };
+
+    deps.queueTask.run({ input: { task: { kind: "inbox", account }, priority: "view" } });
+    return { kind: "sent" as const };
+  },
+});
+
+export const sendMail = operation({
+  label: "mail.send.do",
+  input: mailApi["mail.send"].input,
+  depends: { claimSend, finishSend, composeSend },
+  run: async ({ claimSend, finishSend, composeSend }, { input, clock }) => {
+    const claim = claimSend.run({ input: { key: input.key, at: clock.currentTimeMillis() } });
+    if (claim === "sent") return { kind: "sent" as const };
+    if (claim === "sending") return { kind: "duplicate" as const };
+
+    const out = await composeSend.settle({ input });
+    const answer =
+      out.status === "success" ? out.value : { kind: "failed" as const, error: "Could not send" };
+    finishSend.run({ input: { key: input.key, sent: answer.kind === "sent" } });
+    return answer;
+  },
+});
+
+export const showFolder = operation({
+  label: "folder.show.do",
+  input: mailApi["folder.show"].input,
+  depends: { loadFolders, setPref, queueTask, invalidate: mailBoard.invalidate },
+  run: async ({ loadFolders, setPref, queueTask, invalidate }, { input }) => {
+    const found = loadFolders
+      .run({ input: { account: input.account } })
+      .find((f) => f.id === input.id);
+    if (!found) return { kind: "gone" as const, id: `${input.account}~${input.id}` };
+    if (found.kind === "inbox") return { kind: "fixed" as const };
+
+    setPref.run({
+      input: { key: `folder:${found.account}~${found.id}`, value: input.on ? "on" : "off" },
+    });
+    await invalidate.run({ input: { prefs: {}, folders: {} } });
+    if (input.on) {
+      queueTask.run({
+        input: { task: { kind: "counts", account: input.account }, priority: "inbox" },
+      });
+    }
+    return { kind: "shown" as const, on: input.on };
+  },
+});
+
 export const syncNow = operation({
   label: "mail.sync.do",
   input: mailApi["mail.sync"].input,
@@ -374,8 +642,45 @@ export const removeAccount = operation({
     const out = dropAccount.run({ input: { id: input.id } });
     if (out.kind === "gone") return out;
     await forgetTokens.run({ input: { account: input.id } });
-    await invalidate.run({ input: { accounts: {}, messages: {} } });
+    await invalidate.run({ input: { accounts: {}, messages: {}, events: {}, calendarStates: {} } });
     return out;
+  },
+});
+
+const answerRefusedBy = tag<readonly number[]>({
+  label: "invite.refusedBy",
+  default: [401, 403],
+});
+
+export const answerInvite = operation({
+  label: "invite.answer.do",
+  input: mailApi["invite.answer"].input,
+  depends: { ownerOf, accessToken, answerBy, queueTask, refusedBy: answerRefusedBy },
+  run: async (deps, { input }) => {
+    const found = deps.ownerOf.run({ input: input.id });
+    if (!found || found.owner.provider === "gmail") return { kind: "gone" as const, id: input.id };
+
+    const { owner } = found;
+    const done = await deps.accessToken
+      .run({ input: { account: owner.id, provider: owner.provider, aim: "calendar" } })
+      .then((access) =>
+        deps.answerBy.settle({
+          input: { provider: owner.provider, access, uid: input.uid, answer: input.answer },
+        }),
+      );
+    if (done.status !== "success") {
+      const status = z
+        .object({ payload: z.object({ status: z.number() }) })
+        .safeParse(done.status === "failed" ? done.error : {});
+      if (status.success && deps.refusedBy.includes(status.data.payload.status)) {
+        return { kind: "needs" as const };
+      }
+      throw done.status === "failed" ? done.error : new Error("cancelled");
+    }
+    deps.queueTask.run({
+      input: { task: { kind: "calendar", account: owner.id }, priority: "view" },
+    });
+    return { kind: done.value };
   },
 });
 
@@ -383,18 +688,40 @@ export const mailOps = {
   "mail.open": openMessage,
   "mail.brief": briefMessage,
   "mail.mark": markMessage,
+  "mail.more": showMore,
+  "mail.markAll": markAll,
+  "mail.actAll": actAll,
   "mail.sync": syncNow,
   "mail.pull": pullBox,
   "image.trust": trustImages,
   "app.background": setBackground,
+  "folder.show": showFolder,
+  "mail.send": sendMail,
   "mail.act": actOn,
   "account.remove": removeAccount,
+  "link.open": openLink,
+  "route.set": setRoute,
+  "route.drop": unsetRoute,
+  "code.copy": copyCode,
+  "recipe.draft": draftRecipe,
+  "recipe.try": tryRecipe,
+  "recipe.save": saveRecipe,
+  "recipe.drop": dropRecipe,
+  "recipe.import": importRecipes,
+  "invite.answer": answerInvite,
 } as const;
 
 export const mailLoads = {
   accounts: loadAccounts,
-  messages: loadMessages,
+  messages: loadBox,
   folders: loadFolders,
+  searches: loadSearches,
+  pages: loadPages,
   trusted: loadTrusted,
   prefs: loadPrefs,
+  targets: loadTargets,
+  routes: loadRoutes,
+  recipes: loadRecipes,
+  events: loadEvents,
+  calendarStates: loadCalendarStates,
 } as const;

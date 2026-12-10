@@ -106,6 +106,33 @@ test("mailboxes by Ctrl+N, mail by vim keys, actions, the palette, and the sideb
   expect(clicked).toEqual([]);
 });
 
+test("keys pressed inside an open mail reach the app; scrolling keys stay with the mail", async () => {
+  const clicked = page();
+  const frame = document.createElement("iframe");
+  frame.setAttribute("sandbox", "allow-same-origin");
+  frame.srcdoc = "<p>Hello</p>";
+  const loaded = new Promise((done) => frame.addEventListener("load", done, { once: true }));
+  document.body.append(frame);
+  await loaded;
+  const app = await createScope({
+    capsules: [exits({ store: localStorage }), ui(), keys({ window, twiceWithin: 300 })],
+  }).ready;
+
+  frame.focus();
+  window.dispatchEvent(new FocusEvent("blur"));
+  const inner = frame.contentDocument;
+  if (!inner) throw new Error("no mail document");
+  const typed = (key: string, more: KeyboardEventInit = {}) =>
+    inner.dispatchEvent(new KeyboardEvent("keydown", { key, cancelable: true, ...more }));
+
+  expect(typed("k", { ctrlKey: true })).toBe(false);
+  expect(app.resolve(paletteOpen)).toBe(true);
+  expect(typed("e")).toBe(false);
+  expect(clicked).toEqual(["e"]);
+  expect(typed("ArrowDown")).toBe(true);
+  await app.close();
+});
+
 test("full width flips inside a view transition when there is a window", async () => {
   const app = await createScope({
     capsules: [exits({ store: localStorage }), ui({ window })],

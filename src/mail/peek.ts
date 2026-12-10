@@ -8,6 +8,7 @@ const brief = z.object({
   from: z.object({ name: z.string(), address: z.string() }),
   text: z.string(),
   files: z.number(),
+  srcdoc: z.string(),
 });
 
 export type Brief = z.infer<typeof brief>;

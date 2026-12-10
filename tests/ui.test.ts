@@ -4,12 +4,28 @@ import { expect, test } from "vite-plus/test";
 
 import {
   accountOrder,
+  editFolders,
+  foldersEdited,
+  arm,
+  armed,
+  draft,
+  startDraft,
+  editDraft,
+  closeDraft,
+  beginSend,
+  endSend,
   setStacked,
   stacked,
   look,
   tryLook,
   grouping,
   setGrouping,
+  groupOrder,
+  moveGroup,
+  flipGroup,
+  setDateStep,
+  holdGroup,
+  groupDrag,
   layout,
   moveAccount,
   saveOrder,
@@ -21,6 +37,7 @@ import {
   toggleRail,
   ui,
 } from "@/ui";
+import { groups } from "@/ui/group";
 
 test("the sidebar opens as it was left, and a toggle is remembered", async () => {
   const kept = new Map<string, string>([["mail.rail", "closed"]]);
@@ -69,6 +86,77 @@ test("an account's folders fold and unfold, remembered; a broken memory is ignor
   expect(again.run(toggleAccount, { input: { id: "g-1" } })).toBe(true);
   expect(again.resolve(shutAccounts)).toEqual([]);
   await again.close();
+});
+
+test("one account's folder list is edited at a time; asking again closes it", async () => {
+  const app = await createScope({ capsules: [exits({ file: process.env.TINKER_EXITS }), ui()] })
+    .ready;
+
+  expect(app.resolve(foldersEdited)).toBe("");
+  expect(app.run(editFolders, { input: { account: "g-1" } })).toBe("g-1");
+  expect(app.run(editFolders, { input: { account: "m-1" } })).toBe("m-1");
+  expect(app.resolve(foldersEdited)).toBe("m-1");
+  expect(app.run(editFolders, { input: { account: "m-1" } })).toBe("");
+
+  expect(app.resolve(armed)).toBe("");
+  expect(app.run(arm, { input: { key: "/Today" } })).toBe("/Today");
+  expect(app.resolve(armed)).toBe("/Today");
+  expect(app.run(arm, { input: { key: "" } })).toBe("");
+  expect(app.resolve(armed)).toBe("");
+  await app.close();
+});
+
+test("a reply draft is a state machine: one send at a time, no edits or close while sending", async () => {
+  const app = await createScope({
+    capsules: [exits({ file: process.env.TINKER_EXITS }), ui()],
+  }).ready;
+  const open = (subject: string, reply = "g:m1") =>
+    app.run(startDraft, {
+      input: { mode: "reply", account: "g", reply, to: "ann@x.org", cc: "", subject },
+    });
+  const phase = () => app.resolve(draft).phase;
+
+  expect(app.run(beginSend)).toBeNull();
+  expect(open("Hello")).toMatchObject({ phase: "editing", subject: "Re: Hello", text: "" });
+  const key = app.resolve(draft).key;
+  expect(key.length).toBeGreaterThan(8);
+  expect(app.run(editDraft, { input: { text: "Hi Ann" } })).toMatchObject({ text: "Hi Ann" });
+  expect(open("Hello")).toMatchObject({ text: "Hi Ann", key });
+
+  expect(app.run(beginSend)).toMatchObject({ phase: "sending" });
+  expect(app.run(beginSend)).toBeNull();
+  expect(app.run(editDraft, { input: { text: "changed" } })).toMatchObject({ text: "Hi Ann" });
+  expect(app.run(closeDraft)).toMatchObject({ phase: "sending" });
+  expect(open("Other", "g:m2")).toMatchObject({ phase: "sending", reply: "g:m1" });
+  expect(app.run(endSend, { input: { key: "stale", error: "" } })).toMatchObject({
+    phase: "sending",
+  });
+
+  expect(app.run(endSend, { input: { key, error: "535" } })).toMatchObject({
+    phase: "failed",
+    error: "535",
+  });
+  expect(app.run(endSend, { input: { key, error: "" } })).toMatchObject({ phase: "failed" });
+  expect(app.run(editDraft, { input: { text: "Hi Ann!" } })).toMatchObject({
+    phase: "editing",
+    error: "",
+  });
+  expect(app.run(beginSend)).toMatchObject({ phase: "sending" });
+  expect(app.run(endSend, { input: { key, error: "" } })).toMatchObject({ phase: "closed" });
+  expect(open("RE: Hello", "g:m2")).toMatchObject({ subject: "RE: Hello", text: "" });
+  app.run(editDraft, { input: { html: "<p>kept</p>", text: "kept" } });
+  const forward = app.run(startDraft, {
+    input: { mode: "forward", account: "g", reply: "g:m2", to: "", cc: "", subject: "Hello" },
+  });
+  expect(forward).toMatchObject({ mode: "forward", subject: "Fwd: Hello", text: "kept" });
+  const fresh = app.run(startDraft, {
+    input: { mode: "new", account: "g", reply: "", to: "", cc: "", subject: "" },
+  });
+  expect(fresh).toMatchObject({ mode: "new", subject: "", text: "", quote: true });
+  expect(app.resolve(draft).key).not.toBe(key);
+  expect(app.run(closeDraft)).toMatchObject({ phase: "closed" });
+  expect(phase()).toBe("closed");
+  await app.close();
 });
 
 test("pane widths are kept; widths stay within their limits", async () => {
@@ -143,26 +231,109 @@ test("accounts keep the order they were dragged into; a broken memory is ignored
   await fresh.close();
 });
 
-test("the mail list grouping is remembered; a broken memory falls back to days", async () => {
+test("the mail list grouping is remembered; old memories still read; a broken one falls back", async () => {
   const kept = new Map<string, string>([["mail.group", "fortnight"]]);
   const memory = {
     getItem: (key: string) => kept.get(key) ?? null,
     setItem: (key: string, value: string) => void kept.set(key, value),
   };
-  const app = await createScope({
-    capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })],
-  }).ready;
+  const open = async () =>
+    createScope({ capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })] }).ready;
 
-  expect(app.resolve(grouping)).toBe("day");
-  expect(app.run(setGrouping, { input: { by: "week" } })).toBe("week");
-  expect(kept.get("mail.group")).toBe("week");
+  const app = await open();
+  expect(app.resolve(grouping)).toEqual(["day"]);
+  expect(app.resolve(groupOrder)).toEqual({ order: ["date", "none", "sender"], step: "day" });
+  expect(
+    app.run(setGrouping, { input: { order: ["sender", "date", "none"], step: "week" } }),
+  ).toEqual(["sender", "week"]);
+  expect(kept.get("mail.group")).toBe('{"order":["sender","date","none"],"step":"week"}');
   await app.close();
 
-  const fresh = await createScope({
-    capsules: [exits({ file: process.env.TINKER_EXITS }), ui({ memory })],
-  }).ready;
-  expect(fresh.resolve(grouping)).toBe("week");
+  const fresh = await open();
+  expect(fresh.resolve(grouping)).toEqual(["sender", "week"]);
   await fresh.close();
+
+  const read = async (memo: string) => {
+    kept.set("mail.group", memo);
+    const scope = await open();
+    const out = { by: scope.resolve(grouping), order: scope.resolve(groupOrder) };
+    await scope.close();
+    return out;
+  };
+  expect(await read("month")).toEqual({
+    by: ["month"],
+    order: { order: ["date", "none", "sender"], step: "month" },
+  });
+  expect(await read("off")).toEqual({
+    by: [],
+    order: { order: ["none", "date", "sender"], step: "day" },
+  });
+  expect(await read('["sender","week"]')).toEqual({
+    by: ["sender", "week"],
+    order: { order: ["sender", "date", "none"], step: "week" },
+  });
+  expect((await read('["day","week"]')).by).toEqual(["day"]);
+});
+
+test("grouping rows: drag to order, None cuts the list, a click turns a row on or off", async () => {
+  const app = await createScope({ capsules: [exits({ file: process.env.TINKER_EXITS }), ui()] })
+    .ready;
+  const now = () => app.resolve(groupOrder).order;
+
+  expect(app.run(moveGroup, { input: { item: "sender", to: 1 } })).toBe("moved");
+  expect(now()).toEqual(["date", "sender", "none"]);
+  expect(app.resolve(grouping)).toEqual(["day", "sender"]);
+  expect(app.run(moveGroup, { input: { item: "sender", to: 9 } })).toBe("moved");
+  expect(app.run(moveGroup, { input: { item: "sender", to: 2 } })).toBe("same");
+
+  expect(app.run(moveGroup, { input: { item: "none", to: -3 } })).toBe("moved");
+  expect(app.resolve(grouping)).toEqual([]);
+
+  expect(app.run(flipGroup, { input: { item: "sender" } })).toBe("on");
+  expect(now()).toEqual(["sender", "none", "date"]);
+  expect(app.run(flipGroup, { input: { item: "date" } })).toBe("on");
+  expect(app.resolve(grouping)).toEqual(["sender", "day"]);
+  expect(app.run(flipGroup, { input: { item: "sender" } })).toBe("off");
+  expect(now()).toEqual(["date", "none", "sender"]);
+
+  expect(app.run(setDateStep, { input: { step: "month" } })).toEqual(["month"]);
+
+  expect(app.run(holdGroup, { input: { item: "date" } })).toBe("date");
+  expect(app.resolve(groupDrag)).toBe("date");
+  expect(app.run(holdGroup, { input: { item: "" } })).toBe("");
+  await app.close();
+});
+
+test("arranging rows under heads, level by level", async () => {
+  const app = await createScope({ capsules: [exits({ file: process.env.TINKER_EXITS }), ui()] })
+    .ready;
+  const { arrange } = app.resolve(groups).get();
+
+  const rows = [
+    { at: "today", from: "a" },
+    { at: "today", from: "b" },
+    { at: "today", from: "a" },
+    { at: "older", from: "b" },
+  ];
+  const items = arrange(rows, [
+    (r) => ({ key: r.at, label: r.at }),
+    (r) => ({ key: r.from, label: r.from.toUpperCase() }),
+  ]);
+  expect(
+    items.map((i) => (i.kind === "head" ? `${i.depth}:${i.label}` : `${i.row.at}/${i.row.from}`)),
+  ).toEqual([
+    "0:today",
+    "1:A",
+    "today/a",
+    "today/a",
+    "1:B",
+    "today/b",
+    "0:older",
+    "1:B",
+    "older/b",
+  ]);
+  expect(arrange(rows, [() => ({ key: "", label: "" })])).toHaveLength(4);
+  await app.close();
 });
 
 test("trying a look previews it until it is let go", async () => {

@@ -2,15 +2,16 @@ import { useData, useRun } from "@tinkered/react";
 import type { ReactNode } from "react";
 
 import { type Swatch, themeApi, themeBoard } from "@/theme/contract";
-import { type Grouping, groupings, ui } from "@/ui";
+import { dateSteps, type GroupChoice, type GroupItem, ui } from "@/ui";
 import { Go } from "@/ui/go";
 import { GroupIcon, PlusIcon, StackIcon, SwatchIcon, TrashIcon, TypeIcon } from "@/ui/icons";
 
 import { type Account, mailApi, mailBoard } from "./contract";
-import { When } from "./inbox";
+import { FolderSwitch, When } from "./inbox";
 import { Look } from "./look";
+import { Routing } from "./route";
 
-export const tabs = ["accounts", "appearance", "privacy"] as const;
+export const tabs = ["accounts", "folders", "routing", "appearance", "privacy"] as const;
 
 export type Tab = (typeof tabs)[number];
 
@@ -20,6 +21,8 @@ export type Part = (typeof parts)[number];
 
 const tabNames: Record<Tab, string> = {
   accounts: "Accounts",
+  folders: "Folders",
+  routing: "Routing",
   appearance: "Appearance",
   privacy: "Privacy",
 };
@@ -72,6 +75,10 @@ function TabBody({ tab, part }: { tab: Tab; part: Part }) {
           <Background />
         </>
       );
+    case "folders":
+      return <FolderChoices />;
+    case "routing":
+      return <Routing />;
     case "appearance":
       return <Customize part={part} />;
     case "privacy":
@@ -152,15 +159,18 @@ function Accounts() {
   );
 }
 
-const groupNames: Record<Grouping, { name: string; note: string }> = {
-  day: { name: "By day", note: "Today, Yesterday, weekdays, then months" },
-  week: { name: "By week", note: "This week, Last week, Week of…" },
-  month: { name: "By month", note: "This month, then each month" },
+const groupRows: Record<GroupItem, { name: string; note: string }> = {
+  date: { name: "By date", note: "Today, Yesterday, then each day, week or month" },
   sender: { name: "By sender", note: "Each sender's mail together, latest first" },
-  off: { name: "None", note: "One plain list" },
+  none: {
+    name: "None",
+    note: "Rows below this one are off. Drag it to the top for one plain list.",
+  },
 };
 
-const groupHeads: Record<Grouping, readonly number[]> = {
+const stepNames = { day: "Day", week: "Week", month: "Month" } as const;
+
+const groupHeads: Record<GroupChoice, readonly number[]> = {
   day: [0, 2, 4],
   week: [0, 3],
   month: [0],
@@ -204,6 +214,7 @@ function Tile({
   name,
   note,
   on,
+  rank,
   disabled,
   face,
   onTry,
@@ -215,6 +226,7 @@ function Tile({
   name: string;
   note?: string;
   on: boolean;
+  rank?: number;
   disabled?: boolean;
   face?: string;
   onTry: () => void;
@@ -229,6 +241,7 @@ function Tile({
         aria-selected={on}
         data-ui="choose"
         className={on ? "pick-row on" : "pick-row"}
+        data-rank={rank}
         title={note}
         disabled={disabled}
         onPointerEnter={onTry}
@@ -242,7 +255,7 @@ function Tile({
   );
 }
 
-function GroupArt({ by }: { by: Grouping }) {
+function GroupArt({ by }: { by: GroupChoice }) {
   const heads = groupHeads[by];
   const rows = [0, 1, 2, 3, 4, 5];
 
@@ -299,27 +312,114 @@ function StackArt({ on }: { on: boolean }) {
 }
 
 function GroupBy() {
-  const by = useData(ui.grouping);
-  const set = useRun(ui.setGrouping);
-  const tryLook = useRun(ui.tryLook);
+  const { order, step } = useData(ui.groupOrder);
+  const held = useData(ui.groupDrag);
+  const move = useRun(ui.moveGroup);
+  const hold = useRun(ui.holdGroup);
+  const none = order.indexOf("none");
 
   return (
-    <Gallery name="Grouping" label="Group the mail list" id="grouping">
-      {groupings.map((g) => (
-        <Tile
-          key={g}
-          id="choice"
-          item={g}
-          name={groupNames[g].name}
-          note={groupNames[g].note}
-          on={by === g}
-          onTry={() => tryLook.run({ input: { group: g } })}
-          onPick={() => set.run({ input: { by: g } })}
+    <section className="settings picker-wrap" aria-label="Grouping" data-ui="grouping">
+      <small className="label">Drag to order. Rows above None group the list.</small>
+      <ol className="picker strip column group-order" aria-label="Grouping order" data-ui="list">
+        {order.map((item, at) => (
+          <li
+            key={item}
+            data-ui="row"
+            data-key={item}
+            data-state={item === "none" ? "none" : at < none ? "on" : "off"}
+            data-held={held === item ? "" : undefined}
+            draggable
+            onDragStart={(event) => {
+              event.dataTransfer.effectAllowed = "move";
+              event.dataTransfer.setData("text/plain", item);
+              hold.run({ input: { item } });
+            }}
+            onDragOver={(event) => {
+              event.preventDefault();
+
+              const box = event.currentTarget.getBoundingClientRect();
+              const upper = event.clientY < box.top + box.height / 2;
+              const from = order.indexOf(held || item);
+              const passed = from > at ? upper : from < at && !upper;
+
+              if (passed) move.run({ input: { item: held || item, to: at } });
+            }}
+            onDrop={(event) => event.preventDefault()}
+            onDragEnd={() => hold.run({ input: { item: "" } })}
+          >
+            <GroupRow item={item} at={at} on={at < none} step={step} />
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function GroupRow({
+  item,
+  at,
+  on,
+  step,
+}: {
+  item: GroupItem;
+  at: number;
+  on: boolean;
+  step: (typeof dateSteps)[number];
+}) {
+  const flip = useRun(ui.flipGroup);
+  const move = useRun(ui.moveGroup);
+  const row = groupRows[item];
+  const state = item === "none" ? "everything below is off" : on ? "on" : "off";
+
+  return (
+    <>
+      <button
+        type="button"
+        className={on ? "pick-row on" : "pick-row"}
+        aria-label={`${row.name}, ${state}. Alt and the arrow keys move it.`}
+        title={row.note}
+        data-ui="choose"
+        onClick={() =>
+          item === "none" ? move.run({ input: { item, to: 0 } }) : flip.run({ input: { item } })
+        }
+        onKeyDown={(event) => {
+          const by = event.altKey ? { ArrowUp: -1, ArrowDown: 1 }[event.key] : undefined;
+          if (by === undefined) return;
+
+          event.preventDefault();
+          move.run({ input: { item, to: at + by } });
+        }}
+      >
+        <GroupArt by={item === "date" ? step : item === "sender" ? "sender" : "off"} />
+        <b>{row.name}</b>
+      </button>
+      {item === "date" && <DateSteps step={step} />}
+    </>
+  );
+}
+
+function DateSteps({ step }: { step: (typeof dateSteps)[number] }) {
+  const set = useRun(ui.setDateStep);
+
+  return (
+    <div className="steps" role="radiogroup" aria-label="Group dates by" data-ui="steps">
+      {dateSteps.map((one) => (
+        <button
+          key={one}
+          type="button"
+          role="radio"
+          aria-checked={one === step}
+          className={one === step ? "on" : undefined}
+          data-ui="step"
+          data-key={one}
+          draggable={false}
+          onClick={() => set.run({ input: { step: one } })}
         >
-          <GroupArt by={g} />
-        </Tile>
+          {stepNames[one]}
+        </button>
       ))}
-    </Gallery>
+    </div>
   );
 }
 
@@ -472,6 +572,41 @@ function ThemeSwatch({ swatch }: { swatch: Swatch }) {
       <rect x="6" y="14" width="10" height="3" rx="1.5" fill={swatch.accent} />
       <circle cx="31" cy="12" r="3.5" fill={swatch.warm} />
     </svg>
+  );
+}
+
+function FolderChoices() {
+  const order = useData(ui.accountOrder);
+  const list = useData(mailBoard.accounts.where({})).toSorted(
+    (a, b) => (order.indexOf(a.id) >>> 0) - (order.indexOf(b.id) >>> 0),
+  );
+  const folders = useData(mailBoard.folders.where({}));
+
+  return (
+    <>
+      <p className="quiet flat" data-ui="note">
+        The sidebar shows each inbox and its spam. Turn on any other folder you want there; the
+        number beside a folder is its unread mail.
+      </p>
+      {list.map((account) => (
+        <section
+          key={account.id}
+          className="settings"
+          aria-label={account.email}
+          data-ui="account-folders"
+          data-key={account.id}
+        >
+          <small className="label">{account.email}</small>
+          <div className="folder-grid" data-ui="list">
+            {folders
+              .filter((f) => f.account === account.id)
+              .map((folder) => (
+                <FolderSwitch key={folder.id} folder={folder} />
+              ))}
+          </div>
+        </section>
+      ))}
+    </>
   );
 }
 

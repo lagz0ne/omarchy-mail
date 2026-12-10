@@ -9,3 +9,4 @@ tests/.gen-*/
 cmds/client-files.gen.ts
 .vitest/
 .tinker/
+cmds/ort-files.gen.ts

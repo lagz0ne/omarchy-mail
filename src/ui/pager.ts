@@ -6,16 +6,12 @@ const marks = tag<{
   readonly pages: string;
   readonly sheet: string;
   readonly go: string;
-  readonly next: string;
-  readonly prev: string;
 }>({
   label: "pager.marks",
   default: {
     pages: ".pages",
     sheet: ".sheet",
     go: ".sheet-go",
-    next: ".sheet.on + .sheet .sheet-go",
-    prev: ".sheet:has(+ .sheet.on) .sheet-go",
   },
 });
 
@@ -32,10 +28,23 @@ export const pager = capsule({
       const watch = new MutationObserver(() => {
         const open = doc.querySelector(`${m.pages} ${m.sheet}.on`);
         if (open === last) return;
+
+        const turned = last?.isConnected === true && last.parentElement === open?.parentElement;
         last = open;
-        open?.scrollIntoView({ inline: "center", block: "nearest", behavior: "instant" });
+        doc.querySelectorAll("[data-aim]").forEach((was) => was.removeAttribute("data-aim"));
+        open?.setAttribute("data-aim", "");
+        open?.scrollIntoView({
+          inline: "center",
+          block: "nearest",
+          behavior: turned ? "smooth" : "instant",
+        });
       });
-      watch.observe(doc.body, { subtree: true, childList: true });
+      watch.observe(doc.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ["class"],
+      });
       closing.addEventListener("abort", () => watch.disconnect());
 
       w.addEventListener(
@@ -69,7 +78,14 @@ export const pager = capsule({
           event.preventDefault();
           if (event.timeStamp < quietUntil) return;
           quietUntil = event.timeStamp + 450;
-          pages.querySelector<HTMLElement>(event.deltaY > 0 ? m.next : m.prev)?.click();
+          const to = pages.querySelector(
+            event.deltaY > 0 ? `[data-aim] + ${m.sheet}` : `${m.sheet}:has(+ [data-aim])`,
+          );
+          if (!to) return;
+
+          pages.querySelectorAll("[data-aim]").forEach((was) => was.removeAttribute("data-aim"));
+          to.setAttribute("data-aim", "");
+          to.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
         },
         { signal: closing, passive: false },
       );
