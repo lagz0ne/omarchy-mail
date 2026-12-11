@@ -133,6 +133,7 @@ const open = async () => {
     width: 1280,
     height: 820,
     title: "Mail",
+    icon: join(app.isPackaged ? process.resourcesPath : join(__dirname, "build"), "icon.png"),
     autoHideMenuBar: true,
     show: !smoke,
   });

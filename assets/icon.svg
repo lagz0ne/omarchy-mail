@@ -1,6 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <rect x="8" y="8" width="240" height="240" rx="64" fill="#101315"/>
-  <rect x="56" y="80" width="144" height="100" rx="14" fill="none" stroke="#cacccc" stroke-width="10"/>
-  <path d="M60 88 L128 140 L196 88" fill="none" stroke="#cacccc" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
-  <rect x="180" y="58" width="32" height="32" rx="9" fill="#de6145"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2328"/><stop offset="1" stop-color="#0b0c0e"/></linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="24" stdDeviation="22" flood-color="#000" flood-opacity=".55"/></filter>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="204" fill="url(#t)"/>
+  <rect x="65.5" y="65.5" width="893" height="893" rx="202.5" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="3"/>
+  <g filter="url(#sh)">
+    <path d="M232 330 L792 330 L792 700 L232 700 Z" fill="#d9dce0"/>
+    <path d="M232 700 L232 330 L470 548 Z" fill="#c4c8cd"/>
+    <path d="M792 700 L792 330 L554 548 Z" fill="#b5bac0"/>
+    <path d="M232 700 L512 500 L792 700 Z" fill="#eceef0"/>
+    <path d="M232 330 L792 330 L512 572 Z" fill="#ff5a14"/>
+    <path d="M512 330 L792 330 L512 572 Z" fill="#e14300"/>
+    <path d="M232 330 L792 330" stroke="#ff9a62" stroke-width="4"/>
+  </g>
 </svg>

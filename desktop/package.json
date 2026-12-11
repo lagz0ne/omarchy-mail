@@ -30,6 +30,13 @@
         "filter": [
           "oauth.json"
         ]
+      },
+      {
+        "from": "build",
+        "to": ".",
+        "filter": [
+          "icon.png"
+        ]
       }
     ],
     "linux": {
