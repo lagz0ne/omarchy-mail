@@ -4,6 +4,7 @@ import { mail } from "@/mail";
 import { hopeAnswer, hopes, said } from "@/mail/hope";
 import { inviteOf, parseInvite } from "@/mail/invite.server";
 import { syncCalendar } from "@/mail/sync.server";
+import { throttle } from "@/mail/throttle.server";
 
 import { boot, until } from "./support/mail-world";
 
@@ -268,10 +269,20 @@ test("answering at once: the answer shows before the server replies, and goes ba
   const w = await world();
   const g = await w.one("google");
   await w.has(`${g}:m1`);
-  const go = (uid: string, answer: "yes" | "no" | "maybe") =>
-    w.tab.run(hopeAnswer, { input: { id: `${g}:m1`, uid, answer } });
+  const queue = w.server.resolve(throttle);
+  const settled = async () => {
+    await until(() => queue.size() === 0);
+    await new Promise((r) => setTimeout(r, 20));
+  };
+  const go = async (uid: string, answer: "yes" | "no" | "maybe") => {
+    await settled();
+    return w.tab.run(hopeAnswer, { input: { id: `${g}:m1`, uid, answer } });
+  };
 
-  const going = go("inv-1@google.com", "yes");
+  await settled();
+  const going = w.tab.run(hopeAnswer, {
+    input: { id: `${g}:m1`, uid: "inv-1@google.com", answer: "yes" },
+  });
   expect(w.tab.resolve(said)).toEqual({ "inv-1@google.com": "yes" });
   expect(await going).toBe("answered");
   expect(w.tab.resolve(said)).toEqual({ "inv-1@google.com": "yes" });
@@ -283,6 +294,7 @@ test("answering at once: the answer shows before the server replies, and goes ba
   w.world.calendar = "denied";
   expect(await go("inv-1@google.com", "maybe")).toBe("needs");
   expect(w.tab.resolve(said)).toEqual({ "inv-1@google.com": "no" });
+  await settled();
   expect(await w.tab.run(hopeAnswer, { input: { id: "g-none:m1", uid: "u", answer: "yes" } })).toBe(
     "gone",
   );
