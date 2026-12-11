@@ -25,7 +25,7 @@
     <style>
       :root{--night:#0c0d0f;--ink:#eceef0;--mut:#8c939b;--faint:#24272c;--or:#ff4f00;--pan:#15171a;--serif:Newsreader,Georgia,serif;--sans:"Schibsted Grotesk",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
       *{box-sizing:border-box;min-width:0}
-      html{background:var(--night)}
+      html{background:var(--night);overscroll-behavior-y:none}
       body{margin:0;background:var(--night);color:var(--ink);font:17px/1.55 var(--sans);overflow-x:clip}
       body::after{content:"";position:fixed;inset:-50%;z-index:30;pointer-events:none;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1s steps(6) infinite}
       @keyframes grain{0%{translate:0 0}20%{translate:-3% 2%}40%{translate:2% -4%}60%{translate:-4% -1%}80%{translate:3% 3%}100%{translate:0 0}}
@@ -44,120 +44,39 @@
 
 
 
-      .noise{height:560vh;position:relative}
-      .noise .pin{position:sticky;top:0;height:100svh;overflow:hidden}
-      .stage{width:1200px;height:740px;position:absolute;left:calc(50% - 600px);top:calc(50% - 370px);border-radius:16px;overflow:hidden;background:#f3f4f6;font-family:var(--sans);transition:background .7s ease .25s}
-      .noise .say{position:absolute;left:0;right:0;top:clamp(56px,8vh,100px);text-align:center;z-index:5;pointer-events:none}
-      .noise .say h2{font-size:clamp(30px,3.8vw,52px);margin:0;min-height:1.1em}
-      .meter{position:absolute;left:0;right:0;bottom:clamp(20px,4vh,44px);text-align:center;font-size:15px;color:var(--mut);z-index:5}
-      .meter b{color:var(--or);font:500 15px var(--mono);display:inline-block;min-width:3ch;text-align:left}
 
-      .st-head{position:absolute;left:0;top:0;right:0;height:60px;background:#fff;border-bottom:1px solid #e2e4e8;display:flex;align-items:center;gap:22px;padding:0 26px}
-      .st-head .lg{width:28px;height:28px;border-radius:8px;background:#d5d8de}
-      .st-head .sr{width:460px;height:38px;border-radius:19px;background:#eceef2;color:#6b7079;font-size:16px;display:flex;align-items:center;padding:0 18px}
-      .st-head .av{margin-left:auto;display:flex;gap:10px}.st-head .av i{width:28px;height:28px;border-radius:14px;background:#e1e4e9}
-      .st-nav{position:absolute;left:0;top:60px;width:210px;bottom:0;padding:20px 16px;display:flex;flex-direction:column;gap:3px;font-size:15px;color:#1b1d21}
-      .st-nav .cp{height:44px;border-radius:14px;background:#dfe6ff;display:flex;align-items:center;padding:0 16px;font-weight:600;margin-bottom:10px}
-      .st-nav div{display:flex;justify-content:space-between;padding:7px 14px;border-radius:16px}
-      .st-nav div.on{background:#e8eaef;font-weight:600}
-      .st-nav b{font:500 13px var(--mono);color:#6b7079}
-      .st-nav b.hot{color:#e5484d}
-      .st-list{position:absolute;left:230px;top:84px;width:640px;transition:translate .8s cubic-bezier(.3,.7,.2,1) .2s}
-      .row{height:58px;margin-bottom:7px;border-radius:9px;background:#fff;display:flex;align-items:center;gap:14px;padding:0 18px;font-size:15px;color:#1b1d21;transition:background .6s ease .3s,color .6s ease .3s}
-      .row b{width:130px;flex:none;font-weight:600}
-      .row span{white-space:nowrap}
-      .row em{font-style:normal;color:#6b7079;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .6s ease .3s}
-      .st-read{position:absolute;left:888px;top:84px;width:290px;height:630px;border-radius:12px;background:#fff;padding:26px;display:flex;flex-direction:column;gap:13px}
-      .st-read i{height:13px;border-radius:7px;background:#eceef2}
 
-      .junk{position:absolute;opacity:0;scale:.75;transition:opacity .25s,scale .45s cubic-bezier(.3,1.6,.5,1),translate .45s cubic-bezier(.3,1.4,.5,1);z-index:2}
-      .junk.on{opacity:1;scale:1}
-      .from-up{translate:0 -40px}.from-up.on{translate:0 0}
-      .from-right{translate:300px 0;scale:1}.from-right.on{translate:0 0}
-      .from-left{translate:-200px 0;scale:1}.from-left.on{translate:0 0}
-      .from-down{translate:0 40px}.from-down.on{translate:0 0}
-      .ad{left:230px;top:84px;width:640px;height:58px;border-radius:9px;background:#fffbea;display:flex;align-items:center;gap:12px;padding:0 18px;font-size:15px;color:#1b1d21;scale:1}
-      .ad .pill{font:500 12px var(--mono);background:#f5c518;border-radius:4px;padding:1px 7px}
-      .ad .dot{margin-left:auto;width:10px;height:10px;border-radius:5px;background:#2f5cff}
-      .prem{left:210px;top:60px;right:0;height:50px;background:#2f5cff;color:#fff;display:flex;align-items:center;gap:14px;padding:0 24px;font-size:16px}
-      .prem span{opacity:.8}.prem u{margin-left:auto;text-decoration:none;background:#fff;color:#2f5cff;border-radius:16px;padding:4px 14px;font-weight:700}
-      .stor{left:16px;top:610px;width:180px;background:#fff0f0;border:2px solid #e5484d;border-radius:12px;padding:12px;font-size:14px;color:#1b1d21}
-      .stor b{color:#e5484d}.stor i{display:block;height:8px;border-radius:4px;background:#e5484d;margin:8px 0 6px;width:98%}
-      .load{left:888px;top:84px;width:290px;height:630px;border-radius:12px;background:rgba(255,255,255,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#1b1d21;scale:1}
-      .load i{width:54px;height:54px;border-radius:50%;border:6px solid #dfe3ea;border-top-color:#2f5cff;animation:spin .9s linear infinite}
-      .load small{color:#6b7079}
-      @keyframes spin{to{rotate:360deg}}
-      .toast{left:330px;top:662px;width:560px;background:#202227;color:#fff;border-radius:10px;padding:14px 18px;font-size:15px;display:flex;box-shadow:0 14px 30px rgba(0,0,0,.25)}
-      .toast b{margin-left:auto;color:#8fb0ff}
-      .pix{left:470px;top:150px;display:flex;align-items:center;gap:10px}
-      .pix i{width:11px;height:11px;background:#e5484d;box-shadow:0 0 0 7px #e5484d33}
-      .pix span{background:#1b1d21;color:#fff;border-radius:8px;padding:9px 12px;font:13px var(--mono)}
-      .ai{left:820px;top:60px;width:380px;height:680px;background:#f7f4ff;border-left:1px solid #ddd5ff;padding:24px;font-size:15px;color:#1b1d21;display:flex;flex-direction:column;gap:14px;scale:1}
-      .ai p{margin:0;background:#fff;border:1px solid #e6e0ff;border-radius:12px;padding:14px}
-      .ai small{margin-top:auto;color:#6b7079}
-      .modal{left:330px;top:170px;width:540px;background:#fff;border-radius:16px;padding:30px;box-shadow:0 40px 100px rgba(0,0,0,.35);color:#1b1d21;font-size:17px}
-      .modal h4{font-size:25px;margin:0 0 14px}
-      .modal div{display:flex;gap:12px;align-items:center;padding:6px 0}
-      .modal div i{width:28px;height:28px;border-radius:14px;background:#eceef2;display:grid;place-items:center;font:normal 13px var(--mono)}
-      .new{left:600px;top:74px;width:330px;background:#7c3aed;color:#fff;border-radius:14px;padding:13px 16px;font-size:15px;box-shadow:0 14px 30px rgba(0,0,0,.25)}
-      .tele{left:850px;top:600px;width:330px;background:#111316;color:#fff;border-radius:14px;padding:14px 16px;font-size:15px;display:flex;gap:14px;align-items:center;box-shadow:0 14px 30px rgba(0,0,0,.3);z-index:3}
-      .tele small{display:block;color:#9aa1a8;font:13px var(--mono);margin-top:3px}
-      .eye{display:block;border-radius:50%;background:#fff;border:3px solid #111316;position:relative;overflow:hidden;box-shadow:0 10px 26px rgba(0,0,0,.3)}
-      .eye::after{content:"";position:absolute;width:36%;aspect-ratio:1;border-radius:50%;background:#111316;left:calc(32% + var(--lx,0) * 14%);top:calc(20% + var(--ly,0) * 10%)}
-      .junk.eye{position:absolute}
-      .chip{border-radius:10px;padding:11px 16px;font-weight:700;white-space:nowrap;box-shadow:0 12px 30px rgba(0,0,0,.25);border:1px solid rgba(0,0,0,.08);rotate:var(--r)}
-      .strike{position:absolute;left:0;top:50%;height:7px;width:100%;background:var(--or);z-index:4;transform-origin:left;scale:0 1;transition:opacity .4s}
 
-      .stage.fall .junk,.stage.fall .st-head,.stage.fall .st-nav,.stage.fall .st-read{translate:var(--dx) 900px;rotate:var(--rot);opacity:0;transition:translate .9s cubic-bezier(.55,0,.9,.5) var(--d),rotate .9s ease-in var(--d),opacity .3s ease .6s}
-      .stage.fall{background:var(--night)}
-      .stage.fall .row{background:rgba(255,255,255,.04);color:var(--ink)}
-      .stage.fall .row em{color:var(--mut)}
-      .stage.fall .st-list{translate:50px 210px}
-      .stage.fall .strike{opacity:0}
 
-      .values{height:460vh;position:relative}
-      .values .pin{position:sticky;top:0;height:100svh;display:flex;flex-direction:column;justify-content:center;padding:0 max(8vw,20px)}
-      .values .big{font-size:clamp(56px,11vw,170px)}
-      .values .big.hot{color:var(--or);font-style:italic}
-      .values .sub{font-size:clamp(19px,2.4vw,32px);color:var(--mut);margin-top:22px;min-height:1.4em}
-      .values .now{animation:rise .25s ease-out}
-      @keyframes rise{from{opacity:0;translate:0 16px}}
-      .segs{position:absolute;left:max(8vw,20px);right:max(8vw,20px);bottom:clamp(40px,10vh,100px);display:flex;gap:8px}
-      .segs i{flex:1;height:3px;border-radius:2px;background:var(--faint);transition:background .2s}
-      .segs i.on{background:var(--or)}
 
-      .logo{min-height:100svh;display:grid;place-items:center;text-align:center}
-      .logo img{width:clamp(140px,18vw,220px);margin:0 auto 26px;display:block}
-      .logo h2{font:600 clamp(64px,9vw,120px)/1 var(--sans);letter-spacing:-.035em;margin:0}
-      .logo p{font-size:clamp(24px,2.8vw,38px);color:var(--mut);margin:14px 0 0}
       .reveal{opacity:0;translate:0 30px;transition:opacity .9s ease,translate .9s cubic-bezier(.2,.7,.2,1)}
       .reveal.seen{opacity:1;translate:0 0}
 
-      .show{padding:clamp(40px,6vw,90px) 0 clamp(60px,8vw,120px);perspective:2200px}
-      .shot{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,64px);align-items:center;margin-bottom:clamp(70px,10vw,150px)}
-      .shot:nth-child(even){grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
-      .shot:nth-child(even) .say{order:2}
-      .shot h2{font-size:clamp(32px,3.6vw,52px);margin:0 0 14px}
-      .shot p{color:var(--mut);margin:0;max-width:36ch}
-      .win{border-radius:14px;overflow:hidden;background:#101315;box-shadow:0 0 0 1px rgba(255,255,255,.07),0 50px 140px rgba(0,0,0,.7);transform:rotateY(-11deg) rotateX(5deg);transition:transform 1.4s cubic-bezier(.2,.7,.2,1)}
-      .shot:nth-child(even) .win{transform:rotateY(11deg) rotateX(5deg)}
-      .shot.seen .win{transform:rotateY(-4deg) rotateX(2deg)}
-      .shot.seen:nth-child(even) .win{transform:rotateY(4deg) rotateX(2deg)}
-      .win video{display:block;width:100%;height:auto}
-      @media(max-width:820px){.shot,.shot:nth-child(even){grid-template-columns:1fr}.shot:nth-child(even) .say{order:0}}
 
-      .more{min-height:80svh;display:grid;place-items:center;text-align:center;border-top:1px solid var(--faint)}
-      .more h2{font-size:clamp(56px,10vw,150px);margin:0;font-style:italic}
-      .claude{padding:0 0 clamp(80px,10vw,140px)}
-      .claude h2{font-size:clamp(36px,4.6vw,64px);margin:0 0 26px}
-      .claude h2 span{color:var(--mut)}
       .term{background:#060708;border-radius:14px;padding:26px 30px;font:16px/1.7 var(--mono);color:#d6dadf;box-shadow:0 0 0 1px rgba(255,255,255,.07),0 50px 140px rgba(0,0,0,.7);overflow-x:auto}
-      .term p{margin:0;white-space:pre-wrap}
+      .term p{margin:0;white-space:normal}
       .term .ask::before{content:"> ";color:var(--or)}
-      .term .tool{color:#7c838b}.term .tool::before{content:"● ";color:#7fbf7a}
-      .term .h{color:var(--or);font-weight:500;margin-top:12px}
-      .add{margin-top:22px;color:var(--mut);font-size:16px}
-      .add code{background:var(--pan);border:1px solid var(--faint);border-radius:6px;padding:3px 8px;overflow-wrap:anywhere;color:var(--ink)}
+      .rest{padding:clamp(90px,12vw,160px) 0 clamp(40px,6vw,80px)}
+      .rest h2{font-size:clamp(40px,5.6vw,80px);margin:0 0 14px}
+      .rest .lead{color:var(--mut);max-width:52ch;margin:0}
+      .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 clamp(28px,4vw,64px);margin-top:clamp(40px,6vw,72px)}
+      .fact{padding:26px 0 30px;border-top:1px solid var(--faint)}
+      .fact h3{font:400 clamp(26px,2.4vw,32px)/1.15 var(--serif);letter-spacing:-.015em;margin:0 0 10px}
+      .fact p{margin:0;color:var(--mut)}
+      .fact .eg{margin-top:14px;color:var(--ink);font-size:15px}
+      kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;border-radius:7px;border:1px solid #33373d;border-bottom-width:2px;background:var(--pan);font:500 14px var(--mono);color:var(--ink);margin:0 2px;vertical-align:1px}
+      .keys kbd{margin-bottom:6px}
+      .keys span{display:inline-flex;align-items:center;gap:6px;margin:0 14px 0 0;font-size:15px;color:var(--mut)}
+      .flow{display:grid;grid-template-columns:1fr auto 1.3fr auto 1fr;align-items:center;gap:14px;margin-top:clamp(56px,8vw,96px)}
+      .flow div{border:1px solid var(--faint);border-radius:14px;padding:20px 22px;background:var(--pan)}
+      .flow div.home{border-color:var(--or);background:linear-gradient(180deg,rgba(255,79,0,.08),rgba(255,79,0,.02))}
+      .flow b{display:block;font:400 24px/1.2 var(--serif);margin-bottom:6px}
+      .flow small{color:var(--mut);font-size:15px;line-height:1.45;display:block}
+      .flow i{color:var(--mut);font-style:normal;font-size:22px}
+      .flow-cap{color:var(--mut);font-size:15px;margin:14px 0 0}
+      @media(max-width:820px){.flow{grid-template-columns:1fr}.flow i{rotate:90deg;justify-self:center}}
+      .claude-add{margin-top:14px;color:var(--mut);font-size:15px}
+      .claude-add code,.fact code{background:#0a0b0c;border:1px solid var(--faint);border-radius:6px;padding:3px 8px;overflow-wrap:anywhere;color:var(--ink);font-size:13px}
       .agent{border-top:1px solid var(--faint);padding:clamp(70px,9vw,130px) 0}
       .agent h2{font-size:clamp(44px,6.4vw,92px);margin:0 0 26px}
       .agent .term{max-width:880px}
@@ -204,7 +123,7 @@
       main>section:not(.lead-in){background:var(--night)}
       .top{z-index:20}
       @media(orientation:portrait){.cinema video{height:auto}}
-      @media(prefers-reduced-motion:reduce){body::after{animation:none}.junk,.row,.st-list,.stage,.win{transition:none}.load i{animation:none}.reveal{opacity:1;translate:none;transition:none}}
+      @media(prefers-reduced-motion:reduce){body::after{animation:none}.reveal{opacity:1;translate:none;transition:none}}
     </style>
   </head>
   <body>
@@ -246,7 +165,7 @@
           <img src="media/icon.svg" alt="" />
           <h2 class="d">Your mail. <i>Nothing else.</i></h2>
           <div class="acts">
-            <a class="btn go" href="#noise">Find out more</a>
+            <a class="btn go" href="#more">Find out more</a>
             <button class="btn" id="again" type="button">Watch again</button>
             <a class="btn" href="#get">Get it</a>
           </div>
@@ -257,229 +176,77 @@
     <main>
       <section class="lead-in" aria-hidden="true"></section>
 
-      <section
-        class="noise"
-        id="noise"
-        aria-label="An ordinary free inbox fills up with ads, upsells, spinners, trackers, telemetry and popups, until an orange line strikes them all away and only the mail is left."
-      >
-        <div class="pin">
-          <div class="say"><h2 class="d" id="say">This is your mail.</h2></div>
-          <div class="stage" id="stage" aria-hidden="true">
-            <div class="st-head">
-              <i class="lg"></i>
-              <div class="sr">Search mail</div>
-              <div class="av"><i></i><i></i><i></i></div>
-            </div>
-            <div class="st-nav">
-              <div class="cp">Compose</div>
-              <div class="on">Inbox <b id="unread">3</b></div>
-              <div>Starred</div>
-              <div>Promotions <b id="promo">12</b></div>
-              <div>Social <b>38</b></div>
-              <div>Updates <b>211</b></div>
-              <div>Sent</div>
-            </div>
-            <div class="st-list" id="list">
-              <div class="row">
-                <b>Mom</b><span>Photos from the weekend</span
-                ><em>· Dad says the lake one is his favourite</em>
-              </div>
-              <div class="row">
-                <b>Priya Shah</b><span>Q1 roadmap review</span><em>· Tomorrow 10:00, Room 4</em>
-              </div>
-              <div class="row">
-                <b>Marco Bellini</b><span>Homepage, final assets</span
-                ><em>· Exports are in the folder</em>
-              </div>
-              <div class="row">
-                <b>Jess Moreno</b><span>Climbing on Saturday?</span
-                ><em>· I booked the wall for us</em>
-              </div>
-              <div class="row">
-                <b>Leo Tanaka</b><span>Lunch Monday?</span><em>· The new ramen place, 12:30</em>
-              </div>
-            </div>
-            <div class="st-read">
-              <i style="width:60%"></i><i></i><i style="width:85%"></i><i style="width:70%"></i
-              ><i style="width:90%"></i><i style="width:40%"></i>
-            </div>
-
-            <div class="junk ad" data-at=".06">
-              <span class="pill">Ad</span><b>Sponsored</b><span>Looks like mail, is an ad</span
-              ><span class="dot"></span>
-            </div>
-            <div class="junk prem from-up" data-at=".1">
-              <b>Go Premium for fewer ads</b><span>Billed yearly. Cancel by fax.</span
-              ><u>Upgrade</u>
-            </div>
-            <div class="junk stor from-left" data-at=".14">
-              <b>Storage 98% full</b><i></i>Mostly newsletters.
-            </div>
-            <div class="junk load" data-at=".18">
-              <i></i><b>Loading…</b><small>12 lines of text, 38 MB of page</small>
-            </div>
-            <div class="junk toast from-down" data-at=".21">
-              We've updated our privacy policy. Again.<b>Got it</b>
-            </div>
-            <div class="junk pix" data-at=".24">
-              <i></i><span>1×1 pixel: told the sender you opened this at 07:14</span>
-            </div>
-            <div class="junk ai from-right" data-at=".28">
-              <b>Assistant</b>
-              <p>Shall I summarise this one-line mail?</p>
-              <small>This panel can't be closed.</small>
-            </div>
-            <div class="junk modal" data-at=".32">
-              <h4>Before you unsubscribe…</h4>
-              <div><i>1</i>Log in</div>
-              <div><i>2</i>Confirm it's you</div>
-              <div><i>3</i>Tell us why</div>
-              <div><i>4</i>Allow 10 working days</div>
-            </div>
-            <div class="junk new from-up" data-at=".36">
-              <b>What's new!</b> We moved every button. You'll love it.
-            </div>
-            <div class="junk tele from-right" data-at=".4">
-              <span class="eye" style="width:40px;height:25px;--lx:-1"></span>
-              <div>
-                <b>Sharing usage data</b
-                ><small><span id="events">214</span> events · 37 partners</small>
-              </div>
-            </div>
-            <div class="strike" id="strike"></div>
-          </div>
-          <div class="meter">
-            between you and your mail: <b id="count">0</b> &nbsp;·&nbsp; watching you:
-            <b id="eyes">0</b>
-          </div>
-        </div>
-      </section>
-
-      <section class="values" id="values" aria-label="What's left">
-        <div class="pin">
-          <div class="big d" id="big">Your mail.</div>
-          <div class="sub" id="sub">Gmail and Outlook, in one window.</div>
-          <div class="segs" id="segs"></div>
-        </div>
-      </section>
-
-      <section class="logo">
-        <div class="reveal">
-          <img src="media/icon.svg" alt="" />
-          <h2>Mail</h2>
-          <p class="d">Your mail. <i>Nothing else.</i></p>
-        </div>
-      </section>
-
-      <section class="show">
+      <section class="rest" id="more">
         <div class="wrap">
-          <div class="shot reveal">
-            <div class="say">
-              <h2 class="d">Gone the moment you press E.</h2>
+          <h2 class="d reveal">The small print, <i>for once</i> in your favour.</h2>
+          <p class="lead reveal">What the film had no time for.</p>
+          <div class="facts">
+            <div class="fact reveal">
+              <h3>Search by what it means.</h3>
               <p>
-                Archive, delete, move, star. It acts first and tells the server after, so nothing
-                waits on the network.
+                Ask for the landlord's note about the deposit and it finds it, in any language, even
+                when those words never appear. The search model runs on your computer. It downloads
+                once.
               </p>
             </div>
-            <div class="win">
-              <video
-                src="media/archive.mp4"
-                autoplay
-                muted
-                loop
-                playsinline
-                aria-label="Mails archived one after another"
-              ></video>
-            </div>
-          </div>
-          <div class="shot reveal">
-            <div class="say">
-              <h2 class="d">Sign-in codes, found and copied.</h2>
-              <p>The code sits above the mail. One click, or none for senders you trust.</p>
-            </div>
-            <div class="win">
-              <video
-                src="media/code.mp4"
-                autoplay
-                muted
-                loop
-                playsinline
-                aria-label="A sign-in code copied from a chip"
-              ></video>
-            </div>
-          </div>
-          <div class="shot reveal">
-            <div class="say">
-              <h2 class="d">Invites, answered where they land.</h2>
-              <p>
-                When, where, who's coming, the call link. Yes, maybe or no, and the organiser knows.
+            <div class="fact reveal">
+              <h3>Your hands stay on the keys.</h3>
+              <p class="keys">
+                <span><kbd>j</kbd><kbd>k</kbd> move</span><span><kbd>e</kbd> archive</span
+                ><span><kbd>#</kbd> delete</span><span><kbd>s</kbd> star</span
+                ><span><kbd>r</kbd> reply</span><span><kbd>c</kbd> write</span
+                ><span><kbd>/</kbd> search</span>
               </p>
             </div>
-            <div class="win">
-              <video
-                src="media/invite.mp4"
-                autoplay
-                muted
-                loop
-                playsinline
-                aria-label="A meeting invite answered yes"
-              ></video>
-            </div>
-          </div>
-          <div class="shot reveal">
-            <div class="say">
-              <h2 class="d">Both calendars, one day.</h2>
-              <p>Google and Outlook in one agenda. Only what needs you is marked.</p>
-            </div>
-            <div class="win">
-              <video
-                src="media/calendar.mp4"
-                autoplay
-                muted
-                loop
-                playsinline
-                aria-label="The combined calendar"
-              ></video>
-            </div>
-          </div>
-          <div class="shot reveal">
-            <div class="say">
-              <h2 class="d">Make it look like yours.</h2>
+            <div class="fact reveal">
+              <h3>Pixels stay blocked.</h3>
               <p>
-                On Omarchy it wears your desktop theme and changes when you do. Or pick one of its
-                own.
+                Remote images, and the trackers hiding in them, load only when you ask. Press
+                <kbd>i</kbd> for this one mail.
               </p>
             </div>
-            <div class="win">
-              <video
-                src="media/themes.mp4"
-                autoplay
-                muted
-                loop
-                playsinline
-                aria-label="The app switching through eleven themes"
-              ></video>
-            </div>
-          </div>
-          <div class="shot reveal">
-            <div class="say">
-              <h2 class="d">Make it work like yours.</h2>
+            <div class="fact reveal">
+              <h3>Codes only from real senders.</h3>
               <p>
-                Codes copied by themselves, sign-in links opened in the right browser. One line
-                each.
+                A code is copied, or a link opened, only when the mail passed its sender checks and
+                arrived in the last fifteen minutes. A lookalike gets nothing.
               </p>
             </div>
-            <div class="win">
-              <video
-                src="media/rule.mp4"
-                autoplay
-                muted
-                loop
-                playsinline
-                aria-label="A rule added: copy codes from cloudbox.app"
-              ></video>
+            <div class="fact reveal">
+              <h3>No password with us.</h3>
+              <p>
+                You sign in to Google or Microsoft in your own browser. The keys it gets back are
+                kept in your system keyring, not in a file.
+              </p>
+            </div>
+            <div class="fact reveal">
+              <h3>Claude, in one line.</h3>
+              <p>
+                Ask about your week and it answers from your mail and calendar. It has no way to
+                send mail, and it asks before it moves any.
+              </p>
+              <p class="claude-add">
+                <code>claude mcp add --transport http mail http://127.0.0.1:6245/mcp</code>
+              </p>
             </div>
           </div>
+          <div
+            class="flow reveal"
+            role="img"
+            aria-label="Gmail and Outlook sync to a store on your computer; the window and your agent read from there."
+          >
+            <div><b>Gmail, Outlook</b><small>Where your mail already lives.</small></div>
+            <i aria-hidden="true">→</i>
+            <div class="home">
+              <b>Your computer</b
+              ><small>A copy of your mail, the search, your rules. Nothing in between.</small>
+            </div>
+            <i aria-hidden="true">→</i>
+            <div>
+              <b>You, and your agent</b><small>The window, and anything you connect.</small>
+            </div>
+          </div>
+          <p class="flow-cap reveal">There is no third box. That's the whole design.</p>
         </div>
       </section>
 
@@ -501,39 +268,6 @@
           </div>
           <p style="color:var(--mut);margin-top:20px">
             No roadmap. No upvotes. No "we've passed this on to the team". You are the team.
-          </p>
-        </div>
-      </section>
-
-      <section class="more">
-        <h2 class="d reveal">One more thing.</h2>
-      </section>
-
-      <section class="claude">
-        <div class="wrap reveal">
-          <h2 class="d">Your mail talks to Claude. <span>On your machine.</span></h2>
-          <div
-            class="term"
-            role="img"
-            aria-label="Claude Code reads the day's mail and calendar through Mail and lists what needs attention."
-          >
-            <p class="ask">What needs my attention today? Keep it short.</p>
-            <br />
-            <p class="tool">mail · overview since 24h</p>
-            <p class="tool">mail · calendar today</p>
-            <p class="tool">mail · list_mail unread, since 24h</p>
-            <p class="tool">mail · read_mail 3 mails</p>
-            <p class="h">Today</p>
-            <p>09:30 Studio standup · 14:00 Design crit · 16:30 1:1 with Priya</p>
-            <p class="h">Needs you</p>
-            <p>1. Marco's homepage assets: review today, dev gets them tomorrow.</p>
-            <p>2. Q1 roadmap review, tomorrow 10:00. You haven't answered Priya.</p>
-            <p>3. Log your time off in the HR portal by Friday.</p>
-            <p>4. Climbing with Jess on Saturday: she's waiting on you.</p>
-          </div>
-          <p class="add">
-            It answers only on 127.0.0.1, and reading never marks anything read. To add it:
-            <code>claude mcp add --transport http mail http://127.0.0.1:6245/mcp</code>
           </p>
         </div>
       </section>
@@ -587,115 +321,8 @@
     </footer>
 
     <script>
-      const stage = document.getElementById("stage");
-      const noise = document.getElementById("noise");
       const calm = matchMedia("(prefers-reduced-motion: reduce)");
       const $ = (id) => document.getElementById(id);
-      const chips = [
-        ["Rate us ★★★★★", "#2f5cff"], ["Turn on notifications?", ""], ["Your trial ends soon", "#e5484d"],
-        ["Cookie preferences", ""], ["Sponsored", "#f5c518"], ["Upgrade", "#2f5cff"], ["We miss you!", "#e5484d"],
-        ["Survey: 2 minutes?", ""], ["Download our app", "#2f5cff"], ["Storage full", "#e5484d"],
-        ["Try the new look", "#2f5cff"], ["Allow location?", ""], ["+1 Promotion", "#f5c518"],
-        ["Limited offer", "#e5484d"], ["Smart reply: “Thanks!”", ""],
-      ];
-      let seed = 7;
-      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      for (let i = 0; i < 48; i++) {
-        const el = document.createElement("div");
-        el.dataset.at = (0.44 + 0.36 * (1 - Math.pow(1 - i / 48, 1.8))).toFixed(3);
-        el.style.left = `${20 + rnd() * 960}px`;
-        el.style.top = `${70 + rnd() * 620}px`;
-        if (i % 4 === 1) {
-          const w = 46 + rnd() * 44;
-          el.className = "junk eye watcher";
-          Object.assign(el.style, { width: `${w}px`, height: `${w * 0.62}px` });
-          el.style.setProperty("--lx", (rnd() * 2 - 1).toFixed(2));
-          el.style.setProperty("--ly", (rnd() * 2 - 1).toFixed(2));
-        } else {
-          const [text, bg] = chips[i % chips.length];
-          el.className = "junk chip";
-          el.textContent = text;
-          el.style.fontSize = `${15 + rnd() * 8}px`;
-          el.style.setProperty("--r", `${(rnd() - 0.5) * 10}deg`);
-          el.style.background = bg || "#fff";
-          el.style.color = bg && bg !== "#f5c518" ? "#fff" : "#1b1d21";
-        }
-        stage.append(el);
-      }
-      stage.querySelectorAll(".junk,.st-head,.st-nav,.st-read").forEach((el, i) => {
-        el.style.setProperty("--dx", `${(rnd() - 0.5) * 300}px`);
-        el.style.setProperty("--rot", `${(rnd() - 0.5) * 50}deg`);
-        el.style.setProperty("--d", `${(i % 9) * 18}ms`);
-      });
-      const junk = [...stage.querySelectorAll(".junk")];
-      const watchers = [...stage.querySelectorAll(".watcher,.tele")];
-      const lines = [[0, "This is your mail."], [0.08, "Then came the extras."], [0.4, "And someone watching."], [0.56, "And more. And more."], [0.82, ""], [0.9, "Now take it all away."]];
-
-      const values = [
-        ["Your mail.", "Gmail and Outlook, in one window."],
-        ["On your machine.", "Not on our servers. We don't have any."],
-        ["Instant.", "It's already on your disk."],
-        ["Nothing to sell.", "No ads, no plans, no upsell."],
-        ["Nobody watching.", "No telemetry. No outside eyes."],
-        ["Yours to change.", "Open source. Ask your agent."],
-        ["Today.", ""],
-      ];
-      $("segs").innerHTML = values.map(() => "<i></i>").join("");
-      let shown = -1;
-
-      const fit = () => {
-        stage.style.scale = Math.min((innerWidth - 24) / 1200, (innerHeight * 0.7) / 740, 1);
-      };
-
-      const progress = (el) => {
-        const r = el.getBoundingClientRect();
-        return Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
-      };
-
-      const frame = () => {
-        const p = progress(noise);
-        let n = 0;
-        for (const el of junk) {
-          const on = p >= Number(el.dataset.at);
-          el.classList.toggle("on", on);
-          if (on) n++;
-        }
-        const fallen = p >= 0.86;
-        const q = Math.min(p, 0.86);
-        stage.classList.toggle("fall", fallen);
-        $("list").style.translate = !fallen && p >= 0.06 ? "0 65px" : "";
-        $("strike").style.scale = `${Math.min(1, Math.max(0, (p - 0.82) / 0.035))} 1`;
-        $("count").textContent = fallen ? 0 : n;
-        $("eyes").textContent = fallen ? 0 : watchers.filter((w) => w.classList.contains("on")).length * 37;
-        $("events").textContent = Math.floor(214 + Math.max(0, q - 0.4) * 104000).toLocaleString("en-GB");
-        $("unread").textContent = Math.floor(3 * Math.exp(q * 8.4)).toLocaleString("en-GB");
-        $("promo").textContent = (p >= 0.35 ? Math.floor(12 + (q - 0.35) * 9000) : 12).toLocaleString("en-GB");
-        $("promo").classList.toggle("hot", p >= 0.35);
-        const line = lines.filter(([at]) => p >= at).at(-1)[1];
-        if ($("say").textContent !== line) $("say").textContent = line;
-        const shake = !fallen && p > 0.6 && !calm.matches ? (p - 0.6) * 18 : 0;
-        stage.style.translate = shake ? `${Math.sin(p * 900) * shake}px ${Math.cos(p * 700) * shake}px` : "";
-
-        const v = Math.min(values.length - 1, Math.floor(progress($("values")) * values.length));
-        if (v !== shown) {
-          shown = v;
-          $("big").textContent = values[v][0];
-          $("sub").textContent = values[v][1];
-          $("big").classList.toggle("hot", v === values.length - 1);
-          $("big").classList.remove("now");
-          void $("big").offsetWidth;
-          $("big").classList.add("now");
-          [...$("segs").children].forEach((s, i) => s.classList.toggle("on", i <= v));
-        }
-      };
-
-      addEventListener("scroll", () => requestAnimationFrame(frame), { passive: true });
-      addEventListener("resize", () => {
-        fit();
-        frame();
-      });
-      fit();
-      frame();
 
       const io = new IntersectionObserver(
         (seen) => {
