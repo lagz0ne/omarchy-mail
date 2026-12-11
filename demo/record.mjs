@@ -174,6 +174,43 @@ const scenes = {
     }
     await other.close();
   },
+  rhythm: async (page, s) => {
+    await page.goto(`${base}/box/all`);
+    await page.waitForSelector(".rows li");
+    await click(page, s, row(page, "Skyway Air"), 300);
+    await page.mouse.move(1700, 1000);
+    await pause(page, 900);
+
+    const other = await page.context().newPage();
+    await other.goto(`${base}/settings/appearance/theme`);
+    await other.waitForSelector('[data-ui="gallery"] [data-ui="choose"]');
+    await page.bringToFront();
+    s.ready();
+    await pause(page, 600);
+
+    const tiles = other.locator('[data-ui="gallery"] [data-ui="choose"]');
+    const names = [
+      "Catppuccin Latte",
+      "Tokyo Night",
+      "Gruvbox",
+      "Rose Pine",
+      "Nord",
+      "Flexoki Light",
+      "Kanagawa",
+      "Everforest",
+      "Swiss Light",
+      "Matte Black",
+      "Follow desktop",
+    ];
+    for (const name of names) {
+      await tiles
+        .filter({ hasText: new RegExp(`^${name}$`) })
+        .first()
+        .click();
+      await pause(page, 750);
+    }
+    await other.close();
+  },
   settings: async (page, s) => {
     await page.goto(`${base}/settings/appearance/theme`);
     await page.waitForSelector('[data-ui="gallery"] [data-ui="choose"]');

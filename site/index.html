@@ -6,12 +6,12 @@
     <title>Mail: what if mail was just mail?</title>
     <meta
       name="description"
-      content="A mail client with nothing in it but your mail. No ads, no upsells, no spinners, nobody watching. Open source: change anything, today."
+      content="A mail client with nothing in it but your mail. No ads, no upsells, no telemetry, nobody watching. Open source: change anything, today."
     />
     <meta property="og:title" content="What if mail was just mail?" />
     <meta
       property="og:description"
-      content="Your mail. Nothing else. No ads, no upsells, no spinners, nobody watching."
+      content="Your mail. Nothing else. No ads, no upsells, no telemetry, nobody watching."
     />
     <meta property="og:image" content="https://lagz0ne.github.io/omarchy-mail/media/poster.webp" />
     <meta property="og:type" content="website" />
@@ -19,49 +19,49 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&family=Schibsted+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
     <style>
-      /* VOICE the film, told by scrolling: a quiet question, the noise, the strike, what's left
-         IDEA one inbox that fills with everything free mail adds, then an orange line takes it all away
-         COLOUR night #0c0d0f, light ink, one orange; the free-mail stage is the only light thing on the page
-         TYPE Geist 500 display, Geist text, Geist Mono for labels */
-      :root{--night:#0c0d0f;--ink:#eceef0;--mut:#8c939b;--faint:#24272c;--or:#ff4f00;--pan:#15171a}
+      :root{--night:#0c0d0f;--ink:#eceef0;--mut:#8c939b;--faint:#24272c;--or:#ff4f00;--pan:#15171a;--serif:Newsreader,Georgia,serif;--sans:"Schibsted Grotesk",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
       *{box-sizing:border-box;min-width:0}
       html{background:var(--night)}
-      body{margin:0;background:var(--night);color:var(--ink);font:17px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+      body{margin:0;background:var(--night);color:var(--ink);font:17px/1.55 var(--sans);overflow-x:clip}
+      body::after{content:"";position:fixed;inset:-50%;z-index:30;pointer-events:none;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1s steps(6) infinite}
+      @keyframes grain{0%{translate:0 0}20%{translate:-3% 2%}40%{translate:2% -4%}60%{translate:-4% -1%}80%{translate:3% 3%}100%{translate:0 0}}
       a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--or)}
       a:focus-visible,button:focus-visible{outline:2px solid var(--or);outline-offset:3px}
-      .k{font:500 13px "Geist Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--or);margin:0 0 16px}
-      .wrap{max-width:1100px;margin:0 auto;padding:0 max(5vw,20px)}
-      code{font:14px "Geist Mono",ui-monospace,monospace}
+      .wrap{max-width:1140px;margin:0 auto;padding:0 max(5vw,20px)}
+      code{font:14px var(--mono)}
+      em{font-style:italic}
+      .d{font-family:var(--serif);font-weight:400;letter-spacing:-.02em;line-height:1.02}
+      .d i{font-style:italic;color:var(--or)}
 
       .top{position:fixed;inset:0 0 auto;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:16px max(4vw,18px);font-size:15px;mix-blend-mode:difference;color:#fff}
       .top a{text-decoration:none}
-      .mark{display:flex;align-items:center;gap:10px;font-weight:700}
+      .mark{display:flex;align-items:center;gap:10px;font-weight:600}
       .mark img{width:24px;height:24px}
 
-      .hero{min-height:100svh;display:grid;place-items:center;position:relative}
-      .q{font-weight:500;font-size:clamp(56px,11vw,168px);line-height:1.02;letter-spacing:-.045em;margin:0}
-      .q span{display:inline-block;opacity:0;translate:0 26px;filter:blur(10px);animation:in .8s cubic-bezier(.2,.7,.2,1) forwards}
-      .q .w1{animation-delay:.3s}.q .w2{animation-delay:1.3s}.q .w3{animation-delay:2.9s}.q .w4{animation-delay:4.3s;color:var(--or)}
+      .hero{min-height:100svh;display:grid;place-items:center;position:relative;background:radial-gradient(ellipse at 50% 55%,#16181c 0%,var(--night) 70%)}
+      .q{font-size:clamp(60px,12vw,180px);margin:0}
+      .q span{display:inline-block;opacity:0;translate:0 26px;filter:blur(10px);animation:in .9s cubic-bezier(.2,.7,.2,1) forwards}
+      .q .w1{animation-delay:.3s}.q .w2{animation-delay:1.3s}.q .w3{animation-delay:2.9s}.q .w4{animation-delay:4.3s}
       @keyframes in{to{opacity:1;translate:0 0;filter:none}}
-      .cue{position:absolute;bottom:34px;left:50%;translate:-50% 0;font:13px "Geist Mono",monospace;letter-spacing:.14em;color:var(--mut);opacity:0;animation:in .8s 5.6s forwards;text-transform:uppercase;display:flex;flex-direction:column;align-items:center;gap:10px}
+      .cue{position:absolute;bottom:34px;left:50%;translate:-50% 0;font-size:14px;color:var(--mut);opacity:0;animation:in .8s 5.6s forwards;display:flex;flex-direction:column;align-items:center;gap:10px}
       .cue i{width:1px;height:42px;background:linear-gradient(var(--mut),transparent)}
 
       .film{padding:0 max(4vw,16px) clamp(80px,10vw,140px)}
-      .film .frame{max-width:1280px;margin:0 auto;border-radius:16px;overflow:hidden;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.07),0 50px 140px rgba(0,0,0,.7)}
+      .film .frame{max-width:1280px;margin:0 auto;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.07),0 50px 140px rgba(0,0,0,.7)}
       .film video{display:block;width:100%;height:auto}
-      .film .cap{max-width:1280px;margin:14px auto 0;display:flex;justify-content:space-between;gap:16px;font-size:14px;color:var(--mut)}
+      .film .cap{max-width:1280px;margin:14px auto 0;display:flex;justify-content:space-between;gap:16px;font-size:15px;color:var(--mut)}
 
-      .noise{height:520vh;position:relative}
-      .noise .pin{position:sticky;top:0;height:100svh;overflow:hidden;display:grid;place-items:center}
-      .stage{width:1200px;height:740px;position:absolute;left:calc(50% - 600px);top:calc(50% - 370px);transform-origin:center;border-radius:18px;overflow:hidden;background:#f3f4f6;transition:background .7s ease .25s}
+      .noise{height:560vh;position:relative}
+      .noise .pin{position:sticky;top:0;height:100svh;overflow:hidden}
+      .stage{width:1200px;height:740px;position:absolute;left:calc(50% - 600px);top:calc(50% - 370px);border-radius:16px;overflow:hidden;background:#f3f4f6;font-family:var(--sans);transition:background .7s ease .25s}
       .noise .say{position:absolute;left:0;right:0;top:clamp(56px,8vh,100px);text-align:center;z-index:5;pointer-events:none}
-      .noise .say h2{font-weight:500;font-size:clamp(28px,3.6vw,48px);letter-spacing:-.03em;line-height:1.05;margin:0;min-height:1.1em}
-      .meter{position:absolute;left:0;right:0;bottom:clamp(20px,4vh,44px);text-align:center;font:500 14px "Geist Mono",monospace;letter-spacing:.06em;color:var(--mut);z-index:5}
-      .meter b{color:var(--or);font-weight:500;display:inline-block;min-width:3ch;text-align:left}
+      .noise .say h2{font-size:clamp(30px,3.8vw,52px);margin:0;min-height:1.1em}
+      .meter{position:absolute;left:0;right:0;bottom:clamp(20px,4vh,44px);text-align:center;font-size:15px;color:var(--mut);z-index:5}
+      .meter b{color:var(--or);font:500 15px var(--mono);display:inline-block;min-width:3ch;text-align:left}
 
       .st-head{position:absolute;left:0;top:0;right:0;height:60px;background:#fff;border-bottom:1px solid #e2e4e8;display:flex;align-items:center;gap:22px;padding:0 26px}
       .st-head .lg{width:28px;height:28px;border-radius:8px;background:#d5d8de}
@@ -71,11 +71,11 @@
       .st-nav .cp{height:44px;border-radius:14px;background:#dfe6ff;display:flex;align-items:center;padding:0 16px;font-weight:600;margin-bottom:10px}
       .st-nav div{display:flex;justify-content:space-between;padding:7px 14px;border-radius:16px}
       .st-nav div.on{background:#e8eaef;font-weight:600}
-      .st-nav b{font:600 13px "Geist Mono",monospace;color:#6b7079}
+      .st-nav b{font:500 13px var(--mono);color:#6b7079}
       .st-nav b.hot{color:#e5484d}
       .st-list{position:absolute;left:230px;top:84px;width:640px;transition:translate .8s cubic-bezier(.3,.7,.2,1) .2s}
       .row{height:58px;margin-bottom:7px;border-radius:9px;background:#fff;display:flex;align-items:center;gap:14px;padding:0 18px;font-size:15px;color:#1b1d21;transition:background .6s ease .3s,color .6s ease .3s}
-      .row b{width:130px;flex:none}
+      .row b{width:130px;flex:none;font-weight:600}
       .row span{white-space:nowrap}
       .row em{font-style:normal;color:#6b7079;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .6s ease .3s}
       .st-read{position:absolute;left:888px;top:84px;width:290px;height:630px;border-radius:12px;background:#fff;padding:26px;display:flex;flex-direction:column;gap:13px}
@@ -88,7 +88,7 @@
       .from-left{translate:-200px 0;scale:1}.from-left.on{translate:0 0}
       .from-down{translate:0 40px}.from-down.on{translate:0 0}
       .ad{left:230px;top:84px;width:640px;height:58px;border-radius:9px;background:#fffbea;display:flex;align-items:center;gap:12px;padding:0 18px;font-size:15px;color:#1b1d21;scale:1}
-      .ad .pill{font:600 12px "Geist Mono",monospace;background:#f5c518;border-radius:4px;padding:1px 7px}
+      .ad .pill{font:500 12px var(--mono);background:#f5c518;border-radius:4px;padding:1px 7px}
       .ad .dot{margin-left:auto;width:10px;height:10px;border-radius:5px;background:#2f5cff}
       .prem{left:210px;top:60px;right:0;height:50px;background:#2f5cff;color:#fff;display:flex;align-items:center;gap:14px;padding:0 24px;font-size:16px}
       .prem span{opacity:.8}.prem u{margin-left:auto;text-decoration:none;background:#fff;color:#2f5cff;border-radius:16px;padding:4px 14px;font-weight:700}
@@ -102,17 +102,22 @@
       .toast b{margin-left:auto;color:#8fb0ff}
       .pix{left:470px;top:150px;display:flex;align-items:center;gap:10px}
       .pix i{width:11px;height:11px;background:#e5484d;box-shadow:0 0 0 7px #e5484d33}
-      .pix span{background:#1b1d21;color:#fff;border-radius:8px;padding:9px 12px;font:13px "Geist Mono",monospace}
+      .pix span{background:#1b1d21;color:#fff;border-radius:8px;padding:9px 12px;font:13px var(--mono)}
       .ai{left:820px;top:60px;width:380px;height:680px;background:#f7f4ff;border-left:1px solid #ddd5ff;padding:24px;font-size:15px;color:#1b1d21;display:flex;flex-direction:column;gap:14px;scale:1}
       .ai p{margin:0;background:#fff;border:1px solid #e6e0ff;border-radius:12px;padding:14px}
       .ai small{margin-top:auto;color:#6b7079}
       .modal{left:330px;top:170px;width:540px;background:#fff;border-radius:16px;padding:30px;box-shadow:0 40px 100px rgba(0,0,0,.35);color:#1b1d21;font-size:17px}
       .modal h4{font-size:25px;margin:0 0 14px}
       .modal div{display:flex;gap:12px;align-items:center;padding:6px 0}
-      .modal div i{width:28px;height:28px;border-radius:14px;background:#eceef2;display:grid;place-items:center;font:normal 13px "Geist Mono",monospace}
+      .modal div i{width:28px;height:28px;border-radius:14px;background:#eceef2;display:grid;place-items:center;font:normal 13px var(--mono)}
       .new{left:600px;top:74px;width:330px;background:#7c3aed;color:#fff;border-radius:14px;padding:13px 16px;font-size:15px;box-shadow:0 14px 30px rgba(0,0,0,.25)}
+      .tele{left:850px;top:600px;width:330px;background:#111316;color:#fff;border-radius:14px;padding:14px 16px;font-size:15px;display:flex;gap:14px;align-items:center;box-shadow:0 14px 30px rgba(0,0,0,.3);z-index:3}
+      .tele small{display:block;color:#9aa1a8;font:13px var(--mono);margin-top:3px}
+      .eye{display:block;border-radius:50%;background:#fff;border:3px solid #111316;position:relative;overflow:hidden;box-shadow:0 10px 26px rgba(0,0,0,.3)}
+      .eye::after{content:"";position:absolute;width:36%;aspect-ratio:1;border-radius:50%;background:#111316;left:calc(32% + var(--lx,0) * 14%);top:calc(20% + var(--ly,0) * 10%)}
+      .junk.eye{position:absolute}
       .chip{border-radius:10px;padding:11px 16px;font-weight:700;white-space:nowrap;box-shadow:0 12px 30px rgba(0,0,0,.25);border:1px solid rgba(0,0,0,.08);rotate:var(--r)}
-      .strike{position:absolute;left:0;top:50%;height:7px;width:100%;background:var(--or);box-shadow:0 0 36px var(--or);z-index:4;transform-origin:left;scale:0 1;transition:opacity .4s}
+      .strike{position:absolute;left:0;top:50%;height:7px;width:100%;background:var(--or);z-index:4;transform-origin:left;scale:0 1;transition:opacity .4s}
 
       .stage.fall .junk,.stage.fall .st-head,.stage.fall .st-nav,.stage.fall .st-read{translate:var(--dx) 900px;rotate:var(--rot);opacity:0;transition:translate .9s cubic-bezier(.55,0,.9,.5) var(--d),rotate .9s ease-in var(--d),opacity .3s ease .6s}
       .stage.fall{background:var(--night)}
@@ -123,52 +128,64 @@
 
       .values{height:460vh;position:relative}
       .values .pin{position:sticky;top:0;height:100svh;display:flex;flex-direction:column;justify-content:center;padding:0 max(8vw,20px)}
-      .values .big{font-weight:500;font-size:clamp(52px,10vw,150px);letter-spacing:-.045em;line-height:1}
+      .values .big{font-size:clamp(56px,11vw,170px)}
+      .values .big.hot{color:var(--or);font-style:italic}
       .values .sub{font-size:clamp(19px,2.4vw,32px);color:var(--mut);margin-top:22px;min-height:1.4em}
-      .values .hot{color:var(--or)}
       .values .now{animation:rise .25s ease-out}
       @keyframes rise{from{opacity:0;translate:0 16px}}
       .segs{position:absolute;left:max(8vw,20px);right:max(8vw,20px);bottom:clamp(40px,10vh,100px);display:flex;gap:8px}
-      .segs i{flex:1;height:4px;border-radius:2px;background:var(--faint);transition:background .2s}
+      .segs i{flex:1;height:3px;border-radius:2px;background:var(--faint);transition:background .2s}
       .segs i.on{background:var(--or)}
-      .values .k{position:absolute;top:clamp(80px,12vh,120px);left:max(8vw,20px)}
 
       .logo{min-height:100svh;display:grid;place-items:center;text-align:center}
       .logo img{width:clamp(140px,18vw,220px);margin:0 auto 26px;display:block}
-      .logo h2{font-weight:500;font-size:clamp(64px,9vw,120px);letter-spacing:-.04em;line-height:1;margin:0}
-      .logo p{font-size:clamp(20px,2.4vw,30px);color:var(--mut);margin:14px 0 0}
-      .logo p b{color:var(--or);font-weight:500}
+      .logo h2{font:600 clamp(64px,9vw,120px)/1 var(--sans);letter-spacing:-.035em;margin:0}
+      .logo p{font-size:clamp(24px,2.8vw,38px);color:var(--mut);margin:14px 0 0}
       .reveal{opacity:0;translate:0 30px;transition:opacity .9s ease,translate .9s cubic-bezier(.2,.7,.2,1)}
       .reveal.seen{opacity:1;translate:0 0}
 
-      .yours{padding:clamp(40px,8vw,120px) 0}
-      .pair{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:clamp(24px,4vw,64px);align-items:center;margin-bottom:clamp(64px,9vw,130px)}
-      .pair h2{font-weight:500;font-size:clamp(34px,4.4vw,58px);letter-spacing:-.035em;line-height:1.02;margin:0 0 14px}
-      .pair p{color:var(--mut);margin:0;max-width:40ch}
-      .win{border-radius:14px;overflow:hidden;background:#101315;box-shadow:0 0 0 1px rgba(255,255,255,.07),0 40px 120px rgba(0,0,0,.6);position:relative}
-      .win img{display:block;width:100%;height:auto}
-      .flip img+img{position:absolute;inset:0;animation:flip 6s ease-in-out infinite}
-      @keyframes flip{0%,40%{opacity:0}50%,90%{opacity:1}100%{opacity:0}}
-      @media(max-width:820px){.pair{grid-template-columns:1fr}}
-      .agent{border-top:1px solid var(--faint);padding-top:clamp(48px,7vw,90px)}
-      .agent h2{font-weight:500;font-size:clamp(40px,6vw,84px);letter-spacing:-.04em;line-height:1;margin:0 0 22px}
-      .agent h2 b{color:var(--or);font-weight:500}
-      .term{background:#000;border-radius:12px;padding:20px 22px;font:15px/1.75 "Geist Mono",monospace;color:#d9dde1;box-shadow:0 0 0 1px rgba(255,255,255,.07);overflow-x:auto;max-width:860px}
+      .show{padding:clamp(40px,6vw,90px) 0 clamp(60px,8vw,120px);perspective:2200px}
+      .shot{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,64px);align-items:center;margin-bottom:clamp(70px,10vw,150px)}
+      .shot:nth-child(even){grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+      .shot:nth-child(even) .say{order:2}
+      .shot h2{font-size:clamp(32px,3.6vw,52px);margin:0 0 14px}
+      .shot p{color:var(--mut);margin:0;max-width:36ch}
+      .win{border-radius:14px;overflow:hidden;background:#101315;box-shadow:0 0 0 1px rgba(255,255,255,.07),0 50px 140px rgba(0,0,0,.7);transform:rotateY(-11deg) rotateX(5deg);transition:transform 1.4s cubic-bezier(.2,.7,.2,1)}
+      .shot:nth-child(even) .win{transform:rotateY(11deg) rotateX(5deg)}
+      .shot.seen .win{transform:rotateY(-4deg) rotateX(2deg)}
+      .shot.seen:nth-child(even) .win{transform:rotateY(4deg) rotateX(2deg)}
+      .win video{display:block;width:100%;height:auto}
+      @media(max-width:820px){.shot,.shot:nth-child(even){grid-template-columns:1fr}.shot:nth-child(even) .say{order:0}}
+
+      .more{min-height:80svh;display:grid;place-items:center;text-align:center;border-top:1px solid var(--faint)}
+      .more h2{font-size:clamp(56px,10vw,150px);margin:0;font-style:italic}
+      .claude{padding:0 0 clamp(80px,10vw,140px)}
+      .claude h2{font-size:clamp(36px,4.6vw,64px);margin:0 0 26px}
+      .claude h2 span{color:var(--mut)}
+      .term{background:#060708;border-radius:14px;padding:26px 30px;font:16px/1.7 var(--mono);color:#d6dadf;box-shadow:0 0 0 1px rgba(255,255,255,.07),0 50px 140px rgba(0,0,0,.7);overflow-x:auto}
       .term p{margin:0;white-space:pre-wrap}
-      .term .sh::before{content:"$ ";color:#5d646b}
-      .term .ask{color:#fff}.term .ask::before{content:"> ";color:var(--or)}
-      .term .c{color:#5d646b}.term .ok{color:#7fbf7a}
+      .term .ask::before{content:"> ";color:var(--or)}
+      .term .tool{color:#7c838b}.term .tool::before{content:"● ";color:#7fbf7a}
+      .term .h{color:var(--or);font-weight:500;margin-top:12px}
+      .add{margin-top:22px;color:var(--mut);font-size:16px}
+      .add code{background:var(--pan);border:1px solid var(--faint);border-radius:6px;padding:3px 8px;overflow-wrap:anywhere;color:var(--ink)}
+      .agent{border-top:1px solid var(--faint);padding:clamp(70px,9vw,130px) 0}
+      .agent h2{font-size:clamp(44px,6.4vw,92px);margin:0 0 26px}
+      .agent .term{max-width:880px}
+      .agent .term .sh::before{content:"$ ";color:#5d646b}
+      .agent .term .c{color:#5d646b}.agent .term .ok{color:#7fbf7a}
 
       .get{padding:clamp(80px,10vw,140px) 0;border-top:1px solid var(--faint)}
-      .get h2{font-weight:500;font-size:clamp(40px,6vw,84px);letter-spacing:-.04em;line-height:1;margin:0 0 18px}
+      .get h2{font-size:clamp(44px,6.4vw,92px);margin:0 0 18px}
       .get .lead{color:var(--mut);max-width:56ch}
       .dl{list-style:none;padding:0;margin:30px 0 0}
       .dl li{display:grid;grid-template-columns:130px minmax(0,1fr);gap:16px;padding:15px 0;border-top:1px solid var(--faint);font-size:16px}
+      .dl b{font-weight:600}
       .dl code{background:var(--pan);border:1px solid var(--faint);border-radius:5px;padding:1px 6px;overflow-wrap:anywhere;font-size:13px}
       @media(max-width:560px){.dl li{grid-template-columns:1fr;gap:2px}}
       footer{padding:30px max(5vw,20px) 44px;font-size:14px;color:var(--mut);display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;border-top:1px solid var(--faint)}
 
-      @media(prefers-reduced-motion:reduce){.q span,.cue{animation:none;opacity:1;translate:none;filter:none}.junk,.row,.st-list,.stage{transition:none}.load i{animation:none}.flip img+img{animation:none}.reveal{opacity:1;translate:none;transition:none}}
+      @media(prefers-reduced-motion:reduce){body::after{animation:none}.q span,.cue{animation:none;opacity:1;translate:none;filter:none}.junk,.row,.st-list,.stage,.win{transition:none}.load i{animation:none}.reveal{opacity:1;translate:none;transition:none}}
     </style>
   </head>
   <body>
@@ -179,11 +196,11 @@
 
     <main>
       <section class="hero">
-        <h1 class="q" aria-label="What if mail was just mail?">
+        <h1 class="q d" aria-label="What if mail was just mail?">
           <span class="w1">What&nbsp;if</span> <span class="w2">mail</span><br /><span class="w3"
             >was&nbsp;just</span
           >
-          <span class="w4">mail?</span>
+          <span class="w4"><i>mail?</i></span>
         </h1>
         <div class="cue" aria-hidden="true">Scroll<i></i></div>
       </section>
@@ -196,11 +213,11 @@
             preload="metadata"
             poster="media/poster.webp"
             src="media/mail-film.mp4"
-            aria-label="The Mail film, 52 seconds"
+            aria-label="The Mail film, 71 seconds"
           ></video>
         </div>
         <div class="cap">
-          <span>The film. 52 seconds, sound on.</span
+          <span>The film, a minute and change. Sound on.</span
           ><a href="media/mail-film.mp4" download>Download</a>
         </div>
       </section>
@@ -208,10 +225,10 @@
       <section
         class="noise"
         id="noise"
-        aria-label="An ordinary free inbox fills up with ads, upsells, spinners, trackers and popups, until an orange line strikes them all away and only the mail is left."
+        aria-label="An ordinary free inbox fills up with ads, upsells, spinners, trackers, telemetry and popups, until an orange line strikes them all away and only the mail is left."
       >
         <div class="pin">
-          <div class="say"><h2 id="say">This is your mail.</h2></div>
+          <div class="say"><h2 class="d" id="say">This is your mail.</h2></div>
           <div class="stage" id="stage" aria-hidden="true">
             <div class="st-head">
               <i class="lg"></i>
@@ -266,37 +283,46 @@
             <div class="junk load" data-at=".18">
               <i></i><b>Loading…</b><small>12 lines of text, 38 MB of page</small>
             </div>
-            <div class="junk toast from-down" data-at=".22">
+            <div class="junk toast from-down" data-at=".21">
               We've updated our privacy policy. Again.<b>Got it</b>
             </div>
-            <div class="junk pix" data-at=".26">
+            <div class="junk pix" data-at=".24">
               <i></i><span>1×1 pixel: told the sender you opened this at 07:14</span>
             </div>
-            <div class="junk ai from-right" data-at=".3">
-              <b>✦ Assistant</b>
+            <div class="junk ai from-right" data-at=".28">
+              <b>Assistant</b>
               <p>Shall I summarise this one-line mail?</p>
               <small>This panel can't be closed.</small>
             </div>
-            <div class="junk modal" data-at=".35">
+            <div class="junk modal" data-at=".32">
               <h4>Before you unsubscribe…</h4>
               <div><i>1</i>Log in</div>
               <div><i>2</i>Confirm it's you</div>
               <div><i>3</i>Tell us why</div>
               <div><i>4</i>Allow 10 working days</div>
             </div>
-            <div class="junk new from-up" data-at=".39">
-              <b>✨ What's new!</b> We moved every button. You'll love it.
+            <div class="junk new from-up" data-at=".36">
+              <b>What's new!</b> We moved every button. You'll love it.
+            </div>
+            <div class="junk tele from-right" data-at=".4">
+              <span class="eye" style="width:40px;height:25px;--lx:-1"></span>
+              <div>
+                <b>Sharing usage data</b
+                ><small><span id="events">214</span> events · 37 partners</small>
+              </div>
             </div>
             <div class="strike" id="strike"></div>
           </div>
-          <div class="meter">between you and your mail: <b id="count">0</b></div>
+          <div class="meter">
+            between you and your mail: <b id="count">0</b> &nbsp;·&nbsp; watching you:
+            <b id="eyes">0</b>
+          </div>
         </div>
       </section>
 
       <section class="values" id="values" aria-label="What's left">
         <div class="pin">
-          <p class="k">What's left</p>
-          <div class="big" id="big">Your mail.</div>
+          <div class="big d" id="big">Your mail.</div>
           <div class="sub" id="sub">Gmail and Outlook, in one window.</div>
           <div class="segs" id="segs"></div>
         </div>
@@ -306,83 +332,180 @@
         <div class="reveal">
           <img src="media/icon.svg" alt="" />
           <h2>Mail</h2>
-          <p>Your mail. <b>Nothing else.</b></p>
+          <p class="d">Your mail. <i>Nothing else.</i></p>
         </div>
       </section>
 
-      <section class="yours">
+      <section class="show">
         <div class="wrap">
-          <div class="pair reveal">
-            <div>
-              <p class="k">Themes</p>
-              <h2>Make it look like yours.</h2>
+          <div class="shot reveal">
+            <div class="say">
+              <h2 class="d">Gone the moment you press E.</h2>
               <p>
-                On Omarchy it wears your desktop theme and changes the moment you do. Or give it one
-                of its own.
-              </p>
-            </div>
-            <div class="win flip">
-              <img
-                src="media/latte.webp"
-                alt="Mail in a light theme"
-                width="1200"
-                height="675"
-                loading="lazy"
-              /><img
-                src="media/everforest.webp"
-                alt="Mail in a dark green theme"
-                width="1200"
-                height="675"
-                loading="lazy"
-              />
-            </div>
-          </div>
-          <div class="pair reveal">
-            <div>
-              <p class="k">Automations</p>
-              <h2>Make it work like yours.</h2>
-              <p>
-                Codes copied by themselves, sign-in links opened in the right browser, links sent
-                where you want them. One line each.
+                Archive, delete, move, star. It acts first and tells the server after, so nothing
+                waits on the network.
               </p>
             </div>
             <div class="win">
-              <img
-                src="media/rule.webp"
-                alt="A rule: copy codes from cloudbox.app"
-                width="900"
-                height="150"
-                loading="lazy"
-              />
+              <video
+                src="media/archive.mp4"
+                autoplay
+                muted
+                loop
+                playsinline
+                aria-label="Mails archived one after another"
+              ></video>
             </div>
           </div>
-          <div class="agent reveal">
-            <p class="k">Everything else</p>
-            <h2>Want it different?<br /><b>Have it today.</b></h2>
-            <div
-              class="term"
-              role="img"
-              aria-label="Clone the repo, ask a coding agent for a change, the check passes, install."
-            >
-              <p class="sh">
-                git clone https://github.com/lagz0ne/omarchy-mail && cd omarchy-mail && claude
+          <div class="shot reveal">
+            <div class="say">
+              <h2 class="d">Sign-in codes, found and copied.</h2>
+              <p>The code sits above the mail. One click, or none for senders you trust.</p>
+            </div>
+            <div class="win">
+              <video
+                src="media/code.mp4"
+                autoplay
+                muted
+                loop
+                playsinline
+                aria-label="A sign-in code copied from a chip"
+              ></video>
+            </div>
+          </div>
+          <div class="shot reveal">
+            <div class="say">
+              <h2 class="d">Invites, answered where they land.</h2>
+              <p>
+                When, where, who's coming, the call link. Yes, maybe or no, and the organiser knows.
               </p>
-              <p class="ask">mail from my bank skips the inbox and goes to Bills</p>
-              <p class="c">… reads AGENTS.md, makes the change, writes the test</p>
-              <p class="ok">tinker check: OK</p>
-              <p class="sh">./scripts/install.sh</p>
             </div>
-            <p style="color:var(--mut);margin-top:20px">
-              No roadmap. No upvotes. No "we've passed this on to the team". You are the team.
-            </p>
+            <div class="win">
+              <video
+                src="media/invite.mp4"
+                autoplay
+                muted
+                loop
+                playsinline
+                aria-label="A meeting invite answered yes"
+              ></video>
+            </div>
           </div>
+          <div class="shot reveal">
+            <div class="say">
+              <h2 class="d">Both calendars, one day.</h2>
+              <p>Google and Outlook in one agenda. Only what needs you is marked.</p>
+            </div>
+            <div class="win">
+              <video
+                src="media/calendar.mp4"
+                autoplay
+                muted
+                loop
+                playsinline
+                aria-label="The combined calendar"
+              ></video>
+            </div>
+          </div>
+          <div class="shot reveal">
+            <div class="say">
+              <h2 class="d">Make it look like yours.</h2>
+              <p>
+                On Omarchy it wears your desktop theme and changes when you do. Or pick one of its
+                own.
+              </p>
+            </div>
+            <div class="win">
+              <video
+                src="media/themes.mp4"
+                autoplay
+                muted
+                loop
+                playsinline
+                aria-label="The app switching through eleven themes"
+              ></video>
+            </div>
+          </div>
+          <div class="shot reveal">
+            <div class="say">
+              <h2 class="d">Make it work like yours.</h2>
+              <p>
+                Codes copied by themselves, sign-in links opened in the right browser. One line
+                each.
+              </p>
+            </div>
+            <div class="win">
+              <video
+                src="media/rule.mp4"
+                autoplay
+                muted
+                loop
+                playsinline
+                aria-label="A rule added: copy codes from cloudbox.app"
+              ></video>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="agent">
+        <div class="wrap reveal">
+          <h2 class="d">Want it different?<br /><i>Have it today.</i></h2>
+          <div
+            class="term"
+            role="img"
+            aria-label="Clone the repo, ask a coding agent for a change, the check passes, install."
+          >
+            <p class="sh">
+              git clone https://github.com/lagz0ne/omarchy-mail && cd omarchy-mail && claude
+            </p>
+            <p class="ask">mail from my bank skips the inbox and goes to Bills</p>
+            <p class="c">… reads AGENTS.md, makes the change, writes the test</p>
+            <p class="ok">tinker check: OK</p>
+            <p class="sh">./scripts/install.sh</p>
+          </div>
+          <p style="color:var(--mut);margin-top:20px">
+            No roadmap. No upvotes. No "we've passed this on to the team". You are the team.
+          </p>
+        </div>
+      </section>
+
+      <section class="more">
+        <h2 class="d reveal">One more thing.</h2>
+      </section>
+
+      <section class="claude">
+        <div class="wrap reveal">
+          <h2 class="d">Your mail talks to Claude. <span>On your machine.</span></h2>
+          <div
+            class="term"
+            role="img"
+            aria-label="Claude Code reads the day's mail and calendar through Mail and lists what needs attention."
+          >
+            <p class="ask">What needs my attention today? Keep it short.</p>
+            <br />
+            <p class="tool">mail · overview since 24h</p>
+            <p class="tool">mail · calendar today</p>
+            <p class="tool">mail · list_mail unread, since 24h</p>
+            <p class="tool">mail · read_mail 3 mails</p>
+            <p class="h">Today</p>
+            <p>09:30 Studio standup · 14:00 Design crit · 16:30 1:1 with Priya</p>
+            <p class="h">Needs you</p>
+            <p>1. Marco's homepage assets: review today, dev gets them tomorrow.</p>
+            <p>2. Q1 roadmap review, tomorrow 10:00. You haven't answered Priya.</p>
+            <p>3. Log your time off in the HR portal by Friday.</p>
+            <p>4. Climbing with Jess on Saturday: she's waiting on you.</p>
+          </div>
+          <p class="add">
+            It answers only on 127.0.0.1, and reading never marks anything read. To add it:
+            <code>claude mcp add --transport http mail http://127.0.0.1:6245/mcp</code>
+          </p>
         </div>
       </section>
 
       <section class="get" id="get">
         <div class="wrap">
-          <p class="k">Get it</p>
-          <h2>Free. Not "free".</h2>
+          <h2 class="d">Free. Not <i>"free".</i></h2>
           <p class="lead">
             No account with us, because there is no us. Sign in to Gmail or Outlook in your own
             browser; your mail stays on your computer.
@@ -424,7 +547,7 @@
     </main>
 
     <footer>
-      <span>Mail · this page has no cookies either</span>
+      <span>Mail. This page has no cookies and no analytics either.</span>
       <a href="https://github.com/lagz0ne/omarchy-mail">github.com/lagz0ne/omarchy-mail</a>
     </footer>
 
@@ -432,6 +555,7 @@
       const stage = document.getElementById("stage");
       const noise = document.getElementById("noise");
       const calm = matchMedia("(prefers-reduced-motion: reduce)");
+      const $ = (id) => document.getElementById(id);
       const chips = [
         ["Rate us ★★★★★", "#2f5cff"], ["Turn on notifications?", ""], ["Your trial ends soon", "#e5484d"],
         ["Cookie preferences", ""], ["Sponsored", "#f5c518"], ["Upgrade", "#2f5cff"], ["We miss you!", "#e5484d"],
@@ -441,18 +565,26 @@
       ];
       let seed = 7;
       const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      for (let i = 0; i < 44; i++) {
-        const [text, bg] = chips[i % chips.length];
+      for (let i = 0; i < 48; i++) {
         const el = document.createElement("div");
-        el.className = "junk chip";
-        el.textContent = text;
-        el.dataset.at = (0.44 + 0.36 * (1 - Math.pow(1 - i / 44, 1.8))).toFixed(3);
+        el.dataset.at = (0.44 + 0.36 * (1 - Math.pow(1 - i / 48, 1.8))).toFixed(3);
         el.style.left = `${20 + rnd() * 960}px`;
         el.style.top = `${70 + rnd() * 620}px`;
-        el.style.fontSize = `${15 + rnd() * 8}px`;
-        el.style.setProperty("--r", `${(rnd() - 0.5) * 10}deg`);
-        el.style.background = bg || "#fff";
-        el.style.color = bg && bg !== "#f5c518" ? "#fff" : "#1b1d21";
+        if (i % 4 === 1) {
+          const w = 46 + rnd() * 44;
+          el.className = "junk eye watcher";
+          Object.assign(el.style, { width: `${w}px`, height: `${w * 0.62}px` });
+          el.style.setProperty("--lx", (rnd() * 2 - 1).toFixed(2));
+          el.style.setProperty("--ly", (rnd() * 2 - 1).toFixed(2));
+        } else {
+          const [text, bg] = chips[i % chips.length];
+          el.className = "junk chip";
+          el.textContent = text;
+          el.style.fontSize = `${15 + rnd() * 8}px`;
+          el.style.setProperty("--r", `${(rnd() - 0.5) * 10}deg`);
+          el.style.background = bg || "#fff";
+          el.style.color = bg && bg !== "#f5c518" ? "#fff" : "#1b1d21";
+        }
         stage.append(el);
       }
       stage.querySelectorAll(".junk,.st-head,.st-nav,.st-read").forEach((el, i) => {
@@ -461,15 +593,15 @@
         el.style.setProperty("--d", `${(i % 9) * 18}ms`);
       });
       const junk = [...stage.querySelectorAll(".junk")];
-      const $ = (id) => document.getElementById(id);
-      const lines = [[0, "This is your mail."], [0.08, "Then came the extras."], [0.44, "And more."], [0.7, "And more. And more."], [0.82, ""], [0.9, "Now take it all away."]];
+      const watchers = [...stage.querySelectorAll(".watcher,.tele")];
+      const lines = [[0, "This is your mail."], [0.08, "Then came the extras."], [0.4, "And someone watching."], [0.56, "And more. And more."], [0.82, ""], [0.9, "Now take it all away."]];
 
       const values = [
         ["Your mail.", "Gmail and Outlook, in one window."],
         ["On your machine.", "Not on our servers. We don't have any."],
         ["Instant.", "It's already on your disk."],
-        ["Nothing to sell.", "No ads. No plans. No upsell."],
-        ["Nobody watching.", "Trackers stay blocked."],
+        ["Nothing to sell.", "No ads, no plans, no upsell."],
+        ["Nobody watching.", "No telemetry. No outside eyes."],
         ["Yours to change.", "Open source. Ask your agent."],
         ["Today.", ""],
       ];
@@ -494,12 +626,15 @@
           if (on) n++;
         }
         const fallen = p >= 0.86;
+        const q = Math.min(p, 0.86);
         stage.classList.toggle("fall", fallen);
         $("list").style.translate = !fallen && p >= 0.06 ? "0 65px" : "";
         $("strike").style.scale = `${Math.min(1, Math.max(0, (p - 0.82) / 0.035))} 1`;
         $("count").textContent = fallen ? 0 : n;
-        $("unread").textContent = Math.floor(3 * Math.exp(Math.min(p, 0.86) * 8.4)).toLocaleString("en-GB");
-        $("promo").textContent = (p >= 0.35 ? Math.floor(12 + (Math.min(p, 0.86) - 0.35) * 9000) : 12).toLocaleString("en-GB");
+        $("eyes").textContent = fallen ? 0 : watchers.filter((w) => w.classList.contains("on")).length * 37;
+        $("events").textContent = Math.floor(214 + Math.max(0, q - 0.4) * 104000).toLocaleString("en-GB");
+        $("unread").textContent = Math.floor(3 * Math.exp(q * 8.4)).toLocaleString("en-GB");
+        $("promo").textContent = (p >= 0.35 ? Math.floor(12 + (q - 0.35) * 9000) : 12).toLocaleString("en-GB");
         $("promo").classList.toggle("hot", p >= 0.35);
         const line = lines.filter(([at]) => p >= at).at(-1)[1];
         if ($("say").textContent !== line) $("say").textContent = line;
