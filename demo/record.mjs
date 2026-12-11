@@ -21,6 +21,24 @@ const cursor = `
   });
 `;
 
+const english = `
+  addEventListener("DOMContentLoaded", () => {
+    const swap = [
+      ["Linh Trần", "Nora Field"],
+      ["Lịch họp tuần sau — chốt giờ nhé", "Next week's meeting, time set"],
+      [" Tiếng Việt hiển thị rõ ràng, dấu đầy đủ.", " See you Thursday."],
+    ];
+    const fix = () => {
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        for (const [from, to] of swap) if (n.data.includes(from)) n.data = n.data.replace(from, to);
+      }
+    };
+    fix();
+    new MutationObserver(fix).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+`;
+
 const pause = (page, ms) => page.waitForTimeout(ms);
 
 const glide = async (page, state, target, ms = 650) => {
@@ -156,6 +174,31 @@ const scenes = {
     }
     await other.close();
   },
+  settings: async (page, s) => {
+    await page.goto(`${base}/settings/appearance/theme`);
+    await page.waitForSelector('[data-ui="gallery"] [data-ui="choose"]');
+    s.ready();
+    await pause(page, 700);
+
+    const tiles = page.locator('[data-ui="gallery"] [data-ui="choose"]');
+    const tile = (name) => tiles.filter({ hasText: new RegExp(`^${name}$`) }).first();
+    for (const name of ["Catppuccin Latte", "Everforest", "Follow desktop"]) {
+      await click(page, s, tile(name), 520);
+      await pause(page, 1100);
+    }
+
+    await click(page, s, page.locator('[data-ui="tab"][data-key="routing"]'), 600);
+    await pause(page, 700);
+
+    await page.locator('[data-ui="kind"]').selectOption("code");
+    const who = page.locator('[data-ui="who"]');
+    await click(page, s, who, 500);
+    await who.pressSequentially("cloudbox.app", { delay: 55 });
+    await pause(page, 300);
+
+    await click(page, s, page.locator('[data-ui="add"]'), 600);
+    await pause(page, 1800);
+  },
 };
 
 mkdirSync(out, { recursive: true });
@@ -176,6 +219,7 @@ for (const [name, play] of Object.entries(scenes)) {
   });
 
   await context.addInitScript(cursor);
+  await context.addInitScript(english);
   const page = await context.newPage();
   const began = Date.now();
   const s = { x: 800, y: 450, ready: () => (marks[name] = (Date.now() - began) / 1000) };

@@ -10,7 +10,7 @@ Built on [Tinker](https://github.com/lagz0ne/tinkered) from the
 
 ![Mail: instant actions, invites, live themes, and Claude reading your mail over MCP](docs/media/mail-teaser.gif)
 
-[Watch the full one-minute video](https://github.com/lagz0ne/omarchy-mail/releases/download/v0.29.0/mail-promo.mp4)
+[Watch the film](https://github.com/lagz0ne/omarchy-mail/releases/download/v0.29.0/mail-film.mp4)
 · [Download for macOS, Windows or Linux](https://github.com/lagz0ne/omarchy-mail/releases/latest)
 · [Website](https://lagz0ne.github.io/omarchy-mail/)
 
