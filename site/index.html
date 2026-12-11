@@ -42,18 +42,7 @@
       .mark{display:flex;align-items:center;gap:10px;font-weight:600}
       .mark img{width:24px;height:24px}
 
-      .hero{min-height:100svh;display:grid;place-items:center;position:relative;background:radial-gradient(ellipse at 50% 55%,#16181c 0%,var(--night) 70%)}
-      .q{font-size:clamp(60px,12vw,180px);margin:0}
-      .q span{display:inline-block;opacity:0;translate:0 26px;filter:blur(10px);animation:in .9s cubic-bezier(.2,.7,.2,1) forwards}
-      .q .w1{animation-delay:.3s}.q .w2{animation-delay:1.3s}.q .w3{animation-delay:2.9s}.q .w4{animation-delay:4.3s}
-      @keyframes in{to{opacity:1;translate:0 0;filter:none}}
-      .cue{position:absolute;bottom:34px;left:50%;translate:-50% 0;font-size:14px;color:var(--mut);opacity:0;animation:in .8s 5.6s forwards;display:flex;flex-direction:column;align-items:center;gap:10px}
-      .cue i{width:1px;height:42px;background:linear-gradient(var(--mut),transparent)}
 
-      .film{padding:0 max(4vw,16px) clamp(80px,10vw,140px)}
-      .film .frame{max-width:1280px;margin:0 auto;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.07),0 50px 140px rgba(0,0,0,.7)}
-      .film video{display:block;width:100%;height:auto}
-      .film .cap{max-width:1280px;margin:14px auto 0;display:flex;justify-content:space-between;gap:16px;font-size:15px;color:var(--mut)}
 
       .noise{height:560vh;position:relative}
       .noise .pin{position:sticky;top:0;height:100svh;overflow:hidden}
@@ -185,7 +174,37 @@
       @media(max-width:560px){.dl li{grid-template-columns:1fr;gap:2px}}
       footer{padding:30px max(5vw,20px) 44px;font-size:14px;color:var(--mut);display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;border-top:1px solid var(--faint)}
 
-      @media(prefers-reduced-motion:reduce){body::after{animation:none}.q span,.cue{animation:none;opacity:1;translate:none;filter:none}.junk,.row,.st-list,.stage,.win{transition:none}.load i{animation:none}.reveal{opacity:1;translate:none;transition:none}}
+      .cinema{position:fixed;inset:0;z-index:1;background:#000;display:grid;place-items:center;transition:opacity .2s linear}
+      .cinema video{width:100%;height:100%;object-fit:contain;display:block;transition:opacity .8s ease,filter .8s ease}
+      .cinema.ended video{opacity:.3;filter:blur(6px)}
+      .cinema .ui{position:absolute;inset:0;pointer-events:none}
+      .cinema button,.cinema a{pointer-events:auto}
+      .snd{position:absolute;right:max(3vw,14px);bottom:max(3vh,18px);min-height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(255,255,255,.25);background:rgba(12,13,15,.55);backdrop-filter:blur(8px);color:#fff;font:500 15px var(--sans);display:flex;align-items:center;gap:8px;cursor:pointer;transition:opacity .4s}
+      .snd svg{width:18px;height:18px}
+      .bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.08)}
+      .bar i{display:block;height:100%;width:0;background:var(--or)}
+      .hint{position:absolute;left:max(3vw,14px);bottom:max(3vh,18px);margin:0;min-height:44px;display:flex;align-items:center;font-size:14px;color:rgba(255,255,255,.6);transition:opacity .8s}
+      .playbig{position:absolute;left:50%;top:50%;translate:-50% -50%;width:92px;height:92px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(12,13,15,.5);backdrop-filter:blur(8px);color:#fff;cursor:pointer;display:none;place-items:center}
+      .playbig svg{width:34px;height:34px;margin-left:5px}
+      .cinema.paused:not(.ended) .playbig{display:grid}
+      .end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;opacity:0;visibility:hidden;transition:opacity .9s ease,visibility 0s .9s}
+      .cinema.ended .end{opacity:1;visibility:visible;transition:opacity .9s ease .2s}
+      .cinema.ended .snd,.cinema.ended .hint{opacity:0}
+      .end img{width:clamp(84px,12vw,128px);margin-bottom:22px}
+      .end h2{font-size:clamp(40px,7vw,96px);margin:0 0 30px}
+      .acts{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;pointer-events:auto}
+      .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:24px;font:500 16px var(--sans);text-decoration:none;border:1px solid rgba(255,255,255,.25);background:rgba(12,13,15,.5);color:#fff;cursor:pointer}
+      .btn.go{background:var(--or);border-color:var(--or);color:#fff}
+      .btn:hover{border-color:#fff}
+      .lead-in{height:100svh;pointer-events:none}
+      main{position:relative;z-index:2;pointer-events:none}
+      main>section:not(.lead-in){pointer-events:auto}
+      html{scroll-behavior:smooth}
+      @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+      main>section:not(.lead-in){background:var(--night)}
+      .top{z-index:20}
+      @media(orientation:portrait){.cinema video{height:auto}}
+      @media(prefers-reduced-motion:reduce){body::after{animation:none}.junk,.row,.st-list,.stage,.win{transition:none}.load i{animation:none}.reveal{opacity:1;translate:none;transition:none}}
     </style>
   </head>
   <body>
@@ -194,33 +213,49 @@
       <a href="https://github.com/lagz0ne/omarchy-mail">Source</a>
     </header>
 
-    <main>
-      <section class="hero">
-        <h1 class="q d" aria-label="What if mail was just mail?">
-          <span class="w1">What&nbsp;if</span> <span class="w2">mail</span><br /><span class="w3"
-            >was&nbsp;just</span
+    <div class="cinema paused" id="cinema">
+      <video
+        id="film"
+        playsinline
+        muted
+        preload="auto"
+        poster="media/poster.webp"
+        src="media/mail-film.mp4"
+        aria-label="The Mail film, 71 seconds. Tap to pause or play."
+      ></video>
+      <div class="ui">
+        <button class="playbig" id="playbig" type="button" aria-label="Play the film">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z" /></svg>
+        </button>
+        <p class="hint" id="hint">Scroll any time</p>
+        <button class="snd" id="snd" type="button" aria-pressed="false">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
           >
-          <span class="w4"><i>mail?</i></span>
-        </h1>
-        <div class="cue" aria-hidden="true">Scroll<i></i></div>
-      </section>
+            <path d="M4 9v6h4l5 4V5L8 9z" />
+            <path d="M16.5 8.5a5 5 0 0 1 0 7" /></svg
+          ><span>Sound on</span>
+        </button>
+        <div class="bar"><i id="prog"></i></div>
+        <div class="end">
+          <img src="media/icon.svg" alt="" />
+          <h2 class="d">Your mail. <i>Nothing else.</i></h2>
+          <div class="acts">
+            <a class="btn go" href="#noise">Find out more</a>
+            <button class="btn" id="again" type="button">Watch again</button>
+            <a class="btn" href="#get">Get it</a>
+          </div>
+        </div>
+      </div>
+    </div>
 
-      <section class="film">
-        <div class="frame">
-          <video
-            controls
-            playsinline
-            preload="metadata"
-            poster="media/poster.webp"
-            src="media/mail-film.mp4"
-            aria-label="The Mail film, 71 seconds"
-          ></video>
-        </div>
-        <div class="cap">
-          <span>The film, a minute and change. Sound on.</span
-          ><a href="media/mail-film.mp4" download>Download</a>
-        </div>
-      </section>
+    <main>
+      <section class="lead-in" aria-hidden="true"></section>
 
       <section
         class="noise"
@@ -669,6 +704,48 @@
         { threshold: 0.25 },
       );
       document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+
+      const cinema = $("cinema");
+      const film = $("film");
+      let held = false;
+      const play = () => film.play().then(() => cinema.classList.remove("paused")).catch(() => cinema.classList.add("paused"));
+      const pause = () => {
+        film.pause();
+        cinema.classList.add("paused");
+      };
+      film.addEventListener("click", () => (film.paused ? play() : pause()));
+      $("playbig").addEventListener("click", play);
+      $("snd").addEventListener("click", () => {
+        film.muted = !film.muted;
+        $("snd").setAttribute("aria-pressed", String(!film.muted));
+        $("snd").querySelector("span").textContent = film.muted ? "Sound on" : "Sound off";
+        if (film.paused && !cinema.classList.contains("ended")) play();
+      });
+      film.addEventListener("timeupdate", () => {
+        $("prog").style.width = `${(film.currentTime / film.duration) * 100 || 0}%`;
+        if (film.currentTime > 4) $("hint").style.opacity = "0";
+      });
+      film.addEventListener("ended", () => cinema.classList.add("ended", "paused"));
+      $("again").addEventListener("click", () => {
+        cinema.classList.remove("ended");
+        film.currentTime = 0;
+        play();
+      });
+      const fade = () => {
+        const k = Math.min(1, scrollY / (innerHeight * 0.85));
+        cinema.style.opacity = String(1 - k);
+        cinema.style.visibility = k >= 1 ? "hidden" : "";
+        if (k >= 1 && !film.paused) {
+          held = true;
+          pause();
+        } else if (k < 0.5 && held) {
+          held = false;
+          play();
+        }
+      };
+      addEventListener("scroll", fade, { passive: true });
+      fade();
+      if (!calm.matches && scrollY < innerHeight * 0.5) play();
 
       fetch("https://api.github.com/repos/lagz0ne/omarchy-mail/releases/latest")
         .then((r) => (r.ok ? r.json() : null))
