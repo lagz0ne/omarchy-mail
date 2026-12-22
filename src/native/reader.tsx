@@ -107,6 +107,7 @@ function Drawn({ id }: { id: string }) {
             overflowY: "scroll",
             scrollbarColor: "#00000033",
             scrollbarWidth: 5,
+            borderRadius: look.r.lg,
           }}
         >
           <div style={{ position: "relative", width: page.width * k, height: page.height * k }}>
@@ -116,6 +117,8 @@ function Drawn({ id }: { id: string }) {
                 src={t.src}
                 objectFit="fill"
                 style={{
+                  borderTopLeftRadius: t.y === 0 ? look.r.lg : 0,
+                  borderTopRightRadius: t.y === 0 ? look.r.lg : 0,
                   position: "absolute",
                   left: 0,
                   top: t.y * k,

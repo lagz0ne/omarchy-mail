@@ -145,6 +145,7 @@ look.blend value writes{}
 look.css value writes{}
 look.dress value writes{}
 look.drop value writes{}
+look.family value writes{}
 look.hex value writes{}
 look.lab value writes{}
 look.mix value writes{}
@@ -309,6 +310,8 @@ native.chord value writes{native.lines,native.order,native.place,native.shown,ui
 native.copyRecipes value writes{}
 native.dragGroup value writes{native.groupPull,native.lines,ui.groupOrder,ui.grouping}
 native.dragGroup value writes{}
+native.drawPeek value writes{pages.drawn}
+native.drawPeek value writes{}
 native.dropGroup value writes{ui.groupDrag}
 native.editPasted value writes{native.pasted}
 native.editRecipe value writes{mail.recipe.draft,native.recipeTyped}
@@ -316,6 +319,9 @@ native.editRecipe value writes{native.recipeTyped}
 native.editRule value writes{native.menu,native.rule}
 native.endLook value writes{ui.look}
 native.endLook value writes{}
+native.enterRow value writes{mail.peek,pages.drawn}
+native.enterRow value writes{mail.peek}
+native.enterRow value writes{}
 native.flipPicking value writes{mail.recipe.picking}
 native.flipTrust value writes{native.place,native.shown}
 native.follow value writes{}
@@ -325,13 +331,17 @@ native.grabGroup value writes{native.groupPull,ui.groupDrag}
 native.importRecipes value writes{native.pasted}
 native.importRecipes value writes{}
 native.landOn value writes{}
+native.leaveRow value writes{mail.peek}
+native.leaveRow value writes{}
 native.leaveUnread value writes{mail.hopes,mail.syncing,native.place,native.shown,ui.armed}
 native.movePick value writes{ui.paletteAt}
+native.openMail value writes{mail.peek,native.place,native.shown}
 native.openMail value writes{mail.syncing,native.place,native.shown,pages.failed}
 native.openMail value writes{mail.syncing,native.place,native.shown}
 native.openMail value writes{native.place,native.shown,pages.drawn,pages.failed}
 native.openMail value writes{native.place,native.shown}
 native.othersOf value writes{}
+native.peekSpot value writes{}
 native.pickGroup value writes{native.lines,ui.groupOrder,ui.grouping}
 native.pickItem value writes{ui.paletteAt,ui.paletteOpen,ui.paletteQuery,ui.railOpen}
 native.press value writes{mail.hopes,mail.syncing,native.place,native.shown,ui.armed}
@@ -640,6 +650,12 @@ theme.sheet value writes{}
 theme.sheet.load value writes{}
 theme.swatch value writes{}
 theme.toml value writes{}
+typefaces.addresses value writes{}
+typefaces.file value writes{}
+typefaces.load value writes{native.families,typefaces.states}
+typefaces.load value writes{typefaces.states}
+typefaces.load value writes{}
+typefaces.ownName value writes{}
 ui.arm value writes{ui.armed}
 ui.beginSend value writes{ui.draft}
 ui.beginSend value writes{}
@@ -673,4 +689,4 @@ ui.toggleAccount value writes{ui.shutAccounts}
 ui.toggleRail value writes{ui.railOpen}
 ui.toggleWide value writes{ui.wide}
 ui.tryLook value writes{ui.look}
-window.open value writes{native.seer,window.screen}
+window.open value writes{native.seer,typefaces.register,window.screen}

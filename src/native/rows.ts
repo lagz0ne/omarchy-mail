@@ -2,6 +2,7 @@ import { data, operation, resource, tag } from "@tinkered/core";
 import { z } from "zod";
 
 import { type FolderRow, mailBoard, type Row } from "@/mail/contract";
+import { hidePeek } from "@/mail/peek";
 import { accountOrder, grouping, stacked } from "@/ui";
 import { dates } from "@/ui/dates";
 import { groups } from "@/ui/group";
@@ -156,7 +157,12 @@ export const pinned = resource({
 
 export const lines = data<readonly string[]>({ label: "native.lines", initial: [] });
 
-type Bounds = { readonly y: number; readonly height: number };
+type Bounds = {
+  readonly x?: number;
+  readonly y: number;
+  readonly width?: number;
+  readonly height: number;
+};
 
 type Native = { readonly id: number };
 
@@ -184,14 +190,15 @@ export const seats = resource({
 export const seeTop = operation({
   label: "native.seeTop",
   input: z.object({ box: z.string() }),
-  depends: { top: top.atScope.controller, seer: seer.atScope.controller, seats },
-  run: ({ top, seer, seats }, { input: { box } }) => {
+  depends: { top: top.atScope.controller, seer: seer.atScope.controller, seats, hidePeek },
+  run: ({ top, seer, seats, hidePeek }, { input: { box } }) => {
     const list = seats.list?.id;
     if (list === undefined) return "absent" as const;
 
     const [at = 0] = seer.get()?.getListScrollTop(list) ?? [];
     if (top.get().box === box && top.get().at === at) return "same" as const;
 
+    hidePeek.run();
     top.set({ box, at });
     return "moved" as const;
   },

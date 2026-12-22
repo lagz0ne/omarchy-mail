@@ -7,6 +7,7 @@ import geistBold from "./fonts/Geist-Bold.ttf" with { type: "file" };
 import geistRegular from "./fonts/Geist-Regular.ttf" with { type: "file" };
 import geistSemiBold from "./fonts/Geist-SemiBold.ttf" with { type: "file" };
 import { type Seer, seer } from "./rows";
+import { register } from "./typefaces.server";
 
 export const screen = data<GpuixRenderer | null>({ label: "window.screen", initial: null });
 
@@ -48,12 +49,15 @@ export const openWindow = operation({
     shape,
     screen: screen.atScope.controller,
     seer: seer.atScope.controller,
+    register: register.atScope.controller,
   },
-  run: ({ makeWindow, fonts, shape, screen, seer }) => {
+  run: ({ makeWindow, fonts, shape, screen, seer, register }) => {
     const { renderer, see, font } = makeWindow(shape, () => process.kill(process.pid, "SIGTERM"));
     for (const file of fonts) font(readFileSync(file));
+
     screen.set(renderer);
     seer.set(see);
+    register.set(font);
     return renderer;
   },
 });

@@ -6,7 +6,7 @@ import { type Swatch as Theme, themeApi, themeBoard } from "@/theme/contract";
 import { dateSteps, type GroupChoice, type GroupItem, ui } from "@/ui";
 
 import { dragGroup, dropGroup, endLook, grabGroup, pickGroup } from "./forms";
-import { column, looks, row } from "./look";
+import { column, families, looks, row } from "./look";
 import { Icon, type IconName, Label } from "./parts";
 import { place, showScreen } from "./place";
 import { Preview } from "./preview";
@@ -17,6 +17,8 @@ const parts: readonly (readonly [string, string, IconName])[] = [
   ["grouping", "Grouping", "Group"],
   ["conversations", "Conversations", "Stack"],
 ];
+
+import { typeface } from "./typefaces.server";
 
 function Parts({ part }: { part: string }) {
   const look = useData(looks);
@@ -291,8 +293,26 @@ function Themes() {
   );
 }
 
-function Fonts() {
+function Specimen({ name, family }: { name: string; family: string }) {
   const look = useData(looks);
+  const state = useData(typeface({ name }));
+  const own = useData(families);
+  return (
+    <text
+      style={{
+        color: state === "missing" ? look.text3 : look.fg,
+        fontFamily: state === "asked" || name === "system" ? look.font : (own[family] ?? family),
+        fontSize: 28,
+        lineHeight: 28,
+        fontWeight: 400,
+      }}
+    >
+      Aa
+    </text>
+  );
+}
+
+function Fonts() {
   const list = useData(themeBoard.fonts.where({}));
   const choice = useData(themeBoard.fontChoice);
   const choose = useRun(themeApi["font.choose"]);
@@ -311,17 +331,7 @@ function Fonts() {
           onTry={() => tryLook.run({ input: { font: f.name } })}
           onPick={() => choose.run({ input: { name: f.name } })}
         >
-          <text
-            style={{
-              color: look.fg,
-              fontFamily: f.family,
-              fontSize: 28,
-              lineHeight: 28,
-              fontWeight: 500,
-            }}
-          >
-            Aa
-          </text>
+          <Specimen name={f.name} family={f.family} />
         </Tile>
       ))}
     </Gallery>

@@ -110,11 +110,15 @@ export const start = async (path: string, env: Record<string, string> = {}) => {
       stderr: "pipe",
     },
   );
+  const seat = { display: "" };
   const read = async (from: ReadableStream<Uint8Array>) => {
     const decoder = new TextDecoder();
     for await (const bytes of from) {
       const text = decoder.decode(bytes, { stream: true });
-      for (const line of text.split("\n").filter(Boolean)) hub.keep(line);
+      for (const line of text.split("\n").filter(Boolean)) {
+        seat.display ||= /^stage (\S+)$/.exec(line)?.[1] ?? "";
+        hub.keep(line);
+      }
     }
   };
   void read(child.stdout);
@@ -135,12 +139,11 @@ export const start = async (path: string, env: Record<string, string> = {}) => {
   late.catch(() => undefined);
 
   const app: App = await hub.connect();
-  const display = () => /^stage (\S+)$/m.exec(hub.lines.join("\n"))?.[1] ?? "";
   return {
     app,
     ...hub,
     stop,
     shot: (file: string) =>
-      Bun.$`grim ${file}`.env({ ...process.env, WAYLAND_DISPLAY: display() }).quiet(),
+      Bun.$`grim ${file}`.env({ ...process.env, WAYLAND_DISPLAY: seat.display }).quiet(),
   };
 };

@@ -143,6 +143,14 @@ const steps: Record<string, () => Promise<void>> = {
 };
 
 const extras: Record<string, () => Promise<void>> = {
+  "resting on a mail shows a peek, leaving hides it": async () => {
+    await app.getByText("Photos from the weekend").hover();
+    await until("peek", there("peek"));
+    await until("its page", there("peek-page"));
+
+    await id("reader-idle").hover();
+    await until("hidden", gone("peek"));
+  },
   "a heading stays on top while its mails scroll": async () => {
     await app.mouse.wheel({ x: 380, y: 400 }, 0, -150);
     await until("pinned", there("pinned"));
@@ -191,6 +199,7 @@ const extras: Record<string, () => Promise<void>> = {
 
     await id("teach").click();
     await until("codes", there("code-482913"));
+    await Bun.sleep(200);
 
     await id("code-482913").click();
     await until("editor", there("recipe-editor"));

@@ -22,11 +22,13 @@ import { origin } from "./origin";
 import { pages } from "./pages";
 import { Palette } from "./palette";
 import { dragPane, dropPane, grabPane, held } from "./panes";
+import { PeekCard } from "./peek-card";
 import { goTo, place, places } from "./place";
 import { Rail } from "./rail";
 import { LinkMenu, Reader } from "./reader";
 import { readScale } from "./scale";
 import { SettingsPage } from "./settings";
+import { chosenTypeface } from "./typefaces.server";
 import { openWindow } from "./window";
 
 const stop = new AbortController();
@@ -84,6 +86,7 @@ function Grip({ pane }: { pane: "rail" | "list" }) {
 
 function Shell() {
   const look = useData(looks);
+  useData(chosenTypeface({}));
   const { screen, box } = useData(place);
   const wide = useData(ui.wide);
   const mailScreen = (
@@ -102,6 +105,7 @@ function Shell() {
         padding: 6,
         width: "100%",
         height: "100%",
+        position: "relative",
         backgroundColor: look.canvas,
         fontFamily: look.font,
       }}
@@ -111,6 +115,7 @@ function Shell() {
       {screen === "mail" ? mailScreen : null}
       {screen === "calendar" ? <CalendarPage /> : null}
       {screen === "settings" ? <SettingsPage /> : null}
+      <PeekCard />
       <NewMail />
       <Notice />
       <LinkMenu />

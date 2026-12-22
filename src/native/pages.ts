@@ -143,7 +143,7 @@ const paint = operation({
   },
 });
 
-const pageKey = operation({
+export const pageKey = operation({
   label: "pages.key",
   input: z.object({ id: z.string(), srcdoc: z.string(), width: z.number(), scale: z.number() }),
   run: (_, { input }) =>

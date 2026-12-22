@@ -1,4 +1,4 @@
-import { operation, resource } from "@tinkered/core";
+import { data, operation, resource } from "@tinkered/core";
 import { z } from "zod";
 
 import { themeBoard } from "@/theme/contract";
@@ -124,11 +124,24 @@ const base = {
   yellow: "#d6b370",
 };
 
+const familyOf = operation({
+  label: "look.family",
+  input: z.object({ fontText: z.string(), families: z.record(z.string(), z.string()) }),
+  run: (_, { input: { fontText, families } }) => {
+    const family = /--font:\s*"?([^",;}]+)/.exec(fontText)?.[1]?.trim() ?? "Nimbus Sans";
+    return families[family] ?? family;
+  },
+});
+
 const dress = operation({
   label: "look.dress",
-  input: z.object({ text: z.string(), fontText: z.string() }),
-  depends: { mix, veil, drop },
-  run: ({ mix, veil, drop }, { input: { text, fontText } }) => {
+  input: z.object({
+    text: z.string(),
+    fontText: z.string(),
+    families: z.record(z.string(), z.string()),
+  }),
+  depends: { mix, veil, drop, familyOf },
+  run: ({ mix, veil, drop, familyOf }, { input: { text, fontText, families } }) => {
     const own = Object.fromEntries(
       [...text.matchAll(/--([\w-]+):\s*(#[0-9a-f]{3,8})/gi)].map(([, name, hex]) => [name, hex]),
     );
@@ -140,7 +153,7 @@ const dress = operation({
       : { hex: c["bg-3"], share: 1, under: c.bg };
     const flat = { offsetX: 0, offsetY: 0, blurRadius: 0, spreadRadius: 0.5 };
     const hair = veil.run({ input: [c.fg, 0.11] });
-    const family = /--font:\s*"?([^",;}]+)/.exec(fontText)?.[1]?.trim() ?? "Nimbus Sans";
+    const family = familyOf.run({ input: { fontText, families } });
 
     const veil1 = veil.run({ input: [c.fg, 0.06] });
     const veil2 = veil.run({ input: [c.fg, 0.1] });
@@ -260,12 +273,17 @@ const dress = operation({
   },
 });
 
+export const families = data<Readonly<Record<string, string>>>({
+  label: "native.families",
+  initial: {},
+});
+
 export const looks = resource({
   label: "native.look",
   config: {},
-  depends: () => ({ text: themeBoard.themeCss, font: themeBoard.fontCss, dress }),
-  factory: ({ text, font, dress }) =>
-    dress.run({ input: { text: text.get(), fontText: font.get() } }),
+  depends: () => ({ text: themeBoard.themeCss, font: themeBoard.fontCss, families, dress }),
+  factory: ({ text, font, families, dress }) =>
+    dress.run({ input: { text: text.get(), fontText: font.get(), families } }),
 });
 
 export const tried = resource({
@@ -277,14 +295,15 @@ export const tried = resource({
     themes: themeBoard.themes.where({}),
     fonts: themeBoard.fonts.where({}),
     seen,
+    families,
     dress,
   }),
-  factory: ({ text, font, themes, fonts, seen, dress }) => {
+  factory: ({ text, font, themes, fonts, seen, families, dress }) => {
     const theme = themes.get().find((t) => t.name === seen.theme);
     const face = fonts.get().find((f) => f.name === seen.font);
     const themed = theme ? `${theme.vars};color-scheme:${theme.mode}` : text.get();
     const fontText = face ? `--font:"${face.family}"` : font.get();
-    return dress.run({ input: { text: themed, fontText } });
+    return dress.run({ input: { text: themed, fontText, families } });
   },
 });
 

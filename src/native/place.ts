@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { mailApi, mailBoard, type Opened } from "@/mail/contract";
 import { hopeAct, hopeMark, forget, hopes } from "@/mail/hope";
+import { hidePeek } from "@/mail/peek";
 import { arm, armed, draft, startDraft } from "@/ui";
 
 import { follow, lines, rows } from "./rows";
@@ -106,8 +107,10 @@ export const openMail = operation({
     invalidate: mailBoard.invalidate,
     receive,
     follow,
+    hidePeek,
   },
-  run: async ({ place, shown, open, invalidate, receive, follow }, { input }) => {
+  run: async ({ place, shown, open, invalidate, receive, follow, hidePeek }, { input }) => {
+    hidePeek.run();
     const { id, images = false } = input;
     place.set({ ...place.get(), screen: "mail", id, images });
     const keep = shown.get().message;

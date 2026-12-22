@@ -163,27 +163,31 @@ function Rules({ rules }: { rules: readonly Route[] }) {
           mail that arrived in the last 15 minutes and passed its sender's DMARC or DKIM check.
         </Note>
       ) : null}
-      <List>
-        {rules.map((r) => {
-          const used =
-            r.hits > 0 ? `used ${r.hits}× · last ${say.when(r.used)}` : `since ${say.when(r.at)}`;
-          return (
-            <Entry
-              key={r.id}
-              id={`rule-${r.id}`}
-              title={say.rule(r)}
-              note={r.kind === "code" ? used : `${names[r.target] ?? "Missing browser"} · ${used}`}
-            >
-              <IconKey
-                id={`forget-${r.id}`}
-                icon="Trash"
-                filled
-                onClick={() => drop.run({ input: { id: r.id } })}
-              />
-            </Entry>
-          );
-        })}
-      </List>
+      {rules.length > 0 ? (
+        <List>
+          {rules.map((r) => {
+            const used =
+              r.hits > 0 ? `used ${r.hits}× · last ${say.when(r.used)}` : `since ${say.when(r.at)}`;
+            return (
+              <Entry
+                key={r.id}
+                id={`rule-${r.id}`}
+                title={say.rule(r)}
+                note={
+                  r.kind === "code" ? used : `${names[r.target] ?? "Missing browser"} · ${used}`
+                }
+              >
+                <IconKey
+                  id={`forget-${r.id}`}
+                  icon="Trash"
+                  filled
+                  onClick={() => drop.run({ input: { id: r.id } })}
+                />
+              </Entry>
+            );
+          })}
+        </List>
+      ) : null}
     </Section>
   );
 }

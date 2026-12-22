@@ -8,6 +8,7 @@ import { ui } from "@/ui";
 
 import { clip, column, row as across, looks } from "./look";
 import { AccountFace, Icon, IconKey, Key, Label, TextLink } from "./parts";
+import { enterRow, leaveRow } from "./peek";
 import { actOnGroup, armBriefly, nearGroup, openMail, place } from "./place";
 import { heading, pinned, rows, seats, seeTop } from "./rows";
 import { words as phrases } from "./words";
@@ -302,6 +303,8 @@ const MessageRow = memo(function MessageRow({
 }) {
   const look = useData(looks);
   const open = useRun(openMail);
+  const enter = useRun(enterRow);
+  const leave = useRun(leaveRow);
   const all = more.length > 0 ? more : [row];
   const on = useData(place, (p) => all.some((m) => m.id === p.id));
   const leaving = useData(hopes, (h) => all.every((m) => h.away[m.id]));
@@ -313,6 +316,8 @@ const MessageRow = memo(function MessageRow({
     <div style={{ width: "100%", paddingTop: 2 }}>
       <div
         testId={`row-${row.id}`}
+        onMouseEnter={() => enter.run({ input: { id: row.id, on } })}
+        onMouseLeave={() => leave.run({ input: { id: row.id } })}
         onClick={() => open.run({ input: { id: row.id } })}
         style={{
           ...column,

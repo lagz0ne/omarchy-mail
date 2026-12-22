@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { mailBoard } from "@/mail/contract";
 import { hideLinkMenu, linkMenu } from "@/mail/links";
+import { hidePeek } from "@/mail/peek";
 import { openPalette, paletteOpen, toggleRail, toggleWide, wide } from "@/ui";
 
 import {
@@ -179,8 +180,9 @@ export const press = operation({
     ctrl: z.boolean(),
     alt: z.boolean(),
   }),
-  depends: { palette: paletteOpen.atScope.controller, writing, chord, pressPlain },
-  run: async ({ palette, writing, chord, pressPlain }, { input }) => {
+  depends: { palette: paletteOpen.atScope.controller, writing, chord, pressPlain, hidePeek },
+  run: async ({ palette, writing, chord, pressPlain, hidePeek }, { input }) => {
+    hidePeek.run();
     const { key, char, ctrl, alt } = input;
     if (palette.get()) return "palette" as const;
     if (ctrl || alt) return chord.run({ input: { key, ctrl } });

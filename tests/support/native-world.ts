@@ -8,6 +8,7 @@ import { get } from "@/native/faces.server";
 import { press } from "@/native/keys";
 import { pages } from "@/native/pages";
 import { goTo, order, place, places } from "@/native/place";
+import { cache } from "@/native/typefaces.server";
 import { fonts, makeWindow } from "@/native/window";
 import { theme } from "@/theme";
 import { ui } from "@/ui";
@@ -20,7 +21,9 @@ export const closeAll = async () => {
   for (const close of closers.splice(0).reverse()) await close();
 };
 
-export async function open(images = 0) {
+type Bindings = ReadonlyArray<ReturnType<typeof cache> | ReturnType<typeof get>>;
+
+export async function open(images = 0, more: Bindings = []) {
   const w = await boot();
   closers.push(w.close);
   await w.signIn("google");
@@ -28,10 +31,11 @@ export async function open(images = 0) {
   const ran: string[][] = [];
   const drew: string[] = [];
   const fontBytes: number[] = [];
-  const boxes = new Map<number, { y: number; height: number }>();
+  const boxes = new Map<number, { x?: number; y: number; width?: number; height: number }>();
   const scrolled = { at: 0 };
   const app = await createScope({
     tags: [
+      ...more,
       spawn((cmd) => void ran.push([...cmd])),
       get(async (url) =>
         url.includes("none")
