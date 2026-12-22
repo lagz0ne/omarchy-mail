@@ -35,9 +35,16 @@ compose.send exits{value} faults{?} reads{} writes{} calls{?,compose.addresses,c
 compose.words exits{value} faults{} reads{} writes{} calls{} uses{}
 desktop.copy exits{value} faults{} reads{} writes{} calls{} uses{}
 desktop.open exits{value} faults{} reads{} writes{} calls{} uses{}
-draft.linked exits{value} faults{} reads{} writes{} calls{} uses{}
+draft.block exits{value} faults{} reads{} writes{} calls{draft.inline} uses{}
+draft.html exits{value} faults{} reads{} writes{} calls{draft.block} uses{}
+draft.inline exits{value} faults{} reads{} writes{} calls{} uses{}
 draft.post exits{value} faults{} reads{ui.draft.get} writes{} calls{compose.send} uses{}
-draft.write exits{value} faults{} reads{} writes{} calls{draft.linked,ui.editDraft} uses{}
+draft.prefix exits{value} faults{} reads{} writes{} calls{} uses{}
+draft.press exits{value} faults{} reads{} writes{} calls{draft.post,draft.style} uses{}
+draft.style exits{value} faults{} reads{draft.caret.get,ui.draft.get} writes{} calls{draft.prefix,draft.wrap,draft.write} uses{}
+draft.wordAt exits{value} faults{} reads{} writes{} calls{} uses{}
+draft.wrap exits{value} faults{} reads{} writes{} calls{draft.wordAt} uses{}
+draft.write exits{value} faults{} reads{ui.draft.get} writes{draft.caret.set} calls{draft.html,ui.editDraft} uses{}
 face.attr exits{value} faults{} reads{} writes{} calls{} uses{}
 face.draw exits{value} faults{} reads{} writes{} calls{face.style} uses{}
 face.fetchIcon exits{value} faults{} reads{} writes{} calls{face.get,face.iconLinks,face.image} uses{}
@@ -112,6 +119,7 @@ link.routed exits{value} faults{} reads{} writes{} calls{route.launch,route.matc
 link.sender exits{value} faults{} reads{} writes{} calls{store.message.find} uses{}
 look.blend exits{value} faults{} reads{} writes{} calls{look.css} uses{}
 look.css exits{value} faults{} reads{} writes{} calls{look.mix} uses{}
+look.dress exits{value} faults{} reads{} writes{} calls{look.blend,look.drop,look.veil} uses{}
 look.drop exits{value} faults{} reads{} writes{} calls{look.css} uses{}
 look.hex exits{value} faults{} reads{} writes{} calls{} uses{}
 look.lab exits{value} faults{} reads{} writes{} calls{} uses{}
@@ -210,19 +218,31 @@ microsoft.exchange exits{value} faults{} reads{} writes{} calls{microsoft.client
 microsoft.refresh exits{value} faults{} reads{} writes{} calls{microsoft.client,net.json} uses{}
 native.act exits{value} faults{} reads{mail.hopes.get,native.place.get,native.shown.get} writes{native.shown.set} calls{mail.hope.act,mail.hope.forget,native.showBox} uses{}
 native.actOnGroup exits{value} faults{} reads{native.place.get} writes{} calls{mail.hope.act,native.showBox} uses{}
+native.addRule exits{value} faults{?} reads{native.rule.get} writes{native.rule.set} calls{?} uses{}
 native.answer exits{value} faults{} reads{?,native.shown.get} writes{} calls{native.othersOf,ui.startDraft} uses{}
 native.armBriefly exits{value} faults{} reads{ui.armed.get} writes{} calls{ui.arm} uses{}
 native.back exits{value} faults{} reads{mail.linkMenu.get,native.place.get,ui.wide.get} writes{} calls{mail.linkMenu.hide,native.showBox,ui.toggleWide} uses{}
 native.boundsOf exits{value} faults{} reads{native.seer.get} writes{} calls{} uses{}
 native.chord exits{value} faults{} reads{} writes{} calls{native.showNth,ui.openPalette,ui.toggleRail} uses{}
+native.copyRecipes exits{value} faults{} reads{?} writes{} calls{desktop.copy} uses{}
+native.dragGroup exits{value} faults{} reads{native.groupPull.get,ui.groupOrder.get} writes{native.groupPull.set} calls{ui.moveGroup} uses{}
+native.dropGroup exits{value} faults{} reads{native.groupPull.get} writes{} calls{ui.holdGroup} uses{}
+native.editPasted exits{value} faults{} reads{} writes{native.pasted.set} calls{} uses{}
+native.editRecipe exits{value} faults{} reads{?,mail.recipe.draft.get} writes{native.recipeTyped.set} calls{mail.recipe.refine} uses{native.recipeFields}
+native.editRule exits{value} faults{} reads{native.rule.get} writes{native.menu.set,native.rule.set} calls{} uses{}
+native.endLook exits{value} faults{} reads{ui.look.get} writes{} calls{ui.tryLook} uses{}
+native.flipPicking exits{value} faults{} reads{mail.recipe.picking.get,native.shown.get} writes{} calls{mail.recipe.pick.start,mail.recipe.pick.stop} uses{}
 native.flipTrust exits{value} faults{?} reads{native.place.get,native.shown.get} writes{} calls{?,native.openMail} uses{}
 native.follow exits{value} faults{} reads{native.lines.get} writes{} calls{native.boundsOf,native.scrollTo} uses{native.seats}
 native.goTo exits{value} faults{} reads{} writes{} calls{native.openMail,native.showBox,native.showScreen} uses{}
+native.grabGroup exits{value} faults{} reads{} writes{native.groupPull.set} calls{ui.holdGroup} uses{}
+native.importRecipes exits{value} faults{?} reads{native.pasted.get} writes{native.pasted.set} calls{?} uses{}
 native.landOn exits{value} faults{} reads{} writes{} calls{} uses{}
 native.leaveUnread exits{value} faults{} reads{native.place.get,native.shown.get} writes{} calls{mail.hope.mark,native.showBox} uses{}
 native.movePick exits{value} faults{} reads{?} writes{ui.paletteAt.set} calls{} uses{native.picks}
 native.openMail exits{value} faults{?} reads{native.place.get,native.shown.get} writes{native.place.set,native.shown.set} calls{?,native.follow,native.receive} uses{}
 native.othersOf exits{value} faults{} reads{?} writes{} calls{} uses{}
+native.pickGroup exits{value} faults{} reads{} writes{} calls{ui.flipGroup,ui.moveGroup} uses{}
 native.pickItem exits{value} faults{?} reads{?} writes{} calls{?,native.goTo,ui.openPalette,ui.toggleRail} uses{native.picks}
 native.press exits{value} faults{} reads{ui.paletteOpen.get} writes{} calls{native.chord,native.pressPlain,native.writing} uses{}
 native.pressG exits{value} faults{} reads{native.lastG.get} writes{native.lastG.set} calls{native.step} uses{}
@@ -230,8 +250,10 @@ native.pressMail exits{value} faults{} reads{} writes{} calls{native.act,native.
 native.pressPlain exits{value} faults{?} reads{} writes{} calls{?,native.pressMail,native.step} uses{}
 native.readScale exits{value} faults{} reads{native.scale.get} writes{native.scale.set} calls{} uses{}
 native.receive exits{value} faults{} reads{native.place.get} writes{native.shown.set} calls{} uses{}
+native.saveRecipe exits{value} faults{} reads{?} writes{} calls{mail.recipe.saveDraft} uses{native.recipeFields}
 native.scrollTo exits{value} faults{} reads{native.seer.get} writes{} calls{native.landOn,native.sideOf} uses{}
 native.searchIn exits{value} faults{} reads{} writes{} calls{} uses{}
+native.seeTop exits{value} faults{} reads{native.seer.get,native.top.get} writes{native.top.set} calls{} uses{native.seats}
 native.showBox exits{value} faults{?} reads{native.place.get} writes{native.place.set,native.shown.set,ui.armed.set} calls{?} uses{}
 native.showImages exits{value} faults{} reads{native.place.get} writes{} calls{native.openMail} uses{}
 native.showNth exits{value} faults{} reads{?} writes{} calls{native.showBox} uses{native.boxes}
@@ -257,6 +279,13 @@ pages.key exits{value} faults{} reads{} writes{} calls{} uses{}
 pages.paint exits{value} faults{} reads{} writes{} calls{pages.capture} uses{pages.engine}
 pages.put exits{value} faults{} reads{pages.drawn.get} writes{pages.drawn.set} calls{} uses{}
 pages.ready exits{value} faults{} reads{} writes{} calls{} uses{pages.engine}
+panes.drag exits{value} faults{} reads{panes.held.get,ui.layout.get,ui.railOpen.get} writes{ui.layout.set} calls{ui.toggleRail} uses{}
+panes.dragAccount exits{value} faults{} reads{?,panes.carried.get} writes{panes.carried.set} calls{native.boundsOf,ui.moveAccount} uses{native.accounts,native.seats}
+panes.drop exits{value} faults{} reads{ui.layout.get} writes{panes.held.set} calls{ui.saveLayout} uses{}
+panes.dropAccount exits{value} faults{} reads{panes.carried.get} writes{panes.carried.set} calls{ui.saveOrder} uses{}
+panes.grab exits{value} faults{} reads{panes.held.get,panes.lastGrab.get,ui.layout.get,ui.railOpen.get} writes{panes.held.set,panes.lastGrab.set} calls{panes.reset} uses{}
+panes.grabAccount exits{value} faults{} reads{} writes{panes.carried.set} calls{} uses{}
+panes.reset exits{value} faults{} reads{ui.layout.get} writes{} calls{ui.saveLayout} uses{}
 push.logins exits{value} faults{} reads{} writes{} calls{auth.token,store.accounts} uses{}
 push.news exits{value} faults{} reads{} writes{} calls{sync.queue} uses{}
 recipe.code exits{value} faults{} reads{} writes{} calls{recipe.pieceAfter,recipe.shapeRegex} uses{}
@@ -545,20 +574,53 @@ view src/mail/route.tsx#Recipes reads{?} runs{?}
 view src/mail/route.tsx#Routing reads{?} runs{?}
 view src/mail/route.tsx#SigninFind reads{?} runs{?}
 view src/mail/route.tsx#Teach reads{mail.recipe.picking.get} runs{mail.recipe.pick.start,mail.recipe.pick.stop}
+view src/native/app.tsx#Grip reads{?,panes.held.get} runs{panes.drag,panes.drop,panes.grab}
 view src/native/app.tsx#Shell reads{?,native.place.get,ui.wide.get} runs{}
+view src/native/appearance.tsx#Appearance reads{native.place.get} runs{}
+view src/native/appearance.tsx#Art reads{?} runs{}
+view src/native/appearance.tsx#Fonts reads{?} runs{?,ui.tryLook}
+view src/native/appearance.tsx#Gallery reads{?} runs{}
+view src/native/appearance.tsx#GroupArt reads{?} runs{}
+view src/native/appearance.tsx#GroupRow reads{?,ui.groupDrag.get,ui.groupOrder.get} runs{native.dragGroup,native.dropGroup,native.grabGroup,native.pickGroup}
+view src/native/appearance.tsx#Grouping reads{ui.groupOrder.get} runs{}
+view src/native/appearance.tsx#Parts reads{?} runs{native.showScreen}
+view src/native/appearance.tsx#StackArt reads{?} runs{}
+view src/native/appearance.tsx#Stacking reads{ui.stacked.get} runs{ui.setStacked,ui.tryLook}
+view src/native/appearance.tsx#Steps reads{?} runs{ui.setDateStep}
+view src/native/appearance.tsx#Themes reads{?} runs{?,ui.tryLook}
+view src/native/appearance.tsx#Tile reads{?} runs{native.endLook}
+view src/native/calendar.tsx#Ask reads{?} runs{}
 view src/native/calendar.tsx#CalendarPage reads{?} runs{}
 view src/native/calendar.tsx#Connects reads{?} runs{mail.signIn}
 view src/native/calendar.tsx#EventItem reads{?} runs{}
 view src/native/calendar.tsx#EventMain reads{?} runs{}
-view src/native/calendar.tsx#EventSide reads{?} runs{mail.followLink}
+view src/native/calendar.tsx#EventSide reads{} runs{mail.followLink}
 view src/native/calendar.tsx#EventTime reads{?} runs{}
 view src/native/compose.tsx#Actions reads{?} runs{ui.closeDraft,ui.editDraft}
-view src/native/compose.tsx#DraftForm reads{?} runs{draft.post,draft.write}
+view src/native/compose.tsx#DraftForm reads{?} runs{draft.post,draft.press,draft.write}
 view src/native/compose.tsx#Field reads{?} runs{}
 view src/native/compose.tsx#Fields reads{} runs{ui.editDraft}
 view src/native/compose.tsx#From reads{?} runs{ui.editDraft}
+view src/native/compose.tsx#Marks reads{?} runs{draft.style}
 view src/native/compose.tsx#NewMail reads{ui.draft.get} runs{}
-view src/native/list.tsx#Box reads{?,ui.layout.get} runs{}
+view src/native/compose.tsx#Styled reads{?} runs{}
+view src/native/finds.tsx#Chip reads{?} runs{}
+view src/native/finds.tsx#CodeFind reads{?} runs{?}
+view src/native/finds.tsx#Finds reads{?,mail.recipe.picking.get} runs{mail.recipe.pick.stop}
+view src/native/finds.tsx#RecipeEditor reads{?,mail.recipe.draft.get} runs{}
+view src/native/finds.tsx#RecipeForm reads{?} runs{mail.recipe.close,native.editRecipe,native.saveRecipe}
+view src/native/finds.tsx#SigninFind reads{?} runs{?}
+view src/native/finds.tsx#Strip reads{?} runs{}
+view src/native/finds.tsx#Tried reads{?,mail.recipe.draft.get} runs{}
+view src/native/invite.tsx#Answers reads{?,mail.said.get} runs{mail.hope.answer}
+view src/native/invite.tsx#Day reads{?} runs{}
+view src/native/invite.tsx#Details reads{?} runs{mail.followLink}
+view src/native/invite.tsx#Fact reads{?} runs{}
+view src/native/invite.tsx#InviteCard reads{?} runs{}
+view src/native/invite.tsx#People reads{?} runs{}
+view src/native/invite.tsx#Reply reads{?} runs{mail.signIn}
+view src/native/invite.tsx#Title reads{?} runs{}
+view src/native/list.tsx#Box reads{?,ui.layout.get} runs{native.seeTop}
 view src/native/list.tsx#BoxHead reads{?} runs{}
 view src/native/list.tsx#BoxState reads{?} runs{}
 view src/native/list.tsx#Count reads{?} runs{}
@@ -568,6 +630,7 @@ view src/native/list.tsx#ListEnd reads{?} runs{?}
 view src/native/list.tsx#MessageRow reads{?,mail.hopes.get,native.place.get} runs{native.openMail}
 view src/native/list.tsx#Notice reads{?,mail.hopes.get} runs{mail.hope.dismiss}
 view src/native/list.tsx#OpenBar reads{?} runs{}
+view src/native/list.tsx#Pinned reads{?} runs{}
 view src/native/list.tsx#Quiet reads{?} runs{}
 view src/native/list.tsx#RowMark reads{?} runs{}
 view src/native/list.tsx#RowSubject reads{?} runs{}
@@ -578,53 +641,56 @@ view src/native/palette.tsx#Palette reads{?,ui.paletteOpen.get,ui.paletteQuery.g
 view src/native/parts.tsx#AccountFace reads{?} runs{}
 view src/native/parts.tsx#Badge reads{?} runs{}
 view src/native/parts.tsx#Face reads{?} runs{}
+view src/native/parts.tsx#Field reads{?} runs{}
 view src/native/parts.tsx#Icon reads{?} runs{}
 view src/native/parts.tsx#IconKey reads{?} runs{}
 view src/native/parts.tsx#Key reads{?} runs{}
 view src/native/parts.tsx#Label reads{?} runs{}
+view src/native/parts.tsx#Page reads{?} runs{}
 view src/native/parts.tsx#Picture reads{?} runs{}
+view src/native/parts.tsx#Select reads{?,native.menu.get} runs{}
 view src/native/parts.tsx#TextLink reads{?} runs{}
-view src/native/rail.tsx#AccountBoxes reads{?,native.place.get,ui.foldersEdited.get,ui.shutAccounts.get} runs{native.showBox,ui.editFolders}
-view src/native/rail.tsx#AccountHead reads{?} runs{ui.toggleAccount}
+view src/native/preview.tsx#Inbox reads{?} runs{}
+view src/native/preview.tsx#Item reads{?} runs{}
+view src/native/preview.tsx#Preview reads{?} runs{}
+view src/native/preview.tsx#Rail reads{?} runs{}
+view src/native/preview.tsx#Reader reads{?} runs{}
+view src/native/rail.tsx#AccountBoxes reads{?,native.place.get,panes.carried.get,ui.foldersEdited.get,ui.shutAccounts.get} runs{native.showBox,ui.editFolders}
+view src/native/rail.tsx#AccountHead reads{?,panes.carried.get} runs{panes.dragAccount,panes.dropAccount,panes.grabAccount,ui.toggleAccount}
 view src/native/rail.tsx#AllInboxes reads{?,native.place.get} runs{native.showBox}
-view src/native/rail.tsx#FolderPicker reads{} runs{?}
+view src/native/rail.tsx#FolderPicker reads{?} runs{?}
 view src/native/rail.tsx#Rail reads{?,ui.layout.get,ui.railOpen.get} runs{}
 view src/native/rail.tsx#RailBox reads{?} runs{}
 view src/native/rail.tsx#RailFoot reads{native.place.get} runs{native.showScreen}
 view src/native/rail.tsx#RailHead reads{?} runs{native.answer,ui.toggleRail}
 view src/native/rail.tsx#SyncState reads{?} runs{?}
 view src/native/rail.tsx#Unread reads{?} runs{}
-view src/native/reader.tsx#Answers reads{?,mail.said.get} runs{mail.hope.answer,mail.signIn}
 view src/native/reader.tsx#Beside reads{?} runs{native.stepThread}
-view src/native/reader.tsx#Drawn reads{?,pages.room.get} runs{mail.followLink,mail.linkMenu.show}
-view src/native/reader.tsx#Finds reads{?} runs{?,mail.followLink}
+view src/native/reader.tsx#Drawn reads{?,mail.recipe.picking.get,pages.room.get} runs{mail.linkGesture,mail.linkMenu.show,mail.recipe.pickSelection}
 view src/native/reader.tsx#Foot reads{?} runs{desktop.open}
 view src/native/reader.tsx#Images reads{?,native.place.get} runs{native.flipTrust,native.openMail}
-view src/native/reader.tsx#InviteCard reads{?} runs{mail.followLink}
-view src/native/reader.tsx#InviteFacts reads{?} runs{}
 view src/native/reader.tsx#LinkMenu reads{?,mail.linkMenu.get,mail.linkRemember.get} runs{desktop.copy,mail.linkMenu.choose,mail.linkMenu.hide,mail.linkRemember.set}
 view src/native/reader.tsx#Message reads{?,ui.draft.get} runs{}
 view src/native/reader.tsx#MoveTo reads{?,native.moving.get,native.place.get} runs{native.act}
 view src/native/reader.tsx#People reads{?} runs{}
 view src/native/reader.tsx#Quiet reads{?} runs{}
 view src/native/reader.tsx#Reader reads{native.shown.get} runs{}
-view src/native/reader.tsx#Strip reads{?} runs{}
-view src/native/reader.tsx#Tools reads{?,mail.hopes.get} runs{native.act,native.answer,native.leaveUnread,ui.toggleWide}
+view src/native/reader.tsx#Tools reads{?,mail.hopes.get,mail.recipe.picking.get} runs{native.act,native.answer,native.flipPicking,native.leaveUnread,ui.toggleWide}
 view src/native/reader.tsx#Who reads{?} runs{}
+view src/native/routing.tsx#AddRule reads{?,native.rule.get} runs{native.addRule,native.editRule}
+view src/native/routing.tsx#Browsers reads{?} runs{?}
+view src/native/routing.tsx#ImportRecipes reads{native.pasted.get} runs{native.editPasted,native.importRecipes}
+view src/native/routing.tsx#Recipes reads{?} runs{?,native.copyRecipes}
+view src/native/routing.tsx#Routing reads{?} runs{}
+view src/native/routing.tsx#Rules reads{?} runs{?}
+view src/native/section.tsx#Entry reads{?} runs{}
+view src/native/section.tsx#Note reads{?} runs{}
 view src/native/settings.tsx#Accounts reads{?,ui.armed.get} runs{?,mail.signIn,ui.arm}
-view src/native/settings.tsx#Appearance reads{?} runs{native.showScreen}
-view src/native/settings.tsx#Choice reads{?} runs{}
-view src/native/settings.tsx#Entry reads{?} runs{}
-view src/native/settings.tsx#Folders reads{?} runs{?}
-view src/native/settings.tsx#Fonts reads{?} runs{?}
-view src/native/settings.tsx#Grouping reads{ui.groupOrder.get} runs{ui.flipGroup,ui.moveGroup,ui.setDateStep}
-view src/native/settings.tsx#Note reads{?} runs{}
+view src/native/settings.tsx#FolderSwitch reads{?} runs{?}
+view src/native/settings.tsx#Folders reads{?} runs{}
 view src/native/settings.tsx#Privacy reads{?} runs{?}
-view src/native/settings.tsx#Routing reads{?} runs{?}
-view src/native/settings.tsx#SettingsPage reads{?,native.place.get} runs{native.showScreen}
-view src/native/settings.tsx#Stacking reads{ui.stacked.get} runs{ui.setStacked}
-view src/native/settings.tsx#Swatch reads{?} runs{}
-view src/native/settings.tsx#Themes reads{?} runs{?}
+view src/native/settings.tsx#SettingsPage reads{?,native.place.get} runs{}
+view src/native/settings.tsx#Tabs reads{?} runs{native.showScreen}
 view src/routes.tsx#App reads{ui.wide.get} runs{}
 view src/theme/theme-style.tsx#ThemeStyle reads{?} runs{}
 view src/ui/panes.tsx#Grip reads{ui.layout.get} runs{ui.saveLayout}

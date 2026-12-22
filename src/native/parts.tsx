@@ -49,12 +49,13 @@ const Picture = memo(function Picture({
     <div
       style={{
         ...box,
+        pointerEvents: "none",
         flexShrink: 0,
         backgroundColor: src ? "#ffffff" : look.veil2,
         boxShadow: ring ? { ...look.flat, spreadRadius: 1.5, color: ring } : undefined,
       }}
     >
-      {src ? <img src={src} objectFit="cover" style={box} /> : null}
+      {src ? <img src={src} objectFit="cover" style={{ ...box, pointerEvents: "none" }} /> : null}
     </div>
   );
 });
@@ -252,6 +253,7 @@ export function Badge({ children }: { children: string }) {
   return (
     <div
       style={{
+        pointerEvents: "none",
         ...row,
         flexShrink: 0,
         height: 14,

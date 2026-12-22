@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { mailApi, mailBoard } from "@/mail/contract";
 import { ruleForm } from "@/mail/rules";
-import { groupItems, groupOrder, holdGroup, moveGroup } from "@/ui";
+import { flipGroup, groupItems, groupOrder, holdGroup, look, moveGroup, tryLook } from "@/ui";
 
 import { copyText } from "./desktop";
 
@@ -119,5 +119,26 @@ export const dropGroup = operation({
   run: ({ pull, holdGroup }) => {
     holdGroup.run({ input: { item: "" } });
     return pull.get().moved;
+  },
+});
+
+export const pickGroup = operation({
+  label: "native.pickGroup",
+  input: z.object({ item: z.enum(groupItems) }),
+  depends: { moveGroup, flipGroup },
+  run: ({ moveGroup, flipGroup }, { input: { item } }) =>
+    item === "none"
+      ? moveGroup.run({ input: { item, to: 0 } })
+      : flipGroup.run({ input: { item } }),
+});
+
+export const endLook = operation({
+  label: "native.endLook",
+  input: z.object({ name: z.string() }),
+  depends: { look: look.atScope.controller, tryLook },
+  run: ({ look, tryLook }, { input }) => {
+    if (!Object.values(look.get()).includes(input.name)) return "other" as const;
+    tryLook.run({ input: {} });
+    return "ended" as const;
   },
 });

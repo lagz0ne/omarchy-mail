@@ -13,11 +13,33 @@ export const held = data<{ readonly pane: string; readonly x: number; readonly w
   initial: { pane: "", x: 0, w: 0 },
 });
 
+const resetPane = operation({
+  label: "panes.reset",
+  input: z.object({ pane }),
+  depends: { layout, saveLayout },
+  run: ({ layout, saveLayout }, { input }) =>
+    saveLayout.run({ input: { ...layout, [input.pane]: input.pane === "rail" ? 168 : 400 } }),
+});
+
+const lastGrab = data({ label: "panes.lastGrab", initial: { pane: "", at: 0 } });
+
 export const grabPane = operation({
   label: "panes.grab",
   input: z.object({ pane, x: z.number() }),
-  depends: { held: held.atScope.controller, layout, railOpen, fold },
-  run: ({ held, layout, railOpen, fold }, { input }) => {
+  depends: {
+    held: held.atScope.controller,
+    lastGrab: lastGrab.atScope.controller,
+    layout,
+    railOpen,
+    fold,
+    resetPane,
+  },
+  run: ({ held, lastGrab, layout, railOpen, fold, resetPane }, { input, clock }) => {
+    const at = clock.currentTimeMillis();
+    const twice = lastGrab.get().pane === input.pane && at - lastGrab.get().at < 400;
+    lastGrab.set({ pane: input.pane, at });
+    if (twice) return resetPane.run({ input: { pane: input.pane } })[input.pane];
+
     const shut = input.pane === "rail" && !railOpen;
     held.set({ ...input, w: shut ? fold.shut : layout[input.pane] });
     return held.get().w;
@@ -59,14 +81,6 @@ export const dropPane = operation({
     held.set({ pane: "", x: 0, w: 0 });
     return saveLayout.run({ input: layout });
   },
-});
-
-export const resetPane = operation({
-  label: "panes.reset",
-  input: z.object({ pane }),
-  depends: { layout, saveLayout },
-  run: ({ layout, saveLayout }, { input }) =>
-    saveLayout.run({ input: { ...layout, [input.pane]: input.pane === "rail" ? 168 : 400 } }),
 });
 
 const idle = { id: "", y: 0, moved: false };

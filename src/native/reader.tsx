@@ -81,18 +81,19 @@ function Drawn({ id }: { id: string }) {
   const k = page && width ? Math.min(1, width / page.width) : 1;
   return (
     <div
-      onLayout={(event) => widen.set(Math.floor((event.width ?? 0) - 12))}
+      onLayout={(event) => widen.set(Math.floor((event.width ?? 0) - 2))}
       style={{
         ...column,
         flexGrow: 1,
         minHeight: 0,
         marginLeft: 6,
         marginRight: 6,
-        paddingTop: 8,
+        paddingTop: 1,
         paddingBottom: 8,
-        paddingLeft: 6,
-        paddingRight: 6,
-        borderRadius: look.r.md,
+        paddingLeft: 1,
+        paddingRight: 1,
+        borderRadius: look.r.lg,
+        overflow: "hidden",
         backgroundColor: page ? "#ffffff" : look.surface,
       }}
     >
@@ -199,14 +200,18 @@ function Drawn({ id }: { id: string }) {
 
 function People({ list, me, alias }: { list: readonly Address[]; me: string; alias: string }) {
   const look = useData(looks);
+
   const names = list.slice(0, 3).map((p) => {
     const address = p.address.toLowerCase();
     if (alias && address === alias.toLowerCase()) return alias.slice(0, alias.indexOf("@"));
     return address === me ? "me" : p.name || p.address;
   });
   const rest = list.length - names.length;
+  const mine = names.length === 1 && names[0] === "me";
+  const ink = mine ? { color: look.fg, fontWeight: 600 } : { color: look.text2, fontWeight: 400 };
+
   return (
-    <text style={{ ...clip, color: look.text2, fontSize: 12, lineHeight: 18 }}>
+    <text style={{ ...clip, ...ink, fontSize: 12, lineHeight: 18 }}>
       {names.join(" · ") + (rest > 0 ? ` · +${rest}` : "")}
     </text>
   );
@@ -253,7 +258,7 @@ function Who({
               flexGrow: 1,
               flexBasis: 0,
               color: look.text3,
-              fontSize: 11,
+              fontSize: 10,
               lineHeight: 19.5,
             }}
           >

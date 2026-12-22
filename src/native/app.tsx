@@ -21,7 +21,7 @@ import { memory } from "./memory";
 import { origin } from "./origin";
 import { pages } from "./pages";
 import { Palette } from "./palette";
-import { dragPane, dropPane, grabPane, held, resetPane } from "./panes";
+import { dragPane, dropPane, grabPane, held } from "./panes";
 import { goTo, place, places } from "./place";
 import { Rail } from "./rail";
 import { LinkMenu, Reader } from "./reader";
@@ -61,16 +61,11 @@ function Grip({ pane }: { pane: "rail" | "list" }) {
   const grab = useRun(grabPane);
   const drag = useRun(dragPane);
   const drop = useRun(dropPane);
-  const reset = useRun(resetPane);
 
   return (
     <div
       testId={`grip-${pane}`}
-      onMouseDown={(e) =>
-        (e.clickCount ?? 1) > 1
-          ? reset.run({ input: { pane } })
-          : grab.run({ input: { pane, x: e.x ?? 0 } })
-      }
+      onMouseDown={(e) => grab.run({ input: { pane, x: e.x ?? 0 } })}
       onMouseMove={(e) => (on ? drag.run({ input: { pane, x: e.x ?? 0 } }) : undefined)}
       onMouseUp={() => (on ? drop.run() : undefined)}
       style={{

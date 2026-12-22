@@ -1,104 +1,23 @@
-import { exits } from "@tinkered/cli/test";
-import { createScope } from "@tinkered/core";
-import { memory } from "@tinkered/core/testing";
 import { afterEach, expect, test } from "vite-plus/test";
 
 import { mail } from "@/mail";
 import { hopes } from "@/mail/hope";
-import { copyText, openUrl, spawn } from "@/native/desktop";
+import { copyText, openUrl } from "@/native/desktop";
 import { postDraft, writeDraft } from "@/native/draft";
-import { face, get } from "@/native/faces.server";
-import { press } from "@/native/keys";
+import { face } from "@/native/faces.server";
 import { looks } from "@/native/look";
-import { drawn, pages, room, shownPage } from "@/native/pages";
+import { drawn, room, shownPage } from "@/native/pages";
 import { movePick, pickItem, picks, typeQuery } from "@/native/picks";
-import {
-  actOnGroup,
-  answerMail,
-  flipTrust,
-  goTo,
-  openMail,
-  order,
-  place,
-  places,
-  shown,
-} from "@/native/place";
+import { actOnGroup, answerMail, flipTrust, goTo, openMail, order, shown } from "@/native/place";
 import { heading, rows, seer } from "@/native/rows";
 import { readScale, scale } from "@/native/scale";
-import { fonts, makeWindow, openWindow } from "@/native/window";
-import { theme } from "@/theme";
-import { draft, editDraft, paletteOpen, railOpen, ui, wide } from "@/ui";
+import { openWindow } from "@/native/window";
+import { draft, editDraft, paletteOpen, railOpen, wide } from "@/ui";
 
-import { boot, until } from "./support/mail-world";
+import { until } from "./support/mail-world";
+import { closeAll, open } from "./support/native-world";
 
-const closers: Array<() => Promise<unknown>> = [];
-
-afterEach(async () => {
-  for (const close of closers.splice(0).reverse()) await close();
-});
-
-async function open(images = 0) {
-  const w = await boot();
-  closers.push(w.close);
-  await w.signIn("google");
-
-  const ran: string[][] = [];
-  const drew: string[] = [];
-  const fontBytes: number[] = [];
-  const app = await createScope({
-    tags: [
-      spawn((cmd) => void ran.push([...cmd])),
-      get(async (url) =>
-        url.includes("none")
-          ? new Response("", { status: 404 })
-          : new Response('<svg fill="oklch(0.7 0.1 200)"/>', {
-              headers: { "content-type": "image/svg+xml" },
-            }),
-      ),
-      fonts(["package.json"]),
-      makeWindow(() => ({
-        renderer: null,
-        font: (bytes) => void fontBytes.push(bytes.length),
-        see: {
-          getElementBounds: () => null,
-          getListScrollTop: () => [0],
-          scrollToItem: () => undefined,
-        },
-      })),
-    ],
-    capsules: [
-      exits({ file: process.env.TINKER_EXITS }),
-      memory.client({ peer: w.server }),
-      mail.board({ read: memory.client }),
-      mail.api({ remote: memory.client }),
-      theme.board({ read: memory.client }),
-      theme.api({ remote: memory.client }),
-      ui(),
-      pages({
-        openDrawer: async () => ({
-          onGone: () => undefined,
-          close: async () => undefined,
-          tab: async () => ({
-            show: async (html) => void drew.push(html),
-            loaded: async () => undefined,
-            resize: async () => undefined,
-            measure: async () => ({ images, width: 700, height: 1_700, links: [], codes: [] }),
-            shoot: async (y) => `tile-${y}`,
-          }),
-        }),
-      }),
-      places(),
-    ],
-  }).ready;
-  closers.push(() => app.close());
-
-  const key = (char: string, more: { ctrl?: boolean; key?: string } = {}) =>
-    app.run(press, { input: { key: char, char, ctrl: false, alt: false, ...more } });
-  const at = () => app.resolve(place);
-  await app.run(goTo, { input: { path: "/box/all" } });
-  await until(() => app.resolve(order).length === 2);
-  return { ...w, app, key, at, ran, drew, fontBytes, first: app.resolve(order)[0] ?? "" };
-}
+afterEach(closeAll);
 
 test("j and k walk the list, G and gg reach its ends", async () => {
   const w = await open();

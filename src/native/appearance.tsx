@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { type Swatch as Theme, themeApi, themeBoard } from "@/theme/contract";
 import { dateSteps, type GroupChoice, type GroupItem, ui } from "@/ui";
 
-import { dragGroup, dropGroup, grabGroup } from "./forms";
+import { dragGroup, dropGroup, endLook, grabGroup, pickGroup } from "./forms";
 import { column, looks, row } from "./look";
 import { Icon, type IconName, Label } from "./parts";
 import { place, showScreen } from "./place";
@@ -60,12 +60,10 @@ function Parts({ part }: { part: string }) {
 
 function Gallery({ label, children }: { label: string; children: ReactNode }) {
   const look = useData(looks);
-  const tryLook = useRun(ui.tryLook);
 
   return (
     <div
       testId="gallery"
-      onMouseLeave={() => tryLook.run({ input: {} })}
       style={{
         ...column,
         flexShrink: 0,
@@ -102,6 +100,7 @@ function Tile({
   name,
   on,
   height = 112,
+  tries,
   onTry,
   onPick,
   children,
@@ -110,11 +109,13 @@ function Tile({
   name: string;
   on: boolean;
   height?: number;
+  tries?: string;
   onTry?: () => void;
-  onPick: () => void;
+  onPick?: () => void;
   children?: ReactNode;
 }) {
   const look = useData(looks);
+  const end = useRun(endLook);
   const back = on
     ? { backgroundColor: look.surface, boxShadow: look.card }
     : { backgroundColor: look.raised, hover: { backgroundColor: look.raisedMore } };
@@ -125,6 +126,7 @@ function Tile({
       role="button"
       aria-label={name}
       onMouseEnter={onTry}
+      onMouseLeave={() => (tries ? end.run({ input: { name: tries } }) : undefined)}
       onClick={onPick}
       style={{
         ...column,
@@ -140,6 +142,7 @@ function Tile({
         cursor: "pointer",
         userSelect: "none",
         ...back,
+        pointerEvents: onPick ? undefined : "none",
       }}
     >
       {children}
@@ -163,6 +166,7 @@ function Tile({
             right: 7,
             width: 5,
             height: 5,
+            pointerEvents: "none",
             borderRadius: 3,
             backgroundColor: look.warm,
           }}
@@ -195,6 +199,7 @@ function Bar({
         top: y,
         width: w,
         height: h,
+        pointerEvents: "none",
         borderRadius: Math.min(h / 2, 3),
         backgroundColor: color,
         opacity: faint ? 0.55 : 1,
@@ -213,6 +218,7 @@ function Art({ back, children }: { back?: string; children: ReactNode }) {
         flexShrink: 0,
         width: 52,
         height: 34,
+        pointerEvents: "none",
         borderRadius: 6,
         overflow: "hidden",
         backgroundColor: back ?? look.shut,
@@ -274,6 +280,7 @@ function Themes() {
           id={`theme-${t.name}`}
           name={t.title}
           on={choice === t.name}
+          tries={t.name}
           onTry={() => tryLook.run({ input: { theme: t.name } })}
           onPick={() => choose.run({ input: { name: t.name } })}
         >
@@ -300,6 +307,7 @@ function Fonts() {
           id={`font-${f.name}`}
           name={f.family}
           on={choice === f.name}
+          tries={f.name}
           onTry={() => tryLook.run({ input: { font: f.name } })}
           onPick={() => choose.run({ input: { name: f.name } })}
         >
@@ -423,25 +431,25 @@ function GroupRow({ item, at, none }: { item: GroupItem; at: number; none: numbe
   const look = useData(looks);
   const { step } = useData(ui.groupOrder);
   const held = useData(ui.groupDrag) === item;
-  const move = useRun(ui.moveGroup);
-  const flip = useRun(ui.flipGroup);
+  const pick = useRun(pickGroup);
   const grab = useRun(grabGroup);
   const drag = useRun(dragGroup);
   const drop = useRun(dropGroup);
   const by = item === "date" ? step : item;
-  const pick = () =>
-    item === "none" ? move.run({ input: { item, to: 0 } }) : flip.run({ input: { item } });
 
   return (
     <div
       testId={`row-${item}`}
       onMouseDown={(e) => grab.run({ input: { item, y: e.y ?? 0 } })}
       onMouseMove={(e) => (held ? drag.run({ input: { item, y: e.y ?? 0 } }) : undefined)}
-      onMouseUp={() => void drop.runAsync().then((moved) => (moved ? undefined : pick()))}
+      onMouseUp={() =>
+        void drop.runAsync().then((moved) => (moved ? undefined : pick.run({ input: { item } })))
+      }
       style={{
         ...column,
         flexShrink: 0,
         borderRadius: look.r.md,
+        cursor: "pointer",
         opacity: at > none ? 0.45 : 1,
         boxShadow: held ? look.float : undefined,
       }}
@@ -449,18 +457,21 @@ function GroupRow({ item, at, none }: { item: GroupItem; at: number; none: numbe
       {item === "none" ? (
         <div
           testId="group-none"
-          style={{ ...row, height: 32, justifyContent: "center", cursor: "pointer" }}
+          style={{
+            ...row,
+            height: 32,
+            justifyContent: "center",
+            pointerEvents: "none",
+            borderWidth: 1,
+            borderStyle: "dashed",
+            borderColor: look.veil2,
+            borderRadius: look.r.md,
+          }}
         >
           <Label>None</Label>
         </div>
       ) : (
-        <Tile
-          id={`group-${item}`}
-          name={groupNames[item]}
-          on={at < none}
-          height={84}
-          onPick={() => undefined}
-        >
+        <Tile id={`group-${item}`} name={groupNames[item]} on={at < none} height={84}>
           <GroupArt by={by === "none" ? "off" : by} />
         </Tile>
       )}
@@ -489,6 +500,7 @@ function StackArt({ on }: { on: boolean }) {
   const card = {
     position: "absolute",
     height: on ? 9 : 7,
+    pointerEvents: "none",
     borderRadius: 2,
     backgroundColor: look.raisedMore,
     boxShadow: { ...look.flat, color: look.text3 },
@@ -523,6 +535,7 @@ function Stacking() {
         id="stack-on"
         name="One per conversation"
         on={on}
+        tries="on"
         onTry={() => tryLook.run({ input: { stack: "on" } })}
         onPick={() => set.run({ input: { on: true } })}
       >
@@ -532,6 +545,7 @@ function Stacking() {
         id="stack-off"
         name="Every mail"
         on={!on}
+        tries="off"
         onTry={() => tryLook.run({ input: { stack: "off" } })}
         onPick={() => set.run({ input: { on: false } })}
       >

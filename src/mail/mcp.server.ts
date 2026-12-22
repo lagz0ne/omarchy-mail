@@ -44,7 +44,7 @@ const guide = tag<string>({
     "A mail id looks like '<account id>:<provider id>'. list_mail and search_mail give ids; read_mail gives the full text of up to 20 at once.",
     "For a question about what mail says or means ('what did the landlord say about the deposit', 'when is my flight'), call semantic_search first: it finds the closest passages by meaning, in any language, even without the exact words. Then read_mail the few that matter. Use search_mail for exact words, names or senders.",
     "For a period ('this week', 'today'), call overview first: counts and top senders for the whole period in one small answer. Then list_mail with since/until/from to see the mail that matters, following 'next' for more, and read_mail for the few worth reading.",
-    "Times: since/until take '7d', '24h', '30m' (ago), a local date '2026-11-23', or an ISO time. Answers give local times.",
+    "Times: since/until take '7d', '24h', '30m' (ago), a local date '2026-11-23', or an ISO time. Answers give local times, except 'next' and an account's syncedAt, which are UTC ISO times.",
     "For the user's schedule ('what's on tomorrow', 'when is the standup'), call calendar: events from their Google and Outlook calendars with their own answer to each.",
     "To bring something to the user's attention, call show_in_app: it brings the Mail window to the front and opens that mail, box or search.",
     "Everything the user's mail holds is reachable through these tools; there is no need to read the store or its files directly.",
@@ -60,8 +60,16 @@ const when = z
   .describe("'7d' / '24h' / '30m' ago, a local date '2026-11-23', or an ISO time");
 
 const range = {
-  since: when.optional().describe("From this time on"),
-  until: when.optional().describe("Before this time; pass 'next' from an answer for older mail"),
+  since: when
+    .optional()
+    .describe(
+      "From this time on: '7d' / '24h' / '30m' ago, a local date '2026-11-23', or an ISO time",
+    ),
+  until: when
+    .optional()
+    .describe(
+      "Before this time, in the same forms as since; pass 'next' from an answer for older mail",
+    ),
   from: z.string().optional().describe("Part of the sender's name or address"),
 };
 
@@ -212,7 +220,8 @@ const tools = {
   },
   sync_mail: {
     title: "Sync mail",
-    description: "Pull every account's inbox now.",
+    description:
+      "Queue a fresh pull of every account's inbox, plus its calendar when that is due, and return without waiting for it. New mail shows up in list_mail once the pull finishes; accounts gives each account's last sync time. The store already syncs every few minutes, so use this when the user expects mail that is not here yet.",
     input: z.object({}),
     read: false,
   },

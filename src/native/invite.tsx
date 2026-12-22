@@ -94,8 +94,8 @@ function People({ invite }: { invite: Invite }) {
   return (
     <div style={{ ...row, gap: 12 }}>
       <div style={{ ...row, flexShrink: 0, paddingLeft: 9 }}>
-        {invite.attendees.slice(0, 5).map((p) => (
-          <div key={p.address} style={{ marginLeft: -9 }}>
+        {invite.attendees.slice(0, 5).map((p, i) => (
+          <div key={p.address} style={{ marginLeft: i ? -9 : 0 }}>
             <Face address={p.address} name={p.name} size={14} ring={look.up} />
           </div>
         ))}

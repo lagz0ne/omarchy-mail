@@ -240,28 +240,30 @@ function Reader() {
         flexGrow: 5,
         flexBasis: 0,
         minWidth: 0,
-        gap: 8,
-        padding: 16,
         borderRadius: look.r.xl,
         backgroundColor: look.up,
         boxShadow: look.lifted,
       }}
     >
-      <text style={{ ...words, color: look.fg, fontSize: 15, lineHeight: 22.5, fontWeight: 700 }}>
-        Quarterly plan, final draft
-      </text>
-      <div style={{ ...row, gap: 8 }}>
-        <div style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: look.dim }} />
-        <text style={{ ...words, color: look.fg, fontWeight: 700 }}>Studio Paper</text>
-        <text style={{ ...words, ...clip, color: look.text3, fontSize: 10 }}>
-          hello@studio.paper
+      <div style={{ ...column, gap: 8, padding: 16 }}>
+        <text style={{ ...words, color: look.fg, fontSize: 15, lineHeight: 22.5, fontWeight: 700 }}>
+          Quarterly plan, final draft
         </text>
+        <div style={{ ...row, gap: 8 }}>
+          <div
+            style={{ width: 26, height: 26, borderRadius: look.r.ctl, backgroundColor: look.dim }}
+          />
+          <text style={{ ...words, color: look.fg, fontWeight: 700 }}>Studio Paper</text>
+          <text style={{ ...words, ...clip, color: look.text3, fontSize: 10 }}>
+            hello@studio.paper
+          </text>
+        </div>
+        {body.map((line) => (
+          <text key={line} style={{ ...words, color: look.text2, fontSize: 13, lineHeight: 19.5 }}>
+            {line}
+          </text>
+        ))}
       </div>
-      {body.map((line) => (
-        <text key={line} style={{ ...words, color: look.text2, fontSize: 13, lineHeight: 19.5 }}>
-          {line}
-        </text>
-      ))}
     </div>
   );
 }

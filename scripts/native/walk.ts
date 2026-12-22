@@ -55,6 +55,11 @@ const top = async (name: string) => (await id(name).bounds()).y;
 
 const key = (keys: string) => app.call("keystrokes", { keys });
 
+const ids = async (prefix: string) =>
+  (await app.getByType("div").all()).flatMap(({ testId }) =>
+    testId?.startsWith(prefix) ? [testId] : [],
+  );
+
 const open = async (subject: string) => {
   await app.getByText(subject).click();
   await until(
@@ -137,6 +142,105 @@ const steps: Record<string, () => Promise<void>> = {
   },
 };
 
+const extras: Record<string, () => Promise<void>> = {
+  "a heading stays on top while its mails scroll": async () => {
+    await app.mouse.wheel({ x: 380, y: 400 }, 0, -150);
+    await until("pinned", there("pinned"));
+
+    await app.mouse.wheel({ x: 380, y: 400 }, 0, 4000);
+    await until("unpinned", gone("pinned"));
+  },
+  "dragging the edge resizes the list, double-click resets it": async () => {
+    const was = (await id("reader-idle").bounds()).x;
+    await id("grip-list").dragBy(80, 0);
+    await until("wider", async () => (await id("reader-idle").bounds()).x > was + 60);
+
+    await id("grip-list").click();
+    await id("grip-list").click();
+    await until("reset", async () => (await id("reader-idle").bounds()).x === was);
+  },
+  "dragging an account reorders the sidebar": async () => {
+    const [first = "", second = ""] = await ids("head-");
+    await id(first).dragBy(0, 170);
+    await until("reordered", async () => (await top(first)) > (await top(second)));
+  },
+  "formatting marks the last word and shows a preview": async () => {
+    await open("Lunch Monday?");
+    await key("r");
+    await until("composer", there("draft-text"));
+
+    await id("draft-text").fill("see you there");
+    await until("typed", () => holds("draft", "see you there"));
+
+    await id("mark-bold").click();
+    await until("bold", () => holds("draft", "<strong>there</strong>"));
+
+    await until("preview", there("draft-preview"));
+
+    await id("mark-bullets").click();
+    await until("list", () => holds("draft", "<ul><li>"));
+
+    await id("discard").click();
+    await until("closed", () => holds("draft", '"phase":"closed"'));
+  },
+  "the wand drafts a recipe from a code and saves it": async () => {
+    await app.mouse.wheel({ x: 380, y: 400 }, 0, 4000);
+    await Bun.sleep(100);
+    await open("Your Cloudbox sign-in code");
+    await until("drawn", there("drawn"));
+
+    await id("teach").click();
+    await until("codes", there("code-482913"));
+
+    await id("code-482913").click();
+    await until("editor", there("recipe-editor"));
+
+    await id("recipe-save").click();
+    await until("saved", gone("recipe-editor"));
+  },
+  "a rule needs a sender or a site, then is added and forgotten": async () => {
+    await id("settings").click();
+    await id("tab-routing").click();
+    await until("form", there("rule-add"));
+
+    await id("rule-add").click();
+    await until("asks", async () => (await app.getByText("Give a sender or a site").count()) > 0);
+
+    await id("rule-host").fill("example.com");
+    await id("rule-add").click();
+    await until("rule", async () => (await app.getByText("Links to example.com").count()) > 0);
+
+    const [forget = ""] = await ids("forget-");
+    await id(forget).click();
+    await until("gone", async () => (await app.getByText("Links to example.com").count()) === 0);
+  },
+  "hovering a theme previews it, leaving puts it back": async () => {
+    await id("tab-appearance").click();
+    await until("tiles", there("theme-catppuccin-latte"));
+
+    await id("theme-catppuccin-latte").hover();
+    await until("previewing", async () => (await app.getByText("Previewing").count()) > 0);
+
+    await id("tab-privacy").hover();
+    await until("now", async () => (await app.getByText("Previewing").count()) === 0);
+  },
+  "grouping turns off by click and moves by drag": async () => {
+    await id("part-grouping").click();
+    await until("rows", there("row-sender"));
+
+    await id("row-sender").click();
+    await until(
+      "on",
+      async () => (await id("row-sender").bounds()).y < (await id("row-none").bounds()).y,
+    );
+    await id("row-sender").dragBy(0, 90);
+    await until(
+      "off",
+      async () => (await id("row-sender").bounds()).y > (await id("row-none").bounds()).y,
+    );
+  },
+};
+
 const report = { failed: 0 };
 
 await until("rows", () =>
@@ -146,7 +250,7 @@ await until("rows", () =>
     .then((n) => n > 0),
 );
 
-for (const [name, step] of Object.entries(steps)) {
+for (const [name, step] of Object.entries(process.argv[2] === "more" ? extras : steps)) {
   const at = Date.now();
   const error = await step().then(
     () => "",

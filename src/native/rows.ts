@@ -140,20 +140,7 @@ export const rows = resource({
   },
 });
 
-const top = data({ label: "native.top", initial: { box: "", at: 0 } });
-
-export const seeTop = operation({
-  label: "native.seeTop",
-  input: z.object({ box: z.string(), at: z.number() }),
-  depends: { top: top.atScope.controller },
-  run: ({ top }, { input }) => {
-    const now = top.get();
-    if (now.box === input.box && now.at === input.at) return "same" as const;
-
-    top.set(input);
-    return "moved" as const;
-  },
-});
+export const top = data({ label: "native.top", initial: { box: "", at: 0 } });
 
 export const pinned = resource({
   label: "native.pinned",
@@ -191,6 +178,22 @@ export const seats = resource({
       accounts: Map<string, Native>;
     } = { pane: null, list: null, rows: new Map(), accounts: new Map() };
     return seats;
+  },
+});
+
+export const seeTop = operation({
+  label: "native.seeTop",
+  input: z.object({ box: z.string() }),
+  depends: { top: top.atScope.controller, seer: seer.atScope.controller, seats },
+  run: ({ top, seer, seats }, { input: { box } }) => {
+    const list = seats.list?.id;
+    if (list === undefined) return "absent" as const;
+
+    const [at = 0] = seer.get()?.getListScrollTop(list) ?? [];
+    if (top.get().box === box && top.get().at === at) return "same" as const;
+
+    top.set({ box, at });
+    return "moved" as const;
   },
 });
 

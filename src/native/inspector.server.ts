@@ -10,6 +10,7 @@ import { hopes } from "@/mail/hope";
 import { ui } from "@/ui";
 
 import { order, place, shown } from "./place";
+import { top } from "./rows";
 import { screen } from "./window";
 
 export const commits = data<number>({ label: "inspector.commits", initial: 0 });
@@ -67,6 +68,7 @@ export const inspector = capsule({
       const why = { role: "state", explain: "Shown to the debugger" } as const;
       const seat = load(screen, why);
       const cells: Record<string, Seen> = {
+        top: load(top, why),
         place: load(place, why),
         shown: load(shown, why),
         order: load(order, why),

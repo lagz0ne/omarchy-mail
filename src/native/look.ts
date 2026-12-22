@@ -203,7 +203,7 @@ const dress = operation({
       },
       seat: {
         docked: { margin: 0, back: raised, shadow: float, rows: { min: 10, max: 18 } },
-        inline: { margin: 6, back: up, shadow: lifted, rows: { min: 6, max: 10 } },
+        inline: { margin: 12, back: up, shadow: lifted, rows: { min: 6, max: 10 } },
       },
       font: family,
       hue: {

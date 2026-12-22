@@ -183,6 +183,7 @@ function Count({ n }: { n: number }) {
   return (
     <div
       style={{
+        pointerEvents: "none",
         ...across,
         flexShrink: 0,
         height: 14,
@@ -237,6 +238,7 @@ function RowMark({ account, alias }: { account: Account; alias: string }) {
   return (
     <div
       style={{
+        pointerEvents: "none",
         ...across,
         flexShrink: 0,
         gap: 5,
@@ -276,6 +278,7 @@ function OpenBar() {
   return (
     <div
       style={{
+        pointerEvents: "none",
         position: "absolute",
         left: 5,
         top: 13,
@@ -425,42 +428,39 @@ function Pinned({ box }: { box: string }) {
   const head = useData(pinned({ box }));
   if (!head) return null;
   return (
-    <anchored
-      deferred
-      occlude={false}
-      side="bottom"
-      align="start"
-      style={{ backgroundColor: "transparent" }}
+    <div
+      testId="pinned"
+      style={{ ...column, position: "absolute", top: 0, left: 0, right: 0, pointerEvents: "none" }}
     >
-      <div testId="pinned" style={{ ...column, width: 396, pointerEvents: "none" }}>
-        <div
-          style={{
-            ...across,
-            height: 32,
-            paddingTop: 2,
-            paddingLeft: 18 + head.depth * 8,
-            borderTopLeftRadius: look.r.xl,
-            borderTopRightRadius: look.r.xl,
-            backgroundColor: look.surface,
-          }}
-        >
-          <Label style={{ fontWeight: 700 }}>{head.label}</Label>
-        </div>
-        <div
-          style={{
-            height: 14,
-            background: {
-              type: "linear-gradient",
-              angle: 180,
-              stops: [
-                { color: look.surface, position: 0 },
-                { color: look.surfaceOff, position: 1 },
-              ],
-            },
-          }}
-        />
+      <div
+        style={{
+          ...across,
+          pointerEvents: "none",
+          height: 32,
+          paddingTop: 2,
+          paddingLeft: 18 + head.depth * 8,
+          borderTopLeftRadius: look.r.xl,
+          borderTopRightRadius: look.r.xl,
+          backgroundColor: look.surface,
+        }}
+      >
+        <Label style={{ fontWeight: 700 }}>{head.label}</Label>
       </div>
-    </anchored>
+      <div
+        style={{
+          height: 14,
+          pointerEvents: "none",
+          background: {
+            type: "linear-gradient",
+            angle: 180,
+            stops: [
+              { color: look.surface, position: 0 },
+              { color: look.surfaceOff, position: 1 },
+            ],
+          },
+        }}
+      />
+    </div>
   );
 }
 
@@ -490,13 +490,12 @@ export function Box({ box }: { box: string }) {
         }}
       >
         <BoxState box={box} count={count} />
-        <Pinned box={box} />
         {count > 0 ? (
           <virtual-list
             key={box}
             ref={(one) => void (at.list = one)}
             estimatedItemHeight={64}
-            onVisibleRange={(e) => see.run({ input: { box, at: Math.floor(e.startIndex ?? 0) } })}
+            onVisibleRange={() => see.run({ input: { box } })}
             style={{ flexGrow: 1, minHeight: 0, padding: 6 }}
           >
             {items.map((item, i) =>
@@ -536,6 +535,7 @@ export function Box({ box }: { box: string }) {
             </div>
           </virtual-list>
         ) : null}
+        <Pinned box={box} />
       </div>
     </div>
   );
