@@ -2,6 +2,7 @@ import { operation, resource } from "@tinkered/core";
 import { z } from "zod";
 
 import { themeBoard } from "@/theme/contract";
+import { look as seen } from "@/ui";
 
 const share = z.object({ hex: z.string(), share: z.number(), under: z.string() });
 
@@ -115,15 +116,19 @@ const base = {
   fg: "#cacccc",
   accent: "#798186",
   warm: "#de6145",
+  blue: "#798186",
+  cyan: "#798186",
+  green: "#798186",
+  magenta: "#798186",
+  red: "#de6145",
+  yellow: "#d6b370",
 };
 
-export const looks = resource({
-  label: "native.look",
-  config: {},
-  depends: () => ({ text: themeBoard.themeCss, font: themeBoard.fontCss, mix, veil, drop }),
-  factory: ({ text: themed, font, mix, veil, drop }) => {
-    const text = themed.get();
-    const fontText = font.get();
+const dress = operation({
+  label: "look.dress",
+  input: z.object({ text: z.string(), fontText: z.string() }),
+  depends: { mix, veil, drop },
+  run: ({ mix, veil, drop }, { input: { text, fontText } }) => {
     const own = Object.fromEntries(
       [...text.matchAll(/--([\w-]+):\s*(#[0-9a-f]{3,8})/gi)].map(([, name, hex]) => [name, hex]),
     );
@@ -160,6 +165,13 @@ export const looks = resource({
       drop.run({ input: { shade, fall: [24, 48, -16, 0.4] } }),
     ];
     const words = { fontSize: 13, lineHeight: 19.5 };
+    const surface = mix.run({ input: [c.bg, 0.97, c.fg] });
+    const card = [
+      hairline,
+      drop.run({ input: { shade, fall: [1, 2, 0, 0.1] } }),
+      drop.run({ input: { shade, fall: [1, 3, 0, 0.08] } }),
+    ];
+    const tab = { fontSize: 12, lineHeight: 18, fontWeight: 600 };
 
     return {
       light,
@@ -169,11 +181,16 @@ export const looks = resource({
         on: { backgroundColor: veil2, hover: { backgroundColor: veil2 } },
         off: { backgroundColor: "transparent", hover: { backgroundColor: veil1 } },
       },
-      keyAt: ["off", "on", "hot", "hot"] as const,
       key: {
-        hot: { ink: c.bg, back: c.warm, hover: mix.run({ input: [c.warm, 0.85, c.fg] }) },
-        on: { ink: c.warm, back: warmSoft, hover: veil2 },
-        off: { ink: c.fg, back: veil1, hover: veil2 },
+        hot: {
+          ink: c.bg,
+          back: c.warm,
+          hover: mix.run({ input: [c.warm, 0.85, c.fg] }),
+          weight: 600,
+        },
+        on: { ink: c.warm, back: warmSoft, hover: veil2, weight: 600 },
+        off: { ink: text2, back: raised, hover: veil2, weight: 600 },
+        quiet: { ink: text2, back: "transparent", hover: veil1, weight: 500 },
       },
       ink: {
         on: { icon: c.warm, text: c.fg, tail: c.fg },
@@ -189,13 +206,29 @@ export const looks = resource({
         inline: { margin: 6, back: up, shadow: lifted, rows: { min: 6, max: 10 } },
       },
       font: family,
+      hue: {
+        inbox: c.blue,
+        starred: c.yellow,
+        important: c.yellow,
+        sent: c.cyan,
+        drafts: c.magenta,
+        spam: c.red,
+        trash: text3,
+        archive: c.green,
+        label: text3,
+      },
       fg: c.fg,
       bg: c.bg,
       accent: c.accent,
       warm: c.warm,
       canvas: mix.run({ input: [c["bg-3"], 0.85, c.bg] }),
       pane: mix.run({ input: [c["bg-2"], 0.8, c.bg] }),
-      surface: mix.run({ input: [c.bg, 0.97, c.fg] }),
+      surface,
+      surfaceOff: veil.run({ input: [c.bg, 0] }),
+      segment: {
+        on: { box: { backgroundColor: surface, boxShadow: card }, text: { ...tab, color: c.fg } },
+        off: { box: {}, text: { ...tab, color: text2, hover: { color: c.fg } } },
+      },
       up,
       raised,
       raisedMore: mix.run({ input: [c.bg, 0.85, c.fg] }),
@@ -207,13 +240,11 @@ export const looks = resource({
       soft: veil.run({ input: [c.fg, 0.05] }),
       hair,
       warmSoft,
+      dim: mix.run({ input: [c.accent, 0.4, c.bg] }),
+      warmLine: veil.run({ input: [c.warm, 0.6] }),
       warmUp: mix.run({ input: [c.warm, 0.85, c.fg] }),
       shut: "transparent",
-      card: [
-        hairline,
-        drop.run({ input: { shade, fall: [1, 2, 0, 0.1] } }),
-        drop.run({ input: { shade, fall: [1, 3, 0, 0.08] } }),
-      ],
+      card,
       lifted,
       float,
       inner: { ...flat, color: veil.run({ input: [c.fg, 0.05] }), inset: true },
@@ -226,6 +257,34 @@ export const looks = resource({
         face: Math.min(radius * 0.3, 4),
       },
     };
+  },
+});
+
+export const looks = resource({
+  label: "native.look",
+  config: {},
+  depends: () => ({ text: themeBoard.themeCss, font: themeBoard.fontCss, dress }),
+  factory: ({ text, font, dress }) =>
+    dress.run({ input: { text: text.get(), fontText: font.get() } }),
+});
+
+export const tried = resource({
+  label: "native.tried",
+  config: {},
+  depends: () => ({
+    text: themeBoard.themeCss,
+    font: themeBoard.fontCss,
+    themes: themeBoard.themes.where({}),
+    fonts: themeBoard.fonts.where({}),
+    seen,
+    dress,
+  }),
+  factory: ({ text, font, themes, fonts, seen, dress }) => {
+    const theme = themes.get().find((t) => t.name === seen.theme);
+    const face = fonts.get().find((f) => f.name === seen.font);
+    const themed = theme ? `${theme.vars};color-scheme:${theme.mode}` : text.get();
+    const fontText = face ? `--font:"${face.family}"` : font.get();
+    return dress.run({ input: { text: themed, fontText } });
   },
 });
 

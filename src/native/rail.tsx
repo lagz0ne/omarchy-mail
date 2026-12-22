@@ -1,17 +1,19 @@
 /** @jsxImportSource @gpuix/react */
-import { useData, useRun } from "@tinkered/react";
+import { useData, useResource, useRun } from "@tinkered/react";
 
 import { type Account, mailApi, mailBoard } from "@/mail/contract";
 import { ui } from "@/ui";
 
 import { clip, column, row, looks } from "./look";
+import { carried, dragAccount, dropAccount, grabAccount } from "./panes";
 import { AccountFace, Badge, Icon, IconKey, type IconName, Label } from "./parts";
 import { answerMail, place, showBox, showScreen } from "./place";
-import { accounts as accountsInOrder, boxes, type BoxRow } from "./rows";
+import { accounts as accountsInOrder, boxes, type BoxRow, seats } from "./rows";
 import { words } from "./words";
 
 function RailText({ children, on, color }: { children: string; on: boolean; color: string }) {
   if (!children) return null;
+
   return (
     <text
       style={{
@@ -42,6 +44,7 @@ function RailBox({
   inset = 0,
   unread = 0,
   tail,
+  hue,
   off,
   onClick,
 }: {
@@ -52,12 +55,15 @@ function RailBox({
   inset?: number;
   unread?: number;
   tail?: IconName;
+  hue?: string;
   off?: boolean;
   onClick: () => void;
 }) {
   const look = useData(looks);
-  const ink = look.ink[tone];
   const on = tone === "on";
+  const { icon: lit, ...ink } = look.ink[tone];
+  const tint = { on: lit, off: hue, dim: hue }[tone] ?? look.text3;
+
   return (
     <div
       testId={id}
@@ -76,7 +82,7 @@ function RailBox({
         ...look.tint[on ? "on" : "off"],
       }}
     >
-      <Icon name={icon} size={13} color={ink.icon} />
+      <Icon name={icon} size={13} color={tint} />
       <RailText on={on} color={ink.text}>
         {label}
       </RailText>
@@ -93,6 +99,7 @@ function AllInboxes({ accounts, open }: { accounts: readonly Account[]; open: bo
   const unread = useData(boxes({}))
     .filter((f) => f.kind === "inbox")
     .reduce((sum, f) => sum + f.unread, 0);
+
   return (
     <div
       testId="all-inboxes"
@@ -128,12 +135,23 @@ function AllInboxes({ accounts, open }: { accounts: readonly Account[]; open: bo
 function AccountHead({ account, shut }: { account: Account; shut: boolean }) {
   const look = useData(looks);
   const toggle = useRun(ui.toggleAccount);
+  const grab = useRun(grabAccount);
+  const drag = useRun(dragAccount);
+  const drop = useRun(dropAccount);
+  const held = useData(carried, (c) => c.id === account.id);
   const at = account.email.indexOf("@");
+
   return (
     <>
       <div
         testId={`head-${account.id}`}
-        onClick={() => toggle.run({ input: { id: account.id } })}
+        onMouseDown={(e) => grab.run({ input: { id: account.id, y: e.y ?? 0 } })}
+        onMouseMove={(e) => (held ? drag.run({ input: { y: e.y ?? 0 } }) : undefined)}
+        onMouseUp={() =>
+          void drop
+            .runAsync()
+            .then((moved) => (moved ? null : toggle.run({ input: { id: account.id } })))
+        }
         style={{
           ...row,
           height: 24,
@@ -175,7 +193,9 @@ function AccountHead({ account, shut }: { account: Account; shut: boolean }) {
 }
 
 function FolderPicker({ folders, onDone }: { folders: readonly BoxRow[]; onDone: () => void }) {
+  const look = useData(looks);
   const show = useRun(mailApi["folder.show"]);
+
   return (
     <>
       {folders.map((f) => (
@@ -185,8 +205,9 @@ function FolderPicker({ folders, onDone }: { folders: readonly BoxRow[]; onDone:
           inset={12}
           label={f.title}
           icon={f.icon}
+          hue={f.shown ? look.hue[f.kind] : undefined}
           tone={f.shown ? "off" : "dim"}
-          tail="Eye"
+          tail={f.shown ? "Eye" : "EyeOff"}
           off={f.kind === "inbox" || show.isPending}
           onClick={() => show.run({ input: { account: f.account, id: f.id, on: !f.shown } })}
         />
@@ -211,6 +232,8 @@ function AccountBoxes({ account, open }: { account: Account; open: boolean }) {
   const folders = useData(boxes({})).filter((f) => f.account === account.id);
   const shut = useData(ui.shutAccounts).includes(account.id);
   const editing = useData(ui.foldersEdited) === account.id;
+  const held = useData(carried, (c) => c.moved && c.id === account.id);
+  const at = useResource(seats);
   const shown = folders.filter((f) => f.shown);
   const hidden = folders.length - shown.length;
 
@@ -237,7 +260,17 @@ function AccountBoxes({ account, open }: { account: Account; open: boolean }) {
     );
   }
   return (
-    <div style={{ ...column, flexShrink: 0, gap: 1, marginTop: 6 }}>
+    <div
+      ref={(one) => void (one ? at.accounts.set(account.id, one) : at.accounts.delete(account.id))}
+      style={{
+        ...column,
+        flexShrink: 0,
+        gap: 1,
+        marginTop: 6,
+        borderRadius: look.r.ctl,
+        backgroundColor: held ? look.veil1 : look.shut,
+      }}
+    >
       <AccountHead account={account} shut={shut} />
       {shut ? null : editing ? (
         <FolderPicker
@@ -253,6 +286,7 @@ function AccountBoxes({ account, open }: { account: Account; open: boolean }) {
               inset={12}
               tone={box === f.box ? "on" : "off"}
               icon={f.icon}
+              hue={look.hue[f.kind]}
               label={f.title}
               unread={f.unread}
               onClick={() => go.run({ input: { box: f.box } })}
@@ -290,15 +324,15 @@ function SyncState({ open }: { open: boolean }) {
         ...row,
         height: 28,
         gap: 8,
-        paddingLeft: 6,
-        paddingRight: 6,
+        paddingLeft: 8,
+        paddingRight: 8,
         borderRadius: look.r.ctl,
         cursor: "pointer",
         userSelect: "none",
         hover: { backgroundColor: look.veil1 },
       }}
     >
-      <Icon name="Sync" size={13} color={busy ? look.warm : look.text2} />
+      <Icon name="Sync" size={14} color={busy ? look.warm : look.text2} />
       {open ? <Label>{status}</Label> : null}
     </div>
   );
@@ -308,6 +342,7 @@ function RailHead({ open }: { open: boolean }) {
   const look = useData(looks);
   const toggle = useRun(ui.toggleRail);
   const start = useRun(answerMail);
+
   return (
     <div
       style={{
@@ -342,19 +377,20 @@ function RailHead({ open }: { open: boolean }) {
 function RailFoot({ open }: { open: boolean }) {
   const go = useRun(showScreen);
   const screen = useData(place, (p) => p.screen);
+
   return (
     <div style={{ ...column, flexShrink: 0, gap: 2, paddingTop: 8 }}>
       <SyncState open={open} />
       <RailBox
         id="calendar"
-        tone={screen === "calendar" ? "on" : "dim"}
+        tone={screen === "calendar" ? "on" : "off"}
         icon="Calendar"
         label={open ? "Calendar" : ""}
         onClick={() => go.run({ input: { screen: "calendar" } })}
       />
       <RailBox
         id="settings"
-        tone={screen === "settings" ? "on" : "dim"}
+        tone={screen === "settings" ? "on" : "off"}
         icon="Gear"
         label={open ? "Settings" : ""}
         onClick={() => go.run({ input: { screen: "settings" } })}
@@ -394,7 +430,9 @@ export function Rail() {
           ...column,
           flexGrow: 1,
           minHeight: 0,
+          gap: 2,
           marginTop: 4,
+          paddingTop: 6,
           overflowX: "hidden",
           overflowY: "scroll",
         }}

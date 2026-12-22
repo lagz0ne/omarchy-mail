@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { mailApi } from "@/mail/contract";
 
-import { type Drawer, type Link, openDrawer, type Tab } from "./drawer.server";
+import { type Code, type Drawer, type Link, openDrawer, type Tab } from "./drawer.server";
 import { order, shown } from "./place";
 import { scale } from "./scale";
 
@@ -13,6 +13,7 @@ export type Page = {
   readonly cut: boolean;
   readonly tiles: readonly { readonly src: string; readonly y: number; readonly h: number }[];
   readonly links: readonly Link[];
+  readonly codes: readonly Code[];
 };
 
 const browsers = tag<readonly string[]>({
@@ -106,6 +107,7 @@ const capture = operation({
       height,
       cut: seen.height > tallest,
       links: seen.links.filter((l) => l.y < height),
+      codes: seen.codes.filter((c) => c.y < height),
     };
     const tiles: Page["tiles"][number][] = [];
     for (let y = 0; y < height; y += tile) {

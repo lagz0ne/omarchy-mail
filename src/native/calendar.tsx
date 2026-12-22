@@ -7,7 +7,7 @@ import { signIn } from "@/mail/hope";
 import { followLink } from "@/mail/links";
 
 import { clip, column, row, looks } from "./look";
-import { AccountFace, Icon, IconKey, Key, Label } from "./parts";
+import { AccountFace, Icon, IconKey, Key, Label, Page } from "./parts";
 import { words } from "./words";
 
 const answers: Record<string, string> = {
@@ -19,15 +19,16 @@ const answers: Record<string, string> = {
 function EventTime({ event }: { event: EventRow }) {
   const say = useData(words({}));
   const look = useData(looks);
-  const until = event.allDay ? "" : say.time(event.end);
   return (
-    <div style={{ ...column, width: 72, flexShrink: 0 }}>
-      <text style={{ color: look.fg, fontSize: 12, lineHeight: 17, fontWeight: 600 }}>
+    <div style={{ ...column, width: 52, flexShrink: 0 }}>
+      <text style={{ color: look.text2, fontSize: 11, lineHeight: 16.5, fontWeight: 600 }}>
         {event.allDay ? "All day" : say.time(event.start)}
       </text>
-      {until ? (
-        <text style={{ color: look.text3, fontSize: 11, lineHeight: 15 }}>{until}</text>
-      ) : null}
+      {event.allDay ? null : (
+        <text style={{ color: look.text3, fontSize: 9, lineHeight: 14 }}>
+          {say.time(event.end)}
+        </text>
+      )}
     </div>
   );
 }
@@ -35,46 +36,52 @@ function EventTime({ event }: { event: EventRow }) {
 function EventMain({ event }: { event: EventRow }) {
   const look = useData(looks);
   const where = [event.location, event.calendarName].filter(Boolean).join(" · ");
+  const drawn =
+    event.answer === "no"
+      ? ({ color: look.text3, textDecoration: "line-through" } as const)
+      : ({ color: look.fg } as const);
   return (
     <div style={{ ...column, flexGrow: 1, flexBasis: 0, minWidth: 0 }}>
-      <text
-        style={{
-          ...clip,
-          color: look.fg,
-          fontSize: 13,
-          lineHeight: 19,
-          fontWeight: 700,
-          textDecoration: event.answer === "no" ? "line-through" : "none",
-        }}
-      >
+      <text style={{ ...clip, fontSize: 13, lineHeight: 19.5, fontWeight: 600, ...drawn }}>
         {event.title || "(no title)"}
       </text>
-      <div style={{ ...row, gap: 6 }}>
-        <text style={{ ...clip, color: look.text3, fontSize: 12, lineHeight: 17 }}>{where}</text>
-        {event.repeats ? <Icon name="Repeat" size={11} color={look.text3} /> : null}
+      <div style={{ ...row, gap: 4 }}>
+        <text style={{ ...clip, color: look.text3, fontSize: 12, lineHeight: 18 }}>{where}</text>
+        {event.repeats ? <Icon name="Repeat" size={12} color={look.text3} /> : null}
       </div>
     </div>
   );
 }
 
-function EventSide({ event, account }: { event: EventRow; account: Account | undefined }) {
+function Ask({ answer }: { answer: EventRow["answer"] }) {
   const look = useData(looks);
-  const open = useRun(followLink);
-  const ask = answers[event.answer];
+  const ask = answers[answer];
+  if (!ask) return null;
+
+  if (answer !== "waiting") return <Label>{ask}</Label>;
   return (
-    <>
-      {ask ? (
-        <Label color={event.answer === "waiting" ? look.warm : look.text3}>{ask}</Label>
-      ) : null}
+    <div style={{ ...row, gap: 4 }}>
+      <div style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: look.warm }} />
+      <Label color={look.warm}>{ask}</Label>
+    </div>
+  );
+}
+
+function EventSide({ event, account }: { event: EventRow; account: Account | undefined }) {
+  const open = useRun(followLink);
+  return (
+    <div style={{ ...row, flexShrink: 0, gap: 6 }}>
+      <Ask answer={event.answer} />
       {event.call ? (
         <IconKey
           id={`join-${event.id}`}
           icon="Video"
+          filled
           onClick={() => open.run({ input: { url: event.call, id: "" } })}
         />
       ) : null}
       {account ? <AccountFace account={account} size={14} /> : null}
-    </>
+    </div>
   );
 }
 
@@ -88,7 +95,7 @@ const EventItem = memo(function EventItem({
   const look = useData(looks);
   const say = useData(words({}));
   const phase = say.phase(event, Date.now());
-  const back = phase === "going" ? { backgroundColor: look.warmSoft } : look.tint.off;
+  const going = phase === "going";
   return (
     <div
       testId={`event-${event.id}`}
@@ -96,22 +103,26 @@ const EventItem = memo(function EventItem({
         ...row,
         flexShrink: 0,
         gap: 12,
-        minHeight: 46,
+        minHeight: 44,
+        paddingTop: 6,
+        paddingBottom: 6,
         paddingLeft: 12,
         paddingRight: 12,
         borderRadius: look.r.lg,
-        opacity: phase === "faded" ? 0.5 : 1,
-        ...back,
+        opacity: event.end <= Date.now() ? 0.5 : 1,
+        ...(going
+          ? { ...look.tint.on, boxShadow: { ...look.inner, spreadRadius: 1 } }
+          : look.tint.off),
       }}
     >
       <EventTime event={event} />
       <div
         style={{
           width: 3,
-          height: 30,
+          height: 37.5,
           flexShrink: 0,
           borderRadius: 2,
-          backgroundColor: event.color || look.accent,
+          backgroundColor: event.color || (going ? look.warm : look.text3),
         }}
       />
       <EventMain event={event} />
@@ -182,65 +193,73 @@ export function CalendarPage() {
     : "No calendar connected yet";
 
   return (
-    <div
-      testId="calendar-page"
-      style={{ ...column, flexGrow: 1, flexBasis: 0, minWidth: 0, height: "100%", gap: 8 }}
+    <Page
+      id="calendar-page"
+      head={
+        <div
+          style={{
+            ...column,
+            flexShrink: 0,
+            gap: 2,
+            paddingTop: 36,
+            paddingBottom: 12,
+            paddingLeft: 24,
+          }}
+        >
+          <Label>{above}</Label>
+          <text style={{ color: look.fg, fontSize: 15, lineHeight: 16.5, fontWeight: 700 }}>
+            Calendar
+          </text>
+        </div>
+      }
     >
-      <div style={{ ...column, flexShrink: 0, gap: 2, paddingTop: 15, paddingLeft: 4 }}>
-        <Label>{above}</Label>
-        <text style={{ color: look.fg, fontSize: 22, lineHeight: 26, fontWeight: 700 }}>
-          Calendar
-        </text>
-      </div>
       <div
         style={{
           ...column,
           flexGrow: 1,
           minHeight: 0,
-          alignItems: "center",
-          paddingTop: 12,
-          paddingBottom: 12,
-          borderRadius: look.r.xl,
-          backgroundColor: look.surface,
-          boxShadow: look.card,
+          gap: 16,
+          paddingTop: 16,
+          paddingBottom: 24,
+          paddingLeft: 24,
+          paddingRight: 24,
           overflowX: "hidden",
           overflowY: "scroll",
           scrollbarColor: look.veil2,
           scrollbarWidth: 5,
         }}
       >
-        <div
-          style={{
-            ...column,
-            flexShrink: 0,
-            width: "100%",
-            maxWidth: 820,
-            gap: 14,
-            paddingLeft: 12,
-            paddingRight: 12,
-          }}
-        >
-          <Connects accounts={accounts} />
-          {ahead.length === 0 ? <Label>Nothing coming up.</Label> : null}
-          {[...days].map(([day, list]) => (
-            <div key={day} style={{ ...column, flexShrink: 0, gap: 1 }}>
-              <Label
-                color={day === today ? look.warm : look.text3}
-                style={{ paddingLeft: 12, paddingBottom: 4, fontWeight: 700 }}
-              >
-                {say.day(day, today)}
-              </Label>
-              {list.map((e) => (
-                <EventItem
-                  key={`${e.account}/${e.id}`}
-                  event={e}
-                  account={accounts.find((a) => a.id === e.account)}
-                />
-              ))}
-            </div>
-          ))}
-        </div>
+        <Connects accounts={accounts} />
+        {ahead.length === 0 ? (
+          <text style={{ color: look.text3, fontSize: 13, lineHeight: 19.5 }}>
+            Nothing coming up.
+          </text>
+        ) : null}
+        {[...days].map(([day, list]) => (
+          <div key={day} style={{ ...column, flexShrink: 0, gap: 2 }}>
+            <text
+              style={{
+                paddingTop: 4,
+                paddingBottom: 6,
+                paddingLeft: 12,
+                color: day === today ? look.warm : look.text3,
+                fontSize: 11,
+                lineHeight: 16.5,
+                fontWeight: 700,
+              }}
+            >
+              {say.day(day, today)}
+            </text>
+            {list.map((e) => (
+              <EventItem
+                key={`${e.account}/${e.id}`}
+                event={e}
+                account={accounts.find((a) => a.id === e.account)}
+              />
+            ))}
+          </div>
+        ))}
       </div>
-    </div>
+    </Page>
   );
 }

@@ -82,7 +82,7 @@ async function open(images = 0) {
             show: async (html) => void drew.push(html),
             loaded: async () => undefined,
             resize: async () => undefined,
-            measure: async () => ({ images, width: 700, height: 1_700, links: [] }),
+            measure: async () => ({ images, width: 700, height: 1_700, links: [], codes: [] }),
             shoot: async (y) => `tile-${y}`,
           }),
         }),

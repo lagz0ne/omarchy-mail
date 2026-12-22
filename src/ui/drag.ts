@@ -4,7 +4,7 @@ import { layout, railOpen, saveLayout, toggleRail } from "./index";
 
 const host = tag<Window>({ label: "drag.window" });
 
-const limits = tag<{
+export const limits = tag<{
   readonly rail: readonly [number, number];
   readonly list: readonly [number, number];
 }>({
@@ -12,7 +12,7 @@ const limits = tag<{
   default: { rail: [140, 360], list: [260, 640] },
 });
 
-const fold = tag<{ readonly below: number; readonly shut: number }>({
+export const fold = tag<{ readonly below: number; readonly shut: number }>({
   label: "drag.fold",
   default: { below: 96, shut: 52 },
 });

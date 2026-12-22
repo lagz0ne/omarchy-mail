@@ -12,7 +12,9 @@ const props: Record<string, object> = {
   StepIcon: { back: true },
 };
 
-const drawn = Object.entries(set).flatMap(([name, icon]) => {
+const twice = { ...set, EyeOffIcon: () => set.EyeIcon({ on: false }) };
+
+const drawn = Object.entries(twice).flatMap(([name, icon]) => {
   if (typeof icon !== "function" || name === "Icon" || !name.endsWith("Icon")) return [];
 
   const node: ReactNode = Reflect.apply(icon, undefined, [props[name] ?? {}]);

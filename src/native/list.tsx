@@ -9,7 +9,7 @@ import { ui } from "@/ui";
 import { clip, column, row as across, looks } from "./look";
 import { AccountFace, Icon, IconKey, Key, Label, TextLink } from "./parts";
 import { actOnGroup, armBriefly, nearGroup, openMail, place } from "./place";
-import { heading, rows, seats } from "./rows";
+import { heading, pinned, rows, seats, seeTop } from "./rows";
 import { words as phrases } from "./words";
 
 function BoxHead({ box, count }: { box: string; count: number }) {
@@ -18,10 +18,18 @@ function BoxHead({ box, count }: { box: string; count: number }) {
 
   return (
     <div
-      style={{ ...column, flexShrink: 0, gap: 2, paddingTop: 15, paddingLeft: 4, paddingRight: 8 }}
+      style={{
+        ...column,
+        flexShrink: 0,
+        minHeight: 57.5,
+        gap: 3,
+        paddingTop: 13,
+        paddingLeft: 4,
+        paddingRight: 8,
+      }}
     >
       <Label style={clip}>{query ? `Search · ${count} found` : above}</Label>
-      <text style={{ ...clip, color: look.fg, fontSize: 22, lineHeight: 26, fontWeight: 700 }}>
+      <text style={{ ...clip, color: look.fg, fontSize: 22, lineHeight: 24, fontWeight: 700 }}>
         {query || title}
       </text>
       {query ? <Servers q={asked} /> : null}
@@ -74,7 +82,7 @@ function TrashAll({
   const arm = useRun(armBriefly);
 
   return armed ? (
-    <Key id={`trash-sure-${label}`} on icon="Trash" onClick={onSure}>
+    <Key id={`trash-sure-${label}`} as="on" icon="Trash" onClick={onSure}>
       {`Trash ${count} ${count === 1 ? "mail" : "mails"}?`}
     </Key>
   ) : (
@@ -141,8 +149,9 @@ function GroupHead({
         ...across,
         width: "100%",
         gap: 2,
-        height: 30,
-        marginTop: top && !first ? 8 : 0,
+        height: 26.5,
+        paddingTop: 2,
+        marginTop: top && !first ? 10 : 0,
         paddingLeft: 12 + depth * 8,
         paddingRight: 6,
         userSelect: "none",
@@ -190,7 +199,13 @@ function Count({ n }: { n: number }) {
   );
 }
 
-function RowTop({ row, count, unread, words }: RowInk & { row: Row; count: number }) {
+function RowTop({
+  row,
+  count,
+  unread,
+  on,
+  words,
+}: RowInk & { row: Row; count: number; on: boolean }) {
   const say = useData(phrases({}));
   const look = useData(looks);
   const starred = useData(hopes, (h) => h.starred[row.id] ?? row.starred);
@@ -198,13 +213,13 @@ function RowTop({ row, count, unread, words }: RowInk & { row: Row; count: numbe
     <div style={{ ...across, width: "100%", gap: 6 }}>
       <text style={{ ...clip, ...words }}>{row.fromName || row.fromAddr}</text>
       <Count n={count} />
-      {starred ? <Icon name="Star" size={12} color={look.warm} /> : null}
+      {starred ? <Icon name="Star" size={12} color={look.hue.starred} /> : null}
       <div style={{ flexGrow: 1 }} />
       <text
         style={{
           flexShrink: 0,
           paddingLeft: 6,
-          color: unread ? look.warm : look.text3,
+          color: unread ? look.warm : on ? look.text2 : look.text3,
           fontSize: 11,
           lineHeight: 16.5,
           fontWeight: words.fontWeight,
@@ -246,7 +261,7 @@ function RowSubject({
 }) {
   const look = useData(looks);
   return (
-    <div style={{ ...across, width: "100%", gap: 6 }}>
+    <div style={{ ...across, width: "100%", gap: 4 }}>
       {row.attach ? <Icon name="Clip" size={12} color={look.text3} /> : null}
       <text style={{ ...clip, ...words, flexGrow: 1, flexBasis: 0 }}>
         {row.subject || "(no subject)"}
@@ -300,6 +315,7 @@ const MessageRow = memo(function MessageRow({
           ...column,
           position: "relative",
           width: "100%",
+          height: row.snippet ? 74 : 56,
           paddingTop: 8,
           paddingBottom: 9,
           paddingLeft: 13,
@@ -311,7 +327,7 @@ const MessageRow = memo(function MessageRow({
         }}
       >
         {on ? <OpenBar /> : null}
-        <RowTop row={row} count={more.length} unread={unread} words={words} />
+        <RowTop row={row} count={more.length} unread={unread} on={on} words={words} />
         <RowSubject row={row} words={words} mark={mark} />
         {row.snippet ? (
           <text style={{ ...clip, color: look.text3, fontSize: 12, lineHeight: 18 }}>
@@ -404,12 +420,57 @@ export function Notice() {
   );
 }
 
+function Pinned({ box }: { box: string }) {
+  const look = useData(looks);
+  const head = useData(pinned({ box }));
+  if (!head) return null;
+  return (
+    <anchored
+      deferred
+      occlude={false}
+      side="bottom"
+      align="start"
+      style={{ backgroundColor: "transparent" }}
+    >
+      <div testId="pinned" style={{ ...column, width: 396, pointerEvents: "none" }}>
+        <div
+          style={{
+            ...across,
+            height: 32,
+            paddingTop: 2,
+            paddingLeft: 18 + head.depth * 8,
+            borderTopLeftRadius: look.r.xl,
+            borderTopRightRadius: look.r.xl,
+            backgroundColor: look.surface,
+          }}
+        >
+          <Label style={{ fontWeight: 700 }}>{head.label}</Label>
+        </div>
+        <div
+          style={{
+            height: 14,
+            background: {
+              type: "linear-gradient",
+              angle: 180,
+              stops: [
+                { color: look.surface, position: 0 },
+                { color: look.surfaceOff, position: 1 },
+              ],
+            },
+          }}
+        />
+      </div>
+    </anchored>
+  );
+}
+
 export function Box({ box }: { box: string }) {
   const look = useData(looks);
   const width = useData(ui.layout, (l) => l.list);
   const accounts = useData(mailBoard.accounts.where({}));
   const { items, count } = useData(rows({ box }));
   const at = useResource(seats);
+  const see = useRun(seeTop);
   const mixed = box === "all" || box.startsWith("search:");
 
   return (
@@ -419,6 +480,7 @@ export function Box({ box }: { box: string }) {
         ref={(one) => void (at.pane = one)}
         style={{
           ...column,
+          position: "relative",
           flexGrow: 1,
           minHeight: 0,
           borderRadius: look.r.xl,
@@ -428,11 +490,13 @@ export function Box({ box }: { box: string }) {
         }}
       >
         <BoxState box={box} count={count} />
+        <Pinned box={box} />
         {count > 0 ? (
           <virtual-list
             key={box}
             ref={(one) => void (at.list = one)}
             estimatedItemHeight={64}
+            onVisibleRange={(e) => see.run({ input: { box, at: Math.floor(e.startIndex ?? 0) } })}
             style={{ flexGrow: 1, minHeight: 0, padding: 6 }}
           >
             {items.map((item, i) =>

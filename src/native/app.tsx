@@ -2,7 +2,7 @@
 import { render } from "@gpuix/react";
 import { ws } from "@tinkered/bun/client";
 import { createScope } from "@tinkered/core";
-import { ScopeProvider, useData } from "@tinkered/react";
+import { ScopeProvider, useData, useRun } from "@tinkered/react";
 import { Profiler } from "react";
 
 import { mail } from "@/mail";
@@ -12,6 +12,7 @@ import { ui } from "@/ui";
 
 import { CalendarPage } from "./calendar";
 import { NewMail } from "./compose";
+import { RecipeEditor } from "./finds";
 import { commits, inspector } from "./inspector.server";
 import { press } from "./keys";
 import { Box, Notice } from "./list";
@@ -20,6 +21,7 @@ import { memory } from "./memory";
 import { origin } from "./origin";
 import { pages } from "./pages";
 import { Palette } from "./palette";
+import { dragPane, dropPane, grabPane, held, resetPane } from "./panes";
 import { goTo, place, places } from "./place";
 import { Rail } from "./rail";
 import { LinkMenu, Reader } from "./reader";
@@ -53,6 +55,38 @@ await live.settle(readScale, { input: { fixed: Number(process.env.MAIL_SCALE ?? 
 
 const renderer = live.run(openWindow);
 
+function Grip({ pane }: { pane: "rail" | "list" }) {
+  const look = useData(looks);
+  const on = useData(held, (h) => h.pane === pane);
+  const grab = useRun(grabPane);
+  const drag = useRun(dragPane);
+  const drop = useRun(dropPane);
+  const reset = useRun(resetPane);
+
+  return (
+    <div
+      testId={`grip-${pane}`}
+      onMouseDown={(e) =>
+        (e.clickCount ?? 1) > 1
+          ? reset.run({ input: { pane } })
+          : grab.run({ input: { pane, x: e.x ?? 0 } })
+      }
+      onMouseMove={(e) => (on ? drag.run({ input: { pane, x: e.x ?? 0 } }) : undefined)}
+      onMouseUp={() => (on ? drop.run() : undefined)}
+      style={{
+        flexShrink: 0,
+        width: 6,
+        marginTop: 12,
+        marginBottom: 12,
+        borderRadius: 3,
+        cursor: "col-resize",
+        backgroundColor: on ? look.veil2 : look.shut,
+        hover: { backgroundColor: look.veil1 },
+      }}
+    />
+  );
+}
+
 function Shell() {
   const look = useData(looks);
   const { screen, box } = useData(place);
@@ -60,15 +94,16 @@ function Shell() {
   const mailScreen = (
     <>
       {wide ? null : <Box box={box} />}
+      {wide ? null : <Grip pane="list" />}
       <Reader />
     </>
   );
+
   return (
     <div
       testId="app"
       style={{
         display: "flex",
-        gap: 6,
         padding: 6,
         width: "100%",
         height: "100%",
@@ -77,12 +112,14 @@ function Shell() {
       }}
     >
       {wide ? null : <Rail />}
+      {wide ? null : <Grip pane="rail" />}
       {screen === "mail" ? mailScreen : null}
       {screen === "calendar" ? <CalendarPage /> : null}
       {screen === "settings" ? <SettingsPage /> : null}
       <NewMail />
       <Notice />
       <LinkMenu />
+      <RecipeEditor />
       <Palette />
     </div>
   );

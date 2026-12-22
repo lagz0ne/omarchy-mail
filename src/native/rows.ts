@@ -140,6 +140,33 @@ export const rows = resource({
   },
 });
 
+const top = data({ label: "native.top", initial: { box: "", at: 0 } });
+
+export const seeTop = operation({
+  label: "native.seeTop",
+  input: z.object({ box: z.string(), at: z.number() }),
+  depends: { top: top.atScope.controller },
+  run: ({ top }, { input }) => {
+    const now = top.get();
+    if (now.box === input.box && now.at === input.at) return "same" as const;
+
+    top.set(input);
+    return "moved" as const;
+  },
+});
+
+export const pinned = resource({
+  label: "native.pinned",
+  config: { box: box.required },
+  depends: (c) => ({ list: rows({ box: c.box }), top }),
+  factory: ({ list, top }, { config }) => {
+    const at = top.box === config.box ? top.at : 0;
+    const { items } = list.get();
+    const head = items.slice(0, at + 1).findLast((item) => item.kind === "head");
+    return head?.kind === "head" && items[at] !== head ? head : null;
+  },
+});
+
 export const lines = data<readonly string[]>({ label: "native.lines", initial: [] });
 
 type Bounds = { readonly y: number; readonly height: number };
@@ -157,11 +184,12 @@ export const seer = data<Seer | null>({ label: "native.seer", initial: null });
 export const seats = resource({
   label: "native.seats",
   factory: () => {
-    const seats: { pane: Native | null; list: Native | null; rows: Map<string, Native> } = {
-      pane: null,
-      list: null,
-      rows: new Map(),
-    };
+    const seats: {
+      pane: Native | null;
+      list: Native | null;
+      rows: Map<string, Native>;
+      accounts: Map<string, Native>;
+    } = { pane: null, list: null, rows: new Map(), accounts: new Map() };
     return seats;
   },
 });
@@ -201,7 +229,7 @@ export const landOn = operation({
   },
 });
 
-const boundsOf = operation({
+export const boundsOf = operation({
   label: "native.boundsOf",
   input: z.object({ id: z.number().optional() }),
   depends: { seer: seer.atScope.controller },

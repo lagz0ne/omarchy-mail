@@ -1,29 +1,31 @@
 /** @jsxImportSource @gpuix/react */
 import { useController, useData, useRun } from "@tinkered/react";
-import { type ReactNode } from "react";
 
 import {
   type Account,
   type Address,
-  mailApi,
   mailBoard,
   type Opened,
   type ThreadItem,
 } from "@/mail/contract";
-import { hopeAnswer, hopes, said, signIn } from "@/mail/hope";
+import { hopes } from "@/mail/hope";
 import {
   chooseLink,
-  followLink,
   hideLinkMenu,
+  linkGesture,
   linkMenu,
   linkRemember,
+  pickSelection,
   rememberLink,
   showLinkMenu,
 } from "@/mail/links";
+import { picking } from "@/mail/teach";
 import { ui } from "@/ui";
 
 import { DraftForm } from "./compose";
 import { copyText, openUrl } from "./desktop";
+import { Finds } from "./finds";
+import { InviteCard } from "./invite";
 import { clip, column, row, looks } from "./look";
 import { origin } from "./origin";
 import { room, shownPage } from "./pages";
@@ -40,6 +42,7 @@ import {
   stepThread,
 } from "./place";
 import { boxes } from "./rows";
+import { flipPicking } from "./teach";
 import { words } from "./words";
 
 function Quiet({ title, text }: { title: string; text: string }) {
@@ -67,8 +70,10 @@ function Quiet({ title, text }: { title: string; text: string }) {
 
 function Drawn({ id }: { id: string }) {
   const look = useData(looks);
-  const open = useRun(followLink);
+  const open = useRun(linkGesture);
   const menu = useRun(showLinkMenu);
+  const pick = useRun(pickSelection);
+  const teaching = useData(picking) === id;
   const width = useData(room);
   const widen = useController(room);
 
@@ -123,9 +128,18 @@ function Drawn({ id }: { id: string }) {
                 key={i}
                 testId={`link-${i}`}
                 onClick={(event) =>
-                  event.modifiers?.shift
-                    ? menu.run({ input: { url: l.href, id, x: event.x ?? 0, y: event.y ?? 0 } })
-                    : open.run({ input: { url: l.href, id } })
+                  open.run({
+                    input: {
+                      type: "click",
+                      button: 0,
+                      shift: event.modifiers?.shift ?? false,
+                      url: l.href,
+                      text: l.text,
+                      id,
+                      x: event.x ?? 0,
+                      y: event.y ?? 0,
+                    },
+                  })
                 }
                 onAuxClick={(event) =>
                   menu.run({ input: { url: l.href, id, x: event.x ?? 0, y: event.y ?? 0 } })
@@ -142,6 +156,26 @@ function Drawn({ id }: { id: string }) {
                 }}
               />
             ))}
+            {teaching
+              ? page.codes.map((c, i) => (
+                  <div
+                    key={`c${i}`}
+                    testId={`code-${c.text}`}
+                    onClick={() => pick.run({ input: { id, value: c.text, before: c.before } })}
+                    style={{
+                      position: "absolute",
+                      left: c.x * k - 2,
+                      top: c.y * k - 1,
+                      width: c.w * k + 4,
+                      height: c.h * k + 2,
+                      borderRadius: 4,
+                      cursor: "pointer",
+                      backgroundColor: look.warmSoft,
+                      boxShadow: { ...look.flat, spreadRadius: 1, color: look.warm },
+                    }}
+                  />
+                ))
+              : null}
           </div>
         </div>
       ) : (
@@ -261,141 +295,6 @@ function Who({
   );
 }
 
-function Strip({ children, id }: { children: ReactNode; id: string }) {
-  const look = useData(looks);
-  return (
-    <div
-      testId={id}
-      style={{
-        ...row,
-        flexShrink: 0,
-        flexWrap: "wrap",
-        gap: 10,
-        marginLeft: 6,
-        marginRight: 6,
-        marginBottom: 6,
-        padding: 10,
-        borderRadius: look.r.md,
-        backgroundColor: look.veil1,
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-function Finds({ message }: { message: Opened }) {
-  const look = useData(looks);
-  const { finds } = message;
-  const copy = useRun(mailApi["code.copy"]);
-  const open = useRun(followLink);
-  if (!finds.code && !finds.link) return null;
-  const { link } = finds;
-
-  return (
-    <Strip id="finds">
-      {finds.code ? (
-        <>
-          <Label>{finds.codeBy || "Guess"}</Label>
-          <text style={{ color: look.fg, fontSize: 15, lineHeight: 22, fontWeight: 700 }}>
-            {finds.code}
-          </text>
-          <Key id="copy-code" icon="Copy" onClick={() => copy.run({ input: { code: finds.code } })}>
-            {copy.isSuccess ? "Copied" : "Copy the code"}
-          </Key>
-        </>
-      ) : null}
-      {link ? (
-        <Key
-          id="sign-in"
-          icon="Out"
-          onClick={() => open.run({ input: { url: link.url, id: message.id } })}
-        >
-          {`Sign in at ${link.host}`}
-        </Key>
-      ) : null}
-    </Strip>
-  );
-}
-
-type Invite = NonNullable<Opened["invite"]>;
-
-function InviteFacts({ invite }: { invite: Invite }) {
-  const say = useData(words({}));
-  const look = useData(looks);
-
-  const place = invite.location === invite.call ? "" : invite.location;
-  const facts = [say.invite(invite), invite.repeats, place].filter(Boolean).join(" · ");
-  const by = invite.organizer.name || invite.organizer.address;
-  return (
-    <div style={{ ...column, flexGrow: 1, flexBasis: 0, minWidth: 180 }}>
-      <text style={{ ...clip, color: look.fg, fontSize: 13, lineHeight: 19, fontWeight: 700 }}>
-        {invite.method === "cancel" ? `Cancelled: ${invite.title}` : invite.title}
-      </text>
-      <text style={{ color: look.text2, fontSize: 12, lineHeight: 18 }}>{facts}</text>
-      {by ? <Label>{`From ${by} · ${invite.attendees.length} invited`}</Label> : null}
-    </div>
-  );
-}
-
-const answerWords = { yes: "Going", maybe: "Maybe", no: "Not going" } as const;
-
-function Answers({ id, invite, account }: { id: string; invite: Invite; account: Account }) {
-  const answer = useRun(hopeAnswer);
-  const begin = useRun(signIn);
-  const { uid } = invite;
-  const kept = useData(said, (s) => s[uid]);
-  const events = useData(mailBoard.events.where({}));
-  const states = useData(mailBoard.calendarStates.where({}));
-  const event = events.find((e) => e.account === account.id && e.uid === uid);
-  const mine = kept ?? (event?.answer || invite.mine);
-
-  if (states.find((c) => c.account === account.id)?.state === "needs") {
-    return (
-      <Key
-        id="connect"
-        icon="Calendar"
-        onClick={() => begin.run({ input: { provider: account.provider } })}
-      >
-        Connect calendar
-      </Key>
-    );
-  }
-  return (["yes", "maybe", "no"] as const).map((a) => (
-    <Key
-      key={a}
-      id={`answer-${a}`}
-      on={mine === a}
-      onClick={() => answer.run({ input: { id, uid, answer: a } })}
-    >
-      {answerWords[a]}
-    </Key>
-  ));
-}
-
-function InviteCard({ message, account }: { message: Opened; account: Account | undefined }) {
-  const look = useData(looks);
-  const open = useRun(followLink);
-  const { id, invite } = message;
-  if (!invite) return null;
-
-  const { uid, call, method } = invite;
-  const asks = uid !== "" && method === "request";
-  const answerer = asks && account?.provider !== "gmail" ? account : undefined;
-  return (
-    <Strip id="invite">
-      <Icon name="Calendar" size={16} color={look.warm} />
-      <InviteFacts invite={invite} />
-      {call ? (
-        <Key id="join" icon="Video" onClick={() => open.run({ input: { url: call, id } })}>
-          Join
-        </Key>
-      ) : null}
-      {answerer ? <Answers id={id} invite={invite} account={answerer} /> : null}
-    </Strip>
-  );
-}
-
 function Images({ message }: { message: Opened }) {
   const look = useData(looks);
   const images = useData(place, (p) => p.images);
@@ -425,6 +324,7 @@ function Images({ message }: { message: Opened }) {
 }
 
 function Foot({ message }: { message: Opened }) {
+  const look = useData(looks);
   const say = useData(words({}));
   const show = useRun(openUrl);
   const { id, remote, attachments } = message;
@@ -432,19 +332,43 @@ function Foot({ message }: { message: Opened }) {
 
   return (
     <div
-      style={{ ...row, flexShrink: 0, minHeight: 38, gap: 10, paddingLeft: 14, paddingRight: 14 }}
+      style={{
+        ...row,
+        flexShrink: 0,
+        flexWrap: "wrap",
+        minHeight: 40,
+        columnGap: 12,
+        rowGap: 4,
+        paddingLeft: 6,
+        paddingRight: 12,
+      }}
     >
       {attachments.map((a) => (
-        <Key
+        <div
           key={a.part}
-          id={`file-${a.part}`}
-          icon="Clip"
+          testId={`file-${a.part}`}
+          role="button"
+          aria-label={a.name}
           onClick={() =>
             show.run({ input: { url: `${origin}/api/att/${encodeURIComponent(id)}/${a.part}` } })
           }
+          style={{
+            ...row,
+            height: 22,
+            maxWidth: 240,
+            gap: 6,
+            paddingLeft: 7,
+            paddingRight: 9,
+            borderRadius: look.r.sm,
+            backgroundColor: look.raised,
+            cursor: "pointer",
+            hover: { backgroundColor: look.raisedMore },
+          }}
         >
-          {`${a.name} · ${say.size(a.size)}`}
-        </Key>
+          <Icon name="Clip" size={12} color={look.text2} />
+          <text style={{ ...clip, color: look.text2, fontSize: 12, lineHeight: 18 }}>{a.name}</text>
+          <Label style={{ flexShrink: 0 }}>{say.size(a.size)}</Label>
+        </div>
       ))}
       {remote > 0 ? <Images message={message} /> : null}
     </div>
@@ -480,6 +404,7 @@ function MoveTo({ message }: { message: Opened }) {
         }}
       >
         <text style={{ color: look.text2, fontSize: 12, lineHeight: 18 }}>Move…</text>
+        <Icon name="Chevron" size={12} color={look.text2} />
       </div>
       {open ? (
         <anchored
@@ -539,10 +464,12 @@ function Tools({ message }: { message: Opened }) {
   const answer = useRun(answerMail);
   const unread = useRun(leaveUnread);
   const wide = useRun(ui.toggleWide);
+  const teach = useRun(flipPicking);
+  const teaching = useData(picking) === message.id;
   const starred = useData(hopes, (h) => h.starred[message.id]) ?? message.starred;
   const sep = (
     <div
-      style={{ width: 1, height: 14, marginLeft: 4, marginRight: 4, backgroundColor: look.edge }}
+      style={{ width: 1, height: 14, marginLeft: 4, marginRight: 4, backgroundColor: look.soft }}
     />
   );
 
@@ -578,6 +505,7 @@ function Tools({ message }: { message: Opened }) {
       <IconKey id="spam" icon="Spam" onClick={() => act.run({ input: { action: "spam" } })} />
       <MoveTo message={message} />
       {sep}
+      <IconKey id="teach" icon="Wand" on={teaching} onClick={() => teach.run()} />
       <IconKey id="wide" icon="Wide" onClick={() => wide.run()} />
     </div>
   );
@@ -790,7 +718,7 @@ export function LinkMenu() {
             <Key
               key={value}
               id={`remember-${value}`}
-              on={remember === value}
+              as={remember === value ? "on" : "off"}
               onClick={() => keep.run({ input: value })}
             >
               {label}

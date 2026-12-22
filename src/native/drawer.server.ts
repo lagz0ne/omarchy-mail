@@ -11,6 +11,8 @@ export type Link = {
   readonly h: number;
 };
 
+export type Code = Omit<Link, "href"> & { readonly before: string };
+
 export type Tab = {
   readonly show: (html: string) => Promise<void>;
   readonly loaded: (ms: number) => Promise<void>;
@@ -20,6 +22,7 @@ export type Tab = {
     readonly width: number;
     readonly height: number;
     readonly links: readonly Link[];
+    readonly codes: readonly Code[];
   }>;
   readonly shoot: (y: number, width: number, height: number) => Promise<string>;
 };
@@ -70,7 +73,36 @@ export const openDrawer = tag<(names: readonly string[]) => Promise<Drawer>>({
                 root.getBoundingClientRect().height,
                 document.body.scrollHeight,
               );
+
+              const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+              const codes = [];
+              let before = "";
+              while (walk.nextNode() && codes.length < 80) {
+                const node = walk.currentNode;
+                const text = node.textContent ?? "";
+                for (const m of text.matchAll(/(?=[\w-]*\d)[A-Za-z0-9][\w-]{3,11}/g)) {
+                  const range = document.createRange();
+                  range.setStart(node, m.index);
+                  range.setEnd(node, m.index + m[0].length);
+
+                  const r = range.getBoundingClientRect();
+                  const lead = (before + text.slice(0, m.index)).slice(-160);
+
+                  if (r.width > 2) {
+                    codes.push({
+                      text: m[0],
+                      before: lead,
+                      x: r.x,
+                      y: r.y,
+                      w: r.width,
+                      h: r.height,
+                    });
+                  }
+                }
+                before = `${before}${text} `.slice(-160);
+              }
               return {
+                codes,
                 images: document.images.length,
                 width: Math.max(root.scrollWidth, innerWidth),
                 height: Math.ceil(tall),
