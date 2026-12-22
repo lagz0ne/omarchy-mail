@@ -268,7 +268,13 @@ const extras: Record<string, () => Promise<void>> = {
 
     await id("teach").click();
     await until("codes", there("code-482913"));
-    await Bun.sleep(200);
+    await until("drawn whole", () => {
+      const last = driven.spans.length;
+      return Bun.sleep(400).then(
+        () => !driven.spans.slice(last).some((s) => /^(drawer|pages)\./.test(s.name)),
+      );
+    });
+    await still("the code", () => id("code-482913").bounds());
 
     await id("code-482913").click();
     await until("editor", there("recipe-editor"));
