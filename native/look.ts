@@ -5,7 +5,7 @@ import { themeBoard } from "@/theme/contract";
 type Lab = readonly [number, number, number];
 
 const lab = (hex: string): Lab => {
-  const full = hex.length === 4 ? `#${hex.slice(1).map((c) => c + c).join("")}` : hex;
+  const full = hex.length === 4 ? hex.replaceAll(/[0-9a-f]/gi, "$&$&") : hex;
   const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
     const c = parseInt(full.slice(i, i + 2), 16) / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
