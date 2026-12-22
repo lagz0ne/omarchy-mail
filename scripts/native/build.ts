@@ -17,14 +17,8 @@ const windows = { hideConsole: true, title: "Mail", icon: join(root, "assets/ico
 
 const outfile = process.argv[2] ?? join(root, "dist/omarchy-mail-native");
 
-const lookups = [
-  ['require(import_path9.default.join(packageRoot, "package.json"))', "package.json"],
-  ['require(import_path20.default.join(packageRoot, "browsers.json"))', "browsers.json"],
-] as const;
-
 const built = await Bun.build({
   entrypoints: [join(root, "cmds/native.ts")],
-  external: ["chromium-bidi/*"],
   minify: { syntax: true },
   compile: { outfile, ...(process.platform === "win32" ? { windows } : {}) },
   plugins: [
@@ -41,19 +35,6 @@ const built = await Bun.build({
           const linked = `import embedded from ${JSON.stringify(library)};\n`;
           return { contents: linked + source.replace(lookup, "embedded"), loader: "js" };
         });
-        build.onLoad(
-          { filter: /playwright-core[\\/]lib[\\/]coreBundle\.js$/ },
-          async ({ path }) => {
-            const source = { text: await Bun.file(path).text() };
-            for (const [lookup, name] of lookups) {
-              if (!source.text.includes(lookup)) throw new Error(`Playwright moved ${name}`);
-
-              const json = await Bun.file(join(dirname(path), "..", name)).text();
-              source.text = source.text.replace(lookup, () => `(${json})`);
-            }
-            return { contents: source.text, loader: "js" };
-          },
-        );
       },
     },
   ],

@@ -3,8 +3,16 @@ import { z } from "zod";
 
 import { mailApi } from "@/mail/contract";
 
-import { type Code, type Drawer, type Link, openDrawer, type Tab } from "./drawer.server";
+import {
+  type Code,
+  type Drawer,
+  type Link,
+  openDrawer,
+  startDrawer,
+  type Tab,
+} from "./drawer.server";
 import { host } from "./host";
+import { origin } from "./origin";
 import { order, shown } from "./place";
 import { scale } from "./scale";
 
@@ -31,8 +39,8 @@ export const room = data<number>({ label: "pages.room", initial: 0 });
 
 const engine = resource({
   label: "pages.engine",
-  depends: { host, openDrawer },
-  factory: ({ host, openDrawer }, { defer }) => {
+  depends: { host, openDrawer, startDrawer },
+  factory: ({ host, openDrawer, startDrawer }, { defer }) => {
     const free: Tab[] = [];
     const held: { drawer: Promise<Drawer> | null } = { drawer: null };
     defer(async () => {
@@ -45,17 +53,18 @@ const engine = resource({
         const ready = free.pop();
         if (ready) return ready;
 
-        held.drawer ??= openDrawer(host.browsers).then((drawer) => {
-          drawer.onGone(() => {
-            held.drawer = null;
-            free.length = 0;
+        held.drawer ??=
+          openDrawer?.() ??
+          startDrawer.run({
+            input: { browsers: [...host.browsers], engine: host.engine, origin },
           });
-          return drawer;
-        });
         held.drawer.catch(() => (held.drawer = null));
         return (await held.drawer).tab();
       },
       give: (tab: Tab) => void free.push(tab),
+      forget: () => {
+        for (const tab of free.splice(0)) tab.drop();
+      },
     };
   },
 });
@@ -111,24 +120,40 @@ const capture = operation({
   },
 });
 
+const paintOn = operation({
+  label: "pages.paintOn",
+  input: drawInput.extend({ tab: z.custom<Tab>() }),
+  depends: { capture, slowest },
+  run: async ({ capture, slowest }, { input }) => {
+    const { key, srcdoc, width, scale, tab } = input;
+    await tab.show(srcdoc);
+    const images = await capture.run({ input: { key, scale, width, tab } });
+    if (images === 0) return "plain" as const;
+
+    await tab.loaded(slowest);
+    await capture.run({ input: { key, scale, width, tab } });
+    return "pictures" as const;
+  },
+});
+
 const paint = operation({
   label: "pages.paint",
   input: drawInput,
-  depends: { engine, capture, slowest },
-  run: async ({ engine, capture, slowest }, { input }) => {
-    const { key, srcdoc, width, scale } = input;
-    const tab = await engine.take();
-    try {
-      await tab.show(srcdoc);
-      const images = await capture.run({ input: { key, scale, width, tab } });
-      if (images === 0) return "plain" as const;
-
-      await tab.loaded(slowest);
-      await capture.run({ input: { key, scale, width, tab } });
-      return "pictures" as const;
-    } finally {
-      engine.give(tab);
+  depends: { engine, paintOn },
+  run: async ({ engine, paintOn }, { input }) => {
+    const first = await engine.take();
+    const done = await paintOn.run({ input: { ...input, tab: first } }).catch(() => null);
+    if (done) {
+      engine.give(first);
+      return done;
     }
+
+    first.drop();
+    engine.forget();
+    const second = await engine.take();
+    const again = await paintOn.run({ input: { ...input, tab: second } });
+    engine.give(second);
+    return again;
   },
 });
 

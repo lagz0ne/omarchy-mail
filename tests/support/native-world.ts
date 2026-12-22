@@ -68,9 +68,9 @@ export async function open(images = 0, more: Bindings = []) {
       ui(),
       pages({
         openDrawer: async () => ({
-          onGone: () => undefined,
           close: async () => undefined,
           tab: async () => ({
+            drop: () => undefined,
             show: async (html) => void drew.push(html),
             loaded: async () => undefined,
             resize: async () => undefined,

@@ -70,6 +70,7 @@ const open = async (subject: string) => {
 
 const steps: Record<string, () => Promise<void>> = {
   "opening a visible row does not move the list": async () => {
+    await until("painted", () => top("group-Today").then(Boolean, () => false), 200);
     const was = await top("group-Today");
     await open("Photos from the weekend");
     await Bun.sleep(150);
@@ -251,6 +252,8 @@ const extras: Record<string, () => Promise<void>> = {
     await id("rule-host").fill("example.com");
     await id("rule-add").click();
     await until("rule", async () => (await app.getByText("Links to example.com").count()) > 0);
+
+    await Bun.sleep(250);
 
     const [forget = ""] = await ids("forget-");
     await id(forget).click();

@@ -27,6 +27,7 @@ type System = {
   readonly mainKey: "ctrl" | "cmd";
   readonly exe: "" | ".exe";
   readonly clients: string;
+  readonly engine: "chrome" | "webkit";
 };
 
 export type Host = Omit<System, "monitors" | "state" | "cache"> & {
@@ -75,6 +76,7 @@ const systems = tag<Readonly<Record<string, System>>>({
       mainKey: "ctrl",
       exe: "",
       clients: "oauth.json",
+      engine: "chrome",
     },
     darwin: {
       copy: [["pbcopy"]],
@@ -88,6 +90,7 @@ const systems = tag<Readonly<Record<string, System>>>({
       mainKey: "cmd",
       exe: "",
       clients: "../Resources/oauth.json",
+      engine: "webkit",
     },
     win32: {
       copy: [["clip"]],
@@ -101,6 +104,7 @@ const systems = tag<Readonly<Record<string, System>>>({
       mainKey: "ctrl",
       exe: ".exe",
       clients: "oauth.json",
+      engine: "chrome",
     },
   },
 });

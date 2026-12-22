@@ -24,6 +24,7 @@ import { store } from "@/mail/store.server";
 import { runJob } from "@/mail/sync.server";
 import { throttle } from "@/mail/throttle.server";
 import { theme } from "@/theme";
+import bundledThemes from "@/theme/bundled.json" with { type: "json" };
 import { fontFileRoute, fontPreviewRoute, fontServer } from "@/theme/font.server";
 import { themeLoads, themeOps, themeServer, themeSheetRoute } from "@/theme/theme.server";
 
@@ -123,6 +124,7 @@ const app = await createScope({
     mail.board({ serve: true, load: mailLoads }),
     mail.api({ implement: mailOps }),
     themeServer({
+      bundled: bundledThemes,
       file: colors,
       dirs: [join(home, ".config/omarchy/themes"), "/usr/share/omarchy/themes"],
       looknfeel: join(home, ".config/hypr/looknfeel.lua"),

@@ -51,6 +51,11 @@ draft.style exits{value} faults{} reads{draft.caret.get,ui.draft.get} writes{} c
 draft.wordAt exits{value} faults{} reads{} writes{} calls{} uses{}
 draft.wrap exits{value} faults{} reads{} writes{} calls{draft.wordAt} uses{}
 draft.write exits{value} faults{} reads{ui.draft.get} writes{draft.caret.set} calls{draft.html,ui.editDraft} uses{}
+drawer.open exits{value} faults{} reads{} writes{} calls{drawer.reach,drawer.shoot,drawer.view,drawer.within} uses{}
+drawer.reach exits{value} faults{} reads{} writes{} calls{} uses{}
+drawer.shoot exits{value} faults{} reads{} writes{} calls{drawer.within} uses{}
+drawer.view exits{value} faults{} reads{} writes{} calls{} uses{}
+drawer.within exits{value} faults{} reads{} writes{} calls{} uses{}
 face.attr exits{value} faults{} reads{} writes{} calls{} uses{}
 face.draw exits{value} faults{} reads{} writes{} calls{face.style} uses{}
 face.fetchIcon exits{value} faults{} reads{} writes{} calls{face.get,face.iconLinks,face.image} uses{}
@@ -296,7 +301,8 @@ pages.capture exits{value} faults{} reads{} writes{} calls{pages.put} uses{}
 pages.draw exits{value} faults{} reads{pages.drawn.get} writes{} calls{pages.paint} uses{pages.engine}
 pages.drawShown exits{value} faults{} reads{native.shown.get} writes{pages.failed.set} calls{pages.ahead,pages.draw,pages.key} uses{}
 pages.key exits{value} faults{} reads{} writes{} calls{} uses{}
-pages.paint exits{value} faults{} reads{} writes{} calls{pages.capture} uses{pages.engine}
+pages.paint exits{value} faults{} reads{} writes{} calls{pages.paintOn} uses{pages.engine}
+pages.paintOn exits{value} faults{} reads{} writes{} calls{pages.capture} uses{}
 pages.put exits{value} faults{} reads{pages.drawn.get} writes{pages.drawn.set} calls{} uses{}
 pages.ready exits{value} faults{} reads{} writes{} calls{} uses{pages.engine}
 panes.drag exits{value} faults{} reads{panes.held.get,ui.layout.get,ui.railOpen.get} writes{ui.layout.set} calls{ui.toggleRail} uses{}

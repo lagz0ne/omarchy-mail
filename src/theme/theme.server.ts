@@ -107,11 +107,16 @@ const themeDirs = tag<readonly string[]>({
   default: ["/usr/share/omarchy/themes"],
 });
 
+const bundled = tag<Readonly<Record<string, { readonly colors: string; readonly hypr: string }>>>({
+  label: "theme.bundled",
+  default: {},
+});
+
 const fileOf = operation({
   label: "theme.fileOf",
   input: z.object({ name: z.string().regex(/^[\w.-]+$/) }),
-  depends: { themeDirs },
-  run: async ({ themeDirs }, { input }) => {
+  depends: { themeDirs, bundled },
+  run: async ({ themeDirs, bundled }, { input }) => {
     for (const dir of themeDirs) {
       const colors = await Bun.file(`${dir}/${input.name}/colors.toml`)
         .text()
@@ -121,7 +126,7 @@ const fileOf = operation({
         .catch(() => "");
       if (colors !== null) return { colors, hypr };
     }
-    return null;
+    return Object.hasOwn(bundled, input.name) ? (bundled[input.name] ?? null) : null;
   },
 });
 
@@ -151,9 +156,9 @@ const swatchOf = operation({
 export const loadThemes = operation({
   label: "theme.list.load",
   input: z.object({}),
-  depends: { themeDirs, fileOf, swatchOf },
-  run: async ({ themeDirs, fileOf, swatchOf }): Promise<Swatch[]> => {
-    const names = new Set<string>();
+  depends: { themeDirs, bundled, fileOf, swatchOf },
+  run: async ({ themeDirs, bundled, fileOf, swatchOf }): Promise<Swatch[]> => {
+    const names = new Set<string>(Object.keys(bundled));
     for (const dir of themeDirs) {
       const found = await readdir(dir).catch(() => []);
       for (const name of z.array(z.string()).parse(found)) names.add(name);
@@ -254,7 +259,15 @@ const quiet = namespace({ observe: false });
 
 export const themeServer = capsule({
   label: "theme.server",
-  config: { file: colorsFile.required, every, dirs: themeDirs, looknfeel, rounding, choiceFile },
+  config: {
+    file: colorsFile.required,
+    every,
+    dirs: themeDirs,
+    bundled,
+    looknfeel,
+    rounding,
+    choiceFile,
+  },
   hooks: {
     async start({ config, next, run, closing, load }) {
       await next();

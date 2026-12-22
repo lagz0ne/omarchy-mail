@@ -29,6 +29,7 @@ import { store } from "@/mail/store.server";
 import { runJob } from "@/mail/sync.server";
 import { throttle } from "@/mail/throttle.server";
 import { theme } from "@/theme";
+import bundledThemes from "@/theme/bundled.json" with { type: "json" };
 import { fontFileRoute, fontPreviewRoute, fontServer } from "@/theme/font.server";
 import { themeLoads, themeOps, themeServer, themeSheetRoute } from "@/theme/theme.server";
 
@@ -192,6 +193,7 @@ export default defineMain(async ({ env, args, signal, stdout, stderr, exit }) =>
       mail.board({ serve: true, load: mailLoads }),
       mail.api({ implement: mailOps }),
       themeServer({
+        bundled: bundledThemes,
         file: own.colors,
         dirs: own.themeDirs,
         looknfeel: own.looknfeel,

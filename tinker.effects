@@ -61,6 +61,11 @@ draft.style value writes{}
 draft.wordAt value writes{}
 draft.wrap value writes{}
 draft.write value writes{draft.caret,ui.draft}
+drawer.open value writes{}
+drawer.reach value writes{}
+drawer.shoot value writes{}
+drawer.view value writes{}
+drawer.within value writes{}
 face.attr value writes{}
 face.draw value writes{}
 face.fetchIcon value writes{}
@@ -432,6 +437,7 @@ pages.draw value writes{}
 pages.drawShown value writes{pages.drawn,pages.failed}
 pages.key value writes{}
 pages.paint value writes{pages.drawn}
+pages.paintOn value writes{pages.drawn}
 pages.put value writes{pages.drawn}
 pages.ready value writes{}
 panes.drag value writes{ui.layout}
