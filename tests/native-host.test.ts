@@ -2,10 +2,19 @@ import { exits } from "@tinkered/cli/test";
 import { createScope } from "@tinkered/core";
 import { expect, test } from "vite-plus/test";
 
-import { answers, beside, detach, handOver, patience, wakeServer } from "@/native/backend.server";
+import {
+  answers,
+  beside,
+  detach,
+  freshen,
+  handOver,
+  patience,
+  wakeServer,
+} from "@/native/backend.server";
 import { copyText, openUrl, spawn, warnUser } from "@/native/desktop";
 import { around, ask, finds, host, platform } from "@/native/host";
 import { readScale } from "@/native/scale";
+import { running } from "@/native/update.server";
 
 import { closeAll, open } from "./support/native-world";
 
@@ -138,4 +147,25 @@ test("an email link is handed to the server", async () => {
   const w = await open();
   expect(await w.app.run(handOver, { input: { link: "mailto:ada@x.org" } })).toBe("handed");
   await closeAll();
+});
+
+test("after an update, an older mail service is renewed", async () => {
+  const cases = [
+    { version: "0.0.1", unit: 0, out: "current" },
+    { version: "99.0.0", unit: 0, out: "restarted" },
+    { version: "99.0.0", unit: 1, out: "started" },
+  ];
+  for (const { version, unit, out } of cases) {
+    const up = { now: false };
+    const w = await open(0, [
+      running({ version, exe: "/app/omarchy-mail-native", on: true }),
+      ask(async () => ({ code: unit, out: "" })),
+      answers(async () => up.now),
+      detach(async () => void (up.now = true)),
+      patience({ tries: 2, every: 1 }),
+    ]);
+
+    expect(await w.app.run(freshen, wake)).toBe(out);
+    await closeAll();
+  }
 });

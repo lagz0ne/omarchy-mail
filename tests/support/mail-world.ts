@@ -14,6 +14,7 @@ import { keyring, type SecretStore } from "@/mail/keyring.server";
 import { mcpRoutes } from "@/mail/mcp.server";
 import { backoff, net, type Http } from "@/mail/net.server";
 import { type Note, notifier } from "@/mail/notify.server";
+import { endServer } from "@/mail/ops.server";
 import { mailLoads, mailOps } from "@/mail/ops.server";
 import { pusher, type WatchImap } from "@/mail/push.server";
 import { browsers, clipboard } from "@/mail/route.server";
@@ -701,7 +702,7 @@ export async function boot(
       : { google: { id: "g-id", secret: "g-secret" }, microsoft: { id: "m-id" } };
   const server = await createScope({
     clock: options.clock,
-    tags: [backoff(1), ...(options.tags ?? [])],
+    tags: [backoff(1), endServer(() => undefined), ...(options.tags ?? [])],
     observe: {
       log: (entry) =>
         void world.logs.push({ message: entry.message, attributes: entry.attributes }),

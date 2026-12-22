@@ -1,6 +1,8 @@
 import { operation, tag } from "@tinkered/core";
 import { z } from "zod";
 
+import { baseVersion as version } from "~/components/health/health";
+
 import { focusWindow, openWindow } from "@/app/launcher.server";
 
 import { accessToken, forgetTokens } from "./auth.server";
@@ -687,6 +689,27 @@ export const answerInvite = operation({
   },
 });
 
+const tellVersion = operation({
+  label: "app.version.do",
+  input: mailApi["app.version"].input,
+  run: () => ({ version }),
+});
+
+export const endServer = tag<() => void>({
+  label: "app.endServer",
+  default: () => void setTimeout(() => process.kill(process.pid, "SIGTERM"), 200),
+});
+
+const quitServer = operation({
+  label: "app.quit.do",
+  input: mailApi["app.quit"].input,
+  depends: { endServer },
+  run: ({ endServer }) => {
+    endServer();
+    return { quitting: true };
+  },
+});
+
 const showApp = operation({
   label: "app.show.do",
   input: mailApi["app.show"].input,
@@ -702,6 +725,8 @@ const showApp = operation({
 });
 
 export const mailOps = {
+  "app.version": tellVersion,
+  "app.quit": quitServer,
   "app.show": showApp,
   "mail.open": openMessage,
   "mail.brief": briefMessage,

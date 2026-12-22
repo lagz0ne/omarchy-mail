@@ -22,6 +22,7 @@ type System = {
   readonly warn: Argv | null;
   readonly monitors: { readonly when: string; readonly run: Argv } | null;
   readonly service: Argv | null;
+  readonly renew: Argv | null;
   readonly state: Folder;
   readonly cache: Folder;
   readonly mainKey: "ctrl" | "cmd";
@@ -71,6 +72,7 @@ const systems = tag<Readonly<Record<string, System>>>({
       warn: ["notify-send", "-a", "Mail"],
       monitors: { when: "HYPRLAND_INSTANCE_SIGNATURE", run: ["hyprctl", "monitors", "-j"] },
       service: ["systemctl", "--user", "start", "omarchy-mail"],
+      renew: ["systemctl", "--user", "restart", "omarchy-mail"],
       state: { env: "XDG_STATE_HOME", home: ".local/state", own: "omarchy-mail" },
       cache: { env: "XDG_CACHE_HOME", home: ".cache", own: "omarchy-mail" },
       mainKey: "ctrl",
@@ -85,6 +87,7 @@ const systems = tag<Readonly<Record<string, System>>>({
       warn: null,
       monitors: null,
       service: null,
+      renew: null,
       state: { env: "", home: "Library/Application Support", own: "omarchy-mail" },
       cache: { env: "", home: "Library/Caches", own: "omarchy-mail" },
       mainKey: "cmd",
@@ -99,6 +102,7 @@ const systems = tag<Readonly<Record<string, System>>>({
       warn: null,
       monitors: null,
       service: null,
+      renew: null,
       state: { env: "LOCALAPPDATA", home: "AppData/Local", own: "omarchy-mail/state" },
       cache: { env: "LOCALAPPDATA", home: "AppData/Local", own: "omarchy-mail/cache" },
       mainKey: "ctrl",

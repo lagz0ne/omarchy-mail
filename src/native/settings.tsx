@@ -12,6 +12,7 @@ import { place, showScreen } from "./place";
 import { Routing } from "./routing";
 import { accounts, boxes, type BoxRow } from "./rows";
 import { Entry, List, Note, Section } from "./section";
+import { checkUpdate, restartMail, update } from "./update.server";
 import { words } from "./words";
 
 const tabs = [
@@ -94,6 +95,7 @@ function Accounts() {
           </Key>
         </div>
       </Section>
+      <Version />
       <Section label="When the window closes">
         <Note>
           {on
@@ -107,6 +109,40 @@ function Accounts() {
         </div>
       </Section>
     </>
+  );
+}
+
+const versionNotes = {
+  idle: "Mail looks for a newer version by itself.",
+  checking: "Looking for a newer version.",
+  getting: "Getting the new version.",
+  ready: "The new version is in place. It starts with the next restart.",
+  current: "This is the newest version.",
+  failed: "The last check did not finish. Mail tries again later.",
+} as const;
+
+function Version() {
+  const next = useData(update);
+  const check = useRun(checkUpdate);
+  const restart = useRun(restartMail);
+  const ready = next.state === "ready";
+
+  return (
+    <Section label={`Mail ${next.mine}`}>
+      <Note>{next.on ? versionNotes[next.state] : "This copy does not update itself."}</Note>
+      {next.why ? <Note>{next.why}</Note> : null}
+      {next.on ? (
+        <div style={row}>
+          <Key
+            id="update"
+            off={check.isPending}
+            onClick={() => (ready ? restart.run() : check.run())}
+          >
+            {ready ? `Restart for ${next.version}` : "Check now"}
+          </Key>
+        </div>
+      ) : null}
+    </Section>
   );
 }
 

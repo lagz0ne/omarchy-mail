@@ -106,6 +106,7 @@ export const start = async (path: string, env: Record<string, string> = {}) => {
       ...process.env,
       MAIL_URL: "http://127.0.0.1:6399",
       MAIL_SCALE: "1",
+      MAIL_UPDATES: "off",
       ...env,
       MAIL_INSPECT: hub.address,
     },

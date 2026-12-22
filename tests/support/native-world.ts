@@ -1,5 +1,5 @@
 import { exits } from "@tinkered/cli/test";
-import { createScope } from "@tinkered/core";
+import { createScope, type Tag } from "@tinkered/core";
 import { memory } from "@tinkered/core/testing";
 
 import { mail } from "@/mail";
@@ -9,6 +9,7 @@ import { finds, platform } from "@/native/host";
 import { press } from "@/native/keys";
 import { pages } from "@/native/pages";
 import { goTo, order, place, places } from "@/native/place";
+import { spinner } from "@/native/sync";
 import { cache } from "@/native/typefaces.server";
 import { fonts, makeWindow } from "@/native/window";
 import { theme } from "@/theme";
@@ -22,7 +23,7 @@ export const closeAll = async () => {
   for (const close of closers.splice(0).reverse()) await close();
 };
 
-type Bindings = ReadonlyArray<ReturnType<typeof cache> | ReturnType<typeof get>>;
+type Bindings = readonly Tag.Binding<unknown>[];
 
 export async function open(images = 0, more: Bindings = []) {
   const w = await boot();
@@ -80,6 +81,7 @@ export async function open(images = 0, more: Bindings = []) {
         }),
       }),
       places(),
+      spinner(),
     ],
   }).ready;
   closers.push(() => app.close());

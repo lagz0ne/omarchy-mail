@@ -10,8 +10,10 @@ import { hopes } from "@/mail/hope";
 import { ui } from "@/ui";
 
 import { failed } from "./pages";
-import { order, place, shown } from "./place";
+import { field, order, place, shown } from "./place";
 import { top } from "./rows";
+import { syncIcon } from "./sync";
+import { update } from "./update.server";
 import { screen } from "./window";
 
 export const commits = data<number>({ label: "inspector.commits", initial: 0 });
@@ -72,6 +74,9 @@ export const inspector = capsule({
         failed: load(failed, why),
         top: load(top, why),
         place: load(place, why),
+        field: load(field, why),
+        "sync.icon": load(syncIcon, why),
+        update: load(update, why),
         shown: load(shown, why),
         order: load(order, why),
         hopes: load(hopes, why),

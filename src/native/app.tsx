@@ -10,7 +10,7 @@ import { warm } from "@/mail/warm";
 import { theme } from "@/theme";
 import { ui } from "@/ui";
 
-import { wakeServer } from "./backend.server";
+import { freshen, wakeServer } from "./backend.server";
 import { CalendarPage } from "./calendar";
 import { NewMail } from "./compose";
 import { RecipeEditor } from "./finds";
@@ -30,7 +30,9 @@ import { Rail } from "./rail";
 import { LinkMenu, Reader } from "./reader";
 import { readScale } from "./scale";
 import { SettingsPage } from "./settings";
+import { spinner } from "./sync";
 import { chosenTypeface } from "./typefaces.server";
+import { updates } from "./update.server";
 import { life, openWindow } from "./window";
 
 const stop = new AbortController();
@@ -56,6 +58,8 @@ const app = createScope({
     ui({ memory: disk }),
     pages(),
     places(),
+    updates(),
+    spinner(),
     inspector({ url: process.env.MAIL_INSPECT ?? "" }),
   ],
 });
@@ -67,6 +71,8 @@ stop.signal.addEventListener("abort", () => {
 });
 
 await live.settle(readScale, { input: { fixed: Number(process.env.MAIL_SCALE ?? 0) } });
+
+if (!process.env.MAIL_URL) void live.settle(freshen, { input: { origin, shared } });
 
 const renderer = live.run(openWindow);
 

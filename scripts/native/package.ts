@@ -1,6 +1,8 @@
 import { chmodSync, cpSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
+import { baseVersion as version } from "~/components/health/health";
+
 const root = Bun.fileURLToPath(new URL("../..", import.meta.url));
 
 process.chdir(root);
@@ -65,7 +67,7 @@ if (system === "darwin") {
 <key>CFBundleExecutable</key><string>omarchy-mail-native</string>
 <key>CFBundleIconFile</key><string>Mail</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleShortVersionString</key><string>${version}</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
@@ -77,6 +79,6 @@ if (system === "darwin") {
   await Bun.$`codesign --verify --deep --strict ${join(top, "Mail.app")}`;
 }
 
-if (system !== "win32") await Bun.$`tar -czf ${`${top}.tar.gz`} -C dist ${name}`;
+await Bun.$`tar -czf ${`${top}.tar.gz`} -C dist ${name}`;
 
 console.log(`packed ${top}`);

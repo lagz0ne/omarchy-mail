@@ -5,7 +5,9 @@ app.ensureServer exits{value} faults{} reads{} writes{} calls{app.waitUp} uses{}
 app.focus exits{value} faults{} reads{} writes{} calls{app.hasNative} uses{}
 app.hasNative exits{value} faults{} reads{} writes{} calls{} uses{}
 app.open exits{value} faults{} reads{} writes{} calls{app.ensureServer,app.focus,app.window} uses{}
+app.quit.do exits{value} faults{} reads{} writes{} calls{} uses{}
 app.show.do exits{value} faults{} reads{} writes{mail.goto.set} calls{app.focus,app.window} uses{}
+app.version.do exits{value} faults{} reads{} writes{} calls{} uses{}
 app.waitUp exits{value} faults{} reads{} writes{} calls{} uses{}
 app.window exits{value} faults{} reads{} writes{} calls{app.hasNative} uses{}
 auth.begin exits{value} faults{} reads{} writes{auth.pending.set} calls{auth.challenge,gmail.authUrl,google.authUrl,microsoft.authUrl} uses{}
@@ -16,6 +18,7 @@ auth.forget exits{value} faults{} reads{?} writes{?,auth.access.delete} calls{} 
 auth.refreshBy exits{value} faults{} reads{} writes{} calls{gmail.refresh,google.refresh,microsoft.refresh} uses{}
 auth.token exits{value} faults{} reads{?,auth.access.of} writes{?,auth.access.set} calls{auth.refreshBy} uses{}
 backend.comesUp exits{value} faults{} reads{} writes{} calls{} uses{}
+backend.freshen exits{value} faults{?} reads{} writes{} calls{?,backend.wake} uses{native.host}
 backend.handOver exits{value} faults{?} reads{} writes{} calls{?} uses{}
 backend.wake exits{value} faults{} reads{} writes{} calls{backend.comesUp} uses{native.host}
 calendar.answerBy exits{value} faults{} reads{} writes{} calls{calendar.google.answer,calendar.graph.answer} uses{}
@@ -254,6 +257,7 @@ native.editPasted exits{value} faults{} reads{} writes{native.pasted.set} calls{
 native.editRecipe exits{value} faults{} reads{?,mail.recipe.draft.get} writes{native.recipeTyped.set} calls{mail.recipe.refine} uses{native.recipeFields}
 native.editRule exits{value} faults{} reads{native.rule.get} writes{native.menu.set,native.rule.set} calls{} uses{}
 native.endLook exits{value} faults{} reads{ui.look.get} writes{} calls{ui.tryLook} uses{}
+native.enterField exits{value} faults{} reads{} writes{native.field.set} calls{} uses{}
 native.enterRow exits{value} faults{} reads{mail.peek.get} writes{} calls{mail.peek.aim,mail.peek.show,native.drawPeek,native.peekSpot} uses{}
 native.flipPicking exits{value} faults{} reads{mail.recipe.picking.get,native.shown.get} writes{} calls{mail.recipe.pick.start,mail.recipe.pick.stop} uses{}
 native.flipTrust exits{value} faults{?} reads{native.place.get,native.shown.get} writes{} calls{?,native.openMail} uses{}
@@ -262,6 +266,7 @@ native.goTo exits{value} faults{} reads{} writes{} calls{native.composeTo,native
 native.grabGroup exits{value} faults{} reads{} writes{native.groupPull.set} calls{ui.holdGroup} uses{}
 native.importRecipes exits{value} faults{?} reads{native.pasted.get} writes{native.pasted.set} calls{?} uses{}
 native.landOn exits{value} faults{} reads{} writes{} calls{} uses{}
+native.leaveField exits{value} faults{} reads{native.field.get} writes{native.field.set} calls{} uses{}
 native.leaveRow exits{value} faults{} reads{mail.peek.get} writes{} calls{mail.peek.hide} uses{}
 native.leaveUnread exits{value} faults{} reads{native.place.get,native.shown.get} writes{} calls{mail.hope.mark,native.showBox} uses{}
 native.movePick exits{value} faults{} reads{?} writes{ui.paletteAt.set} calls{} uses{native.picks}
@@ -289,7 +294,7 @@ native.sideOf exits{value} faults{} reads{} writes{} calls{} uses{}
 native.step exits{value} faults{} reads{native.order.get,native.place.get} writes{} calls{native.openMail} uses{}
 native.stepThread exits{value} faults{} reads{native.shown.get} writes{} calls{native.openMail} uses{}
 native.typeQuery exits{value} faults{} reads{} writes{ui.paletteAt.set,ui.paletteQuery.set} calls{} uses{}
-native.writing exits{value} faults{} reads{ui.draft.get} writes{} calls{} uses{}
+native.writing exits{value} faults{} reads{native.field.get,ui.draft.get} writes{} calls{} uses{}
 net.json exits{value} faults{} reads{} writes{} calls{net.send,net.shape} uses{}
 net.once exits{value} faults{} reads{} writes{} calls{net.request} uses{}
 net.request exits{value} faults{} reads{} writes{} calls{} uses{}
@@ -481,6 +486,7 @@ sync.keep exits{value} faults{} reads{} writes{} calls{store.apply} uses{}
 sync.mailTask exits{value} faults{?} reads{} writes{} calls{?,sync.ahead,sync.box,sync.countLater,sync.find,sync.inbox,sync.markRemote,sync.older} uses{}
 sync.markBy exits{value} faults{} reads{} writes{} calls{google.mark,imap.mark} uses{}
 sync.markRemote exits{value} faults{?} reads{} writes{} calls{?,auth.token,store.accounts,store.message.flag,sync.markBy} uses{}
+sync.now exits{value} faults{?} reads{} writes{} calls{?,sync.spin} uses{}
 sync.older exits{value} faults{?} reads{} writes{} calls{?,store.older,sync.older.pull} uses{}
 sync.older.pull exits{value} faults{} reads{} writes{} calls{auth.token,store.accounts,store.apply,store.boxPlaces,sync.olderBy} uses{}
 sync.olderBy exits{value} faults{} reads{} writes{} calls{google.older,imap.older} uses{}
@@ -492,6 +498,7 @@ sync.queueIndex exits{value} faults{} reads{} writes{} calls{} uses{}
 sync.quick exits{value} faults{} reads{} writes{} calls{store.accounts,sync.queue} uses{}
 sync.rawBy exits{value} faults{} reads{} writes{} calls{google.raw,imap.raw} uses{}
 sync.rawsBy exits{value} faults{} reads{} writes{} calls{google.raws,imap.raws} uses{}
+sync.spin exits{value} faults{} reads{?,sync.icon.get} writes{sync.icon.set} calls{} uses{}
 sync.task exits{value} faults{} reads{} writes{} calls{sync.calendar,sync.mailTask} uses{}
 theme.choose.do exits{chosen,unknown} faults{} reads{} writes{theme.choice.set} calls{theme.refresh,theme.sheet.load} uses{}
 theme.colors exits{value} faults{} reads{} writes{} calls{theme.toml} uses{}
@@ -532,6 +539,18 @@ ui.toggleAccount exits{value} faults{} reads{ui.shutAccounts.get} writes{ui.shut
 ui.toggleRail exits{value} faults{?} reads{ui.railOpen.get} writes{} calls{?,ui.flipRail} uses{}
 ui.toggleWide exits{value} faults{?} reads{ui.wide.get} writes{} calls{?,ui.flipWide} uses{}
 ui.tryLook exits{value} faults{} reads{} writes{ui.look.set} calls{} uses{}
+update.check exits{value} faults{} reads{update.state.get} writes{update.state.set} calls{update.look} uses{}
+update.fetch exits{value} faults{} reads{} writes{} calls{update.getBytes} uses{}
+update.getBytes exits{value} faults{} reads{} writes{} calls{} uses{}
+update.install exits{value} faults{} reads{update.state.get} writes{update.state.set} calls{update.fetch,update.swap} uses{native.host}
+update.keepCurrent exits{} faults{} reads{} writes{} calls{update.check} uses{}
+update.layBeside exits{value} faults{} reads{} writes{} calls{} uses{native.host}
+update.look exits{value} faults{} reads{update.state.get} writes{update.state.set} calls{update.install,update.readRelease} uses{}
+update.pairs exits{value} faults{} reads{} writes{} calls{} uses{native.host}
+update.putBack exits{value} faults{} reads{} writes{} calls{} uses{}
+update.readRelease exits{value} faults{} reads{} writes{} calls{update.getBytes} uses{}
+update.restart exits{value} faults{} reads{} writes{} calls{} uses{native.host}
+update.swap exits{value} faults{} reads{} writes{} calls{update.layBeside,update.pairs,update.putBack} uses{}
 window.open exits{value} faults{} reads{} writes{native.seer.set,typefaces.register.set,window.screen.set} calls{} uses{}
 view src/mail/accounts.tsx#AccountRow reads{} runs{?}
 view src/mail/accounts.tsx#Accounts reads{?} runs{mail.signIn}
@@ -673,7 +692,7 @@ view src/native/palette.tsx#Palette reads{?,ui.paletteOpen.get,ui.paletteQuery.g
 view src/native/parts.tsx#AccountFace reads{?} runs{}
 view src/native/parts.tsx#Badge reads{?} runs{}
 view src/native/parts.tsx#Face reads{?} runs{}
-view src/native/parts.tsx#Field reads{?} runs{}
+view src/native/parts.tsx#Field reads{?} runs{native.enterField,native.leaveField}
 view src/native/parts.tsx#Icon reads{?} runs{}
 view src/native/parts.tsx#IconKey reads{?} runs{}
 view src/native/parts.tsx#Key reads{?} runs{}
@@ -695,9 +714,9 @@ view src/native/rail.tsx#AllInboxes reads{?,native.place.get} runs{native.showBo
 view src/native/rail.tsx#FolderPicker reads{?} runs{?}
 view src/native/rail.tsx#Rail reads{?,ui.layout.get,ui.railOpen.get} runs{}
 view src/native/rail.tsx#RailBox reads{?} runs{}
-view src/native/rail.tsx#RailFoot reads{native.place.get} runs{native.showScreen}
+view src/native/rail.tsx#RailFoot reads{native.place.get,update.state.get} runs{native.showScreen,update.restart}
 view src/native/rail.tsx#RailHead reads{?} runs{native.answer,ui.toggleRail}
-view src/native/rail.tsx#SyncState reads{?} runs{?}
+view src/native/rail.tsx#SyncState reads{?,sync.icon.get} runs{sync.now}
 view src/native/rail.tsx#Unread reads{?} runs{}
 view src/native/reader.tsx#Beside reads{?} runs{native.stepThread}
 view src/native/reader.tsx#Drawn reads{?,mail.recipe.picking.get,pages.room.get} runs{mail.linkGesture,mail.linkMenu.show,mail.recipe.pickSelection}
@@ -725,6 +744,7 @@ view src/native/settings.tsx#Folders reads{?} runs{}
 view src/native/settings.tsx#Privacy reads{?} runs{?}
 view src/native/settings.tsx#SettingsPage reads{?,native.place.get} runs{}
 view src/native/settings.tsx#Tabs reads{?} runs{native.showScreen}
+view src/native/settings.tsx#Version reads{update.state.get} runs{update.check,update.restart}
 view src/routes.tsx#App reads{ui.wide.get} runs{}
 view src/theme/theme-style.tsx#ThemeStyle reads{?} runs{}
 view src/ui/panes.tsx#Grip reads{ui.layout.get} runs{ui.saveLayout}
@@ -744,7 +764,9 @@ hook paging#start reads{} writes{} runs{mail.askMore} wraps{} uses{}
 hook peek#start reads{} writes{} runs{mail.peek.aim,mail.peek.hide,mail.peek.show} wraps{} uses{}
 hook pusher#start reads{} writes{} runs{push.logins,push.news} wraps{} uses{}
 hook reorder#start reads{} writes{} runs{ui.moveAccount,ui.saveOrder} wraps{} uses{}
+hook sync.spinner#start reads{?} writes{?} runs{sync.spin} wraps{} uses{}
 hook theme.server#start reads{} writes{theme.choice.set} runs{theme.refresh} wraps{} uses{}
 hook throttle#close reads{throttle.drainer.get} writes{} runs{?} wraps{} uses{}
 hook throttle#start reads{} writes{throttle.drainer.set} runs{?} wraps{} uses{}
 hook ui#start reads{} writes{ui.accountOrder.set,ui.groupOrder.set,ui.grouping.set,ui.layout.set,ui.railOpen.set,ui.shutAccounts.set,ui.stacked.set} runs{} wraps{} uses{}
+hook updates#start reads{?} writes{?} runs{update.keepCurrent} wraps{} uses{}

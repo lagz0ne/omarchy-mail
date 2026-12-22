@@ -65,6 +65,7 @@ const open = async (subject: string) => {
   await until(
     `${subject} ready`,
     () => holds("shown", '"state":"ready"') && holds("shown", subject),
+    300,
   );
 };
 
@@ -72,7 +73,7 @@ const steps: Record<string, () => Promise<void>> = {
   "opening a visible row does not move the list": async () => {
     await until("painted", () => top("group-Today").then(Boolean, () => false), 200);
     const was = await top("group-Today");
-    await open("Photos from the weekend");
+    await open("Your flight to Lisbon is confirmed");
     await Bun.sleep(150);
     if ((await top("group-Today")) !== was) throw new Error("the list moved");
   },
@@ -130,6 +131,12 @@ const steps: Record<string, () => Promise<void>> = {
     if (await gone("group-Yesterday")()) throw new Error("trashed without asking");
     await id("trash-sure-Yesterday").click();
     await until("group is gone", gone("group-Yesterday"));
+  },
+  "the sync icon turns after a click, then rests": async () => {
+    await until("resting", () => holds("sync.icon", '"on":false'), 200);
+    await id("sync").click();
+    await until("turning", () => holds("sync.icon", "rotate("));
+    await until("resting again", () => holds("sync.icon", '"on":false'), 200);
   },
   "calendar, settings and the fold open": async () => {
     await id("calendar").click();
@@ -268,6 +275,10 @@ const extras: Record<string, () => Promise<void>> = {
 
     await id("recipe-save").click();
     await until("saved", gone("recipe-editor"));
+    await key("/");
+    await until("shortcuts work again", there("palette-input"));
+    await id("palette-input").press("escape");
+    await until("palette closed", gone("palette-input"));
   },
   "a rule needs a sender or a site, then is added and forgotten": async () => {
     await id("settings").click();
@@ -278,6 +289,7 @@ const extras: Record<string, () => Promise<void>> = {
     await until("asks", async () => (await app.getByText("Give a sender or a site").count()) > 0);
 
     await id("rule-host").fill("example.com");
+    if (!holds("draft", '"phase":"closed"')) throw new Error("typing in a field ran a shortcut");
     await id("rule-add").click();
     await until("rule", async () => (await app.getByText("Links to example.com").count()) > 0);
 

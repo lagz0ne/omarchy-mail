@@ -6,6 +6,7 @@ import { z } from "zod";
 import { mailApi } from "@/mail/contract";
 
 import { ask, finds, host } from "./host";
+import { running } from "./update.server";
 
 export const answers = tag<(url: string) => Promise<boolean>>({
   label: "backend.answers",
@@ -71,6 +72,32 @@ export const wakeServer = operation({
 
     await detach([server, "serve"], join(beside, host.clients));
     return (await comesUp.run({ input: { url } })) ? ("started" as const) : ("silent" as const);
+  },
+});
+
+export const freshen = operation({
+  label: "backend.freshen",
+  input: z.object({ origin: z.string(), shared: z.boolean() }),
+  depends: {
+    running,
+    host,
+    ask,
+    told: mailApi["app.version"],
+    quit: mailApi["app.quit"],
+    wakeServer,
+  },
+  run: async ({ running, host, ask, told, quit, wakeServer }, { input, clock }) => {
+    const theirs = await told.run({ input: {} }).catch(() => ({ version: "0.0.0" }));
+    if (Bun.semver.order(theirs.version, running.version) >= 0) return "current" as const;
+
+    const unit = input.shared && host.renew ? await ask(host.renew) : { code: 1 };
+    if (unit.code === 0) return "restarted" as const;
+
+    const gone = await quit.run({ input: {} }).catch(() => null);
+    if (!gone) return "kept" as const;
+
+    await clock.sleep(1_000);
+    return wakeServer.run({ input });
   },
 });
 

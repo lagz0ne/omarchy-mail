@@ -1,6 +1,6 @@
 /** @jsxImportSource @gpuix/react */
 import type { StyleDesc } from "@gpuix/native/host";
-import { useController, useData } from "@tinkered/react";
+import { useController, useData, useRun } from "@tinkered/react";
 import { memo, type ReactNode } from "react";
 
 import type { Account } from "@/mail/contract";
@@ -10,6 +10,7 @@ import { menu } from "./forms";
 import icons from "./icons.json";
 import { clip, column, looks, row } from "./look";
 import { origin } from "./origin";
+import { enterField, leaveField } from "./place";
 
 export type IconName = keyof typeof icons;
 
@@ -284,6 +285,8 @@ export function Field({
   onSubmit?: () => void;
 }) {
   const look = useData(looks);
+  const enter = useRun(enterField);
+  const leave = useRun(leaveField);
   return (
     <div
       style={{
@@ -306,6 +309,8 @@ export function Field({
         theme={{ caret: look.warm }}
         onChange={(event) => onChange(event.value ?? "")}
         onSubmit={onSubmit}
+        onFocus={() => enter.run({ input: { id } })}
+        onBlur={() => leave.run({ input: { id } })}
         style={{
           flexGrow: 1,
           minWidth: 0,

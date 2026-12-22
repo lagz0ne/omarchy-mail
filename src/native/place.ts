@@ -337,10 +337,28 @@ export const stepThread = operation({
   },
 });
 
+export const field = data({ label: "native.field", initial: "" });
+
+export const enterField = operation({
+  label: "native.enterField",
+  input: z.object({ id: z.string() }),
+  depends: { field: field.atScope.controller },
+  run: ({ field }, { input }) => field.set(input.id),
+});
+
+export const leaveField = operation({
+  label: "native.leaveField",
+  input: z.object({ id: z.string() }),
+  depends: { field: field.atScope.controller },
+  run: ({ field }, { input }) => {
+    if (field.get() === input.id) field.set("");
+  },
+});
+
 export const writing = operation({
   label: "native.writing",
-  depends: { draft: draft.atScope.controller },
-  run: ({ draft }) => draft.get().phase !== "closed",
+  depends: { draft: draft.atScope.controller, field: field.atScope.controller },
+  run: ({ draft, field }) => draft.get().phase !== "closed" || field.get() !== "",
 });
 
 const fresh = tag<number>({ label: "native.fresh", default: 30_000 });
@@ -379,7 +397,12 @@ export const places = capsule({
         if (ids.join() !== listed.get().join()) listed.set(ids);
         if (left.join() !== walk.get().join()) walk.set(left);
       };
+      const typed = load(field, { role: "state", explain: "The field being typed in" });
       closing.addEventListener("abort", at.watch(list));
+      closing.addEventListener(
+        "abort",
+        at.watch(() => typed.set("")),
+      );
       closing.addEventListener("abort", gone.watch(list));
       closing.addEventListener("abort", () => open.drop?.());
       list();

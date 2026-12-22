@@ -9,6 +9,8 @@ import { carried, dragAccount, dropAccount, grabAccount } from "./panes";
 import { AccountFace, Badge, Icon, IconKey, type IconName, Label } from "./parts";
 import { answerMail, place, showBox, showScreen } from "./place";
 import { accounts as accountsInOrder, boxes, type BoxRow, seats } from "./rows";
+import { syncIcon, syncMail } from "./sync";
+import { restartMail, update } from "./update.server";
 import { words } from "./words";
 
 function RailText({ children, on, color }: { children: string; on: boolean; color: string }) {
@@ -311,15 +313,15 @@ function AccountBoxes({ account, open }: { account: Account; open: boolean }) {
 function SyncState({ open }: { open: boolean }) {
   const look = useData(looks);
   const state = useData(mailBoard.syncing);
-  const sync = useRun(mailApi["mail.sync"]);
-  const busy = state.busy || sync.isPending;
+  const icon = useData(syncIcon);
+  const sync = useRun(syncMail);
   const say = useData(words({}));
-  const status = busy ? "Syncing" : state.at ? say.when(state.at) : "Waiting to sync";
+  const status = icon.on ? "Syncing" : state.at ? say.when(state.at) : "Waiting to sync";
 
   return (
     <div
       testId="sync"
-      onClick={() => sync.run({ input: {} })}
+      onClick={() => sync.run()}
       style={{
         ...row,
         height: 28,
@@ -332,7 +334,10 @@ function SyncState({ open }: { open: boolean }) {
         hover: { backgroundColor: look.veil1 },
       }}
     >
-      <Icon name="Sync" size={14} color={busy ? look.warm : look.text2} />
+      <svg
+        source={icon.source}
+        style={{ width: 14, height: 14, flexShrink: 0, color: icon.on ? look.warm : look.text2 }}
+      />
       {open ? <Label>{status}</Label> : null}
     </div>
   );
@@ -377,10 +382,21 @@ function RailHead({ open }: { open: boolean }) {
 function RailFoot({ open }: { open: boolean }) {
   const go = useRun(showScreen);
   const screen = useData(place, (p) => p.screen);
+  const next = useData(update);
+  const restart = useRun(restartMail);
 
   return (
     <div style={{ ...column, flexShrink: 0, gap: 2, paddingTop: 8 }}>
       <SyncState open={open} />
+      {next.state === "ready" ? (
+        <RailBox
+          id="restart-mail"
+          tone="on"
+          icon="Repeat"
+          label={open ? `Restart for ${next.version}` : ""}
+          onClick={() => restart.run()}
+        />
+      ) : null}
       <RailBox
         id="calendar"
         tone={screen === "calendar" ? "on" : "off"}
