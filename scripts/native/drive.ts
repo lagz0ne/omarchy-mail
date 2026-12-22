@@ -96,7 +96,13 @@ export type Driven = Awaited<ReturnType<typeof start>>;
 export const start = async (path: string, env: Record<string, string> = {}) => {
   const hub = openHub();
   const child = Bun.spawn(
-    [stage, "sh", "-c", 'echo "stage $WAYLAND_DISPLAY"; exec bun cmds/native.ts "$0"', path],
+    [
+      stage,
+      "sh",
+      "-c",
+      'echo "stage $WAYLAND_DISPLAY"; path=$0; cd "${MAIL_NATIVE_BIN:+/}." && exec ${MAIL_NATIVE_BIN:-bun cmds/native.ts} "$path"',
+      path,
+    ],
     {
       cwd: home,
       env: {
