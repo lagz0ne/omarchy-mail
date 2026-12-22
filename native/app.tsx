@@ -2,11 +2,11 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { render, useGpuixRequired } from "@gpuix/react";
+import { GpuixRenderer, render, useGpuixRequired } from "@gpuix/react";
 import { ws } from "@tinkered/bun/client";
 import { createScope } from "@tinkered/core";
 import { ScopeProvider, useData } from "@tinkered/react";
-import { useEffect, useState } from "react";
+import { Profiler, useEffect, useState } from "react";
 
 import { mail } from "@/mail";
 import { warm } from "@/mail/warm";
@@ -18,6 +18,7 @@ import { NewMail } from "./compose";
 import geistBold from "./fonts/Geist-Bold.ttf" with { type: "file" };
 import geistRegular from "./fonts/Geist-Regular.ttf" with { type: "file" };
 import geistSemiBold from "./fonts/Geist-SemiBold.ttf" with { type: "file" };
+import { commits, inspector, screen as seat } from "./inspector";
 import { press } from "./keys";
 import { Box, Notice } from "./list";
 import { useLook } from "./look";
@@ -67,6 +68,7 @@ const app = createScope({
     ui({ memory }),
     pages(),
     places(),
+    inspector({ url: process.env.MAIL_INSPECT ?? "" }),
   ],
 });
 
@@ -126,6 +128,7 @@ function App() {
     for (const file of [geistRegular, geistSemiBold, geistBold]) {
       renderer.registerFont?.(readFileSync(file));
     }
+    if (renderer instanceof GpuixRenderer) live.controller(seat).set(renderer);
     setReady(true);
   }, []);
   return ready ? <Shell /> : null;
@@ -133,7 +136,9 @@ function App() {
 
 render(
   <ScopeProvider scope={live}>
-    <App />
+    <Profiler id="app" onRender={() => live.controller(commits).update((n) => n + 1)}>
+      <App />
+    </Profiler>
   </ScopeProvider>,
   {
     title: "Mail",

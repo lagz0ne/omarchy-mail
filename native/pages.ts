@@ -59,6 +59,7 @@ const engine = resource({
             handleSIGTERM: false,
           });
           browser.on("disconnected", () => (running = null));
+
           return browser;
         })();
         running.catch(() => (running = null));
@@ -125,6 +126,7 @@ const paint = operation({
         const png = await tab.screenshot({ clip: { x: 0, y, width: seen.width, height: h } });
         tiles.push({ y, h, src: `data:image/png;base64,${png.toString("base64")}` });
       }
+
       return {
         width: seen.width,
         height,

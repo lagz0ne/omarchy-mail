@@ -48,6 +48,7 @@ const EventItem = memo(function EventItem({
   const faded = event.end <= now || event.answer === "no";
   const where = [event.location, event.calendarName].filter(Boolean).join(" · ");
   const ask = answers[event.answer] ?? "";
+
   return (
     <div
       testId={`event-${event.id}`}
@@ -175,6 +176,7 @@ export function CalendarPage() {
   const above = states.some((s) => s.state === "ok")
     ? `Next 60 days · ${ahead.length} ${ahead.length === 1 ? "event" : "events"}`
     : "No calendar connected yet";
+
   return (
     <div
       testId="calendar-page"

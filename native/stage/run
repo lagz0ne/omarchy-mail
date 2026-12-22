@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# run <command...>: run it on an in-memory display, never on the desktop
+set -euo pipefail
+root=${MAIL_STAGE:-$HOME/.cache/mail-stage/root/usr}
+cage=$(command -v cage || true)
+if [ -z "$cage" ]; then cage=$root/bin/cage; fi
+if [ ! -x "$cage" ]; then
+  echo "No cage found. Install it, or unpack it under $root." >&2
+  exit 3
+fi
+exec env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE \
+  WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=gles2 \
+  LD_LIBRARY_PATH="$root/lib" "$cage" -- env -u LD_LIBRARY_PATH "$@"

@@ -77,6 +77,7 @@ export const press = operation({
       ];
       const box = boxes[Number(key) - 1];
       if (box) await deps.showBox.run({ input: { box } });
+
       return "done" as const;
     }
     if (ctrl || alt || deps.writing.run()) return "typing" as const;

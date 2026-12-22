@@ -92,6 +92,7 @@ function Accounts() {
   const prefs = useData(mailBoard.prefs.where({}));
   const set = useRun(mailApi["app.background"]);
   const on = prefs.find((p) => p.key === "background")?.value !== "off";
+
   return (
     <>
       <Section label={`${list.length} accounts`}>
@@ -222,6 +223,7 @@ function Routing() {
     if (!t) return "Missing browser";
     return t.profile ? `${t.browser} · ${t.profile}` : t.browser;
   };
+
   return (
     <>
       <Section label="Links open in">
@@ -360,6 +362,7 @@ function Themes() {
   const choice = useData(themeBoard.themeChoice);
   const choose = useRun(themeApi["theme.choose"]);
   const pick = (name: string) => choose.run({ input: { name } });
+
   return (
     <Section label={`Theme · ${list.length} from Omarchy`}>
       <Choice
@@ -417,6 +420,7 @@ function Grouping() {
   const flip = useRun(ui.flipGroup);
   const set = useRun(ui.setDateStep);
   const none = order.indexOf("none");
+
   return (
     <Section label="Rows above None group the list">
       {order.map((item, at) => (

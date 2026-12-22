@@ -1,7 +1,7 @@
-import { createElement } from "react";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import * as set from "../src/ui/icons";
+import * as set from "@/ui/icons";
 
 const props: Record<string, object> = {
   SyncIcon: { busy: false },
@@ -14,7 +14,9 @@ const props: Record<string, object> = {
 
 const drawn = Object.entries(set).flatMap(([name, icon]) => {
   if (typeof icon !== "function" || name === "Icon" || !name.endsWith("Icon")) return [];
-  const html = renderToStaticMarkup(createElement<object>(icon, props[name] ?? {}));
+
+  const node: ReactNode = Reflect.apply(icon, undefined, [props[name] ?? {}]);
+  const html = renderToStaticMarkup(node);
   const svg = /<svg[\s\S]*<\/svg>/.exec(html)?.[0] ?? "";
   const plain = svg
     .replaceAll("currentColor", "#000")

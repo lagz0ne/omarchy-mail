@@ -309,6 +309,7 @@ function Finds({ message }: { message: Opened }) {
   const open = useRun(followLink);
   if (!finds.code && !finds.link) return null;
   const { link } = finds;
+
   return (
     <Strip id="finds">
       {finds.code ? (
@@ -481,6 +482,7 @@ function MoveTo({ message }: { message: Opened }) {
   const folders = useData(mailBoard.folders.where({})).filter(
     (f) => f.account === account && boxOf(f) !== box && !(box === "all" && f.id === "INBOX"),
   );
+
   return (
     <div style={{ position: "relative" }}>
       <div
@@ -564,6 +566,7 @@ function Tools({ message }: { message: Opened }) {
       style={{ width: 1, height: 14, marginLeft: 4, marginRight: 4, backgroundColor: look.edge }}
     />
   );
+
   return (
     <div style={{ ...row, flexShrink: 0, gap: 2 }}>
       <IconKey id="reply" icon="Reply" onClick={() => answer.run({ input: { mode: "reply" } })} />
@@ -657,6 +660,7 @@ function Message({ message }: { message: Opened }) {
     to: message.to,
     cc: message.cc,
   };
+
   return (
     <div
       testId="reader"

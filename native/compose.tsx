@@ -74,6 +74,7 @@ function From({ draft }: { draft: Draft }) {
   const from = accounts[at];
   const next = accounts[(at + 1) % accounts.length];
   const many = draft.mode === "new" && accounts.length > 1;
+
   return (
     <div
       testId="draft-from"

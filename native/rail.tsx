@@ -309,6 +309,7 @@ function SyncState({ open }: { open: boolean }) {
   const sync = useRun(mailApi["mail.sync"]);
   const busy = state.busy || sync.isPending;
   const words = busy ? "Syncing" : state.at ? whenOf(state.at) : "Waiting to sync";
+
   return (
     <div
       testId="sync"

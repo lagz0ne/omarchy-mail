@@ -96,6 +96,11 @@ function GroupHead({
   const show = useRun(showBox);
   const openId = useData(place, (p) => p.id);
   const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const timer = setTimeout(() => arm.run({ input: { key: "" } }), 4000);
+    return () => clearTimeout(timer);
+  }, [armed]);
   const ids = rows.map((r) => r.id).filter((id) => !away[id]);
   if (rows.length > 0 && ids.length === 0) return null;
 
@@ -108,10 +113,7 @@ function GroupHead({
     <div
       testId={`group-${label}`}
       onMouseEnter={() => setNear(true)}
-      onMouseLeave={() => {
-        setNear(false);
-        if (armed) arm.run({ input: { key: "" } });
-      }}
+      onMouseLeave={() => setNear(false)}
       style={{
         ...across,
         width: "100%",
@@ -313,6 +315,7 @@ function BoxState({ box, count }: { box: string; count: number }) {
   if (!state || state.status === "pending") return <Quiet>Loading.</Quiet>;
   if (state.status === "fault") return <Quiet>{`Could not load: ${state.fault.fault}.`}</Quiet>;
   if (!box.startsWith("search:")) return <Quiet>Nothing here.</Quiet>;
+
   return states.some((s) => s.state === "searching") ? (
     <Quiet>Nothing kept here has these words. Asking the mail servers…</Quiet>
   ) : (
@@ -364,6 +367,8 @@ export function Box({ box }: { box: string }) {
   const look = useLook();
   const renderer = useGpuixRequired();
   const rowsRef = useRef<PublicInstance | null>(null);
+  const openRef = useRef<PublicInstance | null>(null);
+  const paneRef = useRef<PublicInstance | null>(null);
   const width = useData(ui.layout, (l) => l.list);
   const list = useData(mailBoard.messages.where({ box }, { order: "-date" }));
   const accounts = useData(mailBoard.accounts.where({}));
@@ -402,16 +407,23 @@ export function Box({ box }: { box: string }) {
   useEffect(() => {
     const id = rowsRef.current?.id;
     if (id === undefined || at < 0) return;
-    const [top = 0, , height = 600] = renderer.getListScrollTop?.(id) ?? [];
-    const fits = Math.floor(height / 74) - 1;
-    if (at <= top) renderer.scrollToItem?.(id, Math.max(0, at - 1));
-    else if (at >= top + fits) renderer.scrollToItem?.(id, Math.max(0, at - fits + 1));
+    const pane = paneRef.current ? renderer.getElementBounds?.(paneRef.current.id) : null;
+    const open = openRef.current ? renderer.getElementBounds?.(openRef.current.id) : null;
+    const above = !open || !pane || open.y < pane.y;
+    const below = open && pane && open.y + open.height > pane.y + pane.height;
+    if (!above && !below) return;
+
+    const [top = 0] = renderer.getListScrollTop?.(id) ?? [];
+    const fits = Math.max(1, Math.floor((pane?.height ?? 600) / 74) - 1);
+    const down = below || at > top;
+    renderer.scrollToItem?.(id, Math.max(0, down ? at - fits + 1 : at - 1));
   }, [at, openId]);
 
   return (
     <div style={{ ...column, width, flexShrink: 0, height: "100%", gap: 8 }}>
       <BoxHead box={box} count={list.length} />
       <div
+        ref={paneRef}
         style={{
           ...column,
           flexGrow: 1,
@@ -443,7 +455,11 @@ export function Box({ box }: { box: string }) {
                   />
                 </div>
               ) : (
-                <div key={item.row.id} style={{ width: "100%" }}>
+                <div
+                  key={item.row.id}
+                  ref={item.row.id === openId ? openRef : null}
+                  style={{ width: "100%" }}
+                >
                   <MessageRow
                     row={item.row}
                     more={stack ? threadOf(item.row) : []}

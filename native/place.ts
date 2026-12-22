@@ -122,6 +122,7 @@ export const goTo = operation({
     }
     await showBox.run({ input: { box: rest[0] ?? "all" } });
     if (rest[1]) await openMail.run({ input: { id: rest[1] } });
+
     return "mail" as const;
   },
 });
@@ -283,6 +284,7 @@ export const places = capsule({
         );
       };
       closing.addEventListener("abort", asked.watch(go));
+
       go();
     },
   },
