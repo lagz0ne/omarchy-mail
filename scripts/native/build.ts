@@ -21,10 +21,12 @@ const built = await Bun.build({
         build.onLoad({ filter: /@gpuix\/native\/index\.js$/ }, async ({ path }) => {
           const source = await Bun.file(path).text();
           const local = "./gpuix-native.linux-x64-gnu.node";
-          if (!source.includes(local)) throw new Error("gpuix moved its native library");
+          const lookup = `require('${local}')`;
+          if (!source.includes(lookup)) throw new Error("gpuix moved its native library");
 
           const library = join(dirname(path), "../native-linux-x64-gnu", local);
-          return { contents: source.replace(local, () => library), loader: "js" };
+          const linked = `import embedded from ${JSON.stringify(library)};\n`;
+          return { contents: linked + source.replace(lookup, "embedded"), loader: "js" };
         });
         build.onLoad({ filter: /playwright-core\/lib\/coreBundle\.js$/ }, async ({ path }) => {
           const source = { text: await Bun.file(path).text() };
