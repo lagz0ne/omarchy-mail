@@ -76,6 +76,12 @@ export const showScreen = operation({
   },
 });
 
+const foundOf = (out: Opened | { readonly kind: "gone" } | null) => {
+  if (!out) return { state: "failed", message: null } as const;
+  if (out.kind === "gone") return { state: "gone", message: null } as const;
+  return { state: "ready", message: out } as const;
+};
+
 export const openMail = operation({
   label: "native.openMail",
   input: z.object({ id: z.string(), images: z.boolean().optional() }),
@@ -96,9 +102,7 @@ export const openMail = operation({
     const now = place.get();
     if (now.id !== id || now.images !== images) return "moved" as const;
 
-    if (!out) shown.set({ id: input.id, state: "failed", message: null });
-    else if (out.kind === "gone") shown.set({ id: input.id, state: "gone", message: null });
-    else shown.set({ id: input.id, state: "ready", message: out });
+    shown.set({ id, ...foundOf(out) });
     await invalidate.run({ input: { messages: {}, folders: {} } });
     return out?.kind ?? ("failed" as const);
   },
@@ -183,6 +187,15 @@ export const leaveUnread = operation({
 
 const accounts = mailBoard.accounts.where({});
 
+const accountOf = (id: string) => id.slice(0, id.indexOf(":"));
+
+const othersOf = (message: Opened, list: readonly { id: string; email: string }[]) => {
+  const own = list.find((a) => a.id === accountOf(message.id))?.email ?? "";
+  const skip = new Set([own, message.alias, message.from.address].map((a) => a.toLowerCase()));
+  const all = new Set([...message.to, ...message.cc].map((p) => p.address));
+  return [...all].filter((a) => !skip.has(a.toLowerCase())).join(", ");
+};
+
 export const answerMail = operation({
   label: "native.answer",
   input: z.object({ mode: z.enum(["reply", "all", "forward", "new"]) }),
@@ -198,25 +211,16 @@ export const answerMail = operation({
     const message = shown.get().message;
     if (!message) return "nothing" as const;
 
-    const account = message.id.slice(0, message.id.indexOf(":"));
-    const own = list.find((a) => a.id === account)?.email ?? "";
-    const sender = message.from.address;
-    const skip = new Set([own, message.alias, sender].map((a) => a.toLowerCase()));
-    const others = [...new Set([...message.to, ...message.cc].map((p) => p.address))].filter(
-      (a) => !skip.has(a.toLowerCase()),
-    );
-    if (mode === "all" && others.length === 0) return "nobody" as const;
+    const { id, subject, from } = message;
+    const others = othersOf(message, list);
+    const sides = {
+      reply: { to: from.address, cc: "" },
+      all: { to: from.address, cc: others },
+      forward: { to: "", cc: "" },
+    };
+    if (mode === "all" && !others) return "nobody" as const;
 
-    startDraft.run({
-      input: {
-        mode,
-        account,
-        reply: message.id,
-        subject: message.subject,
-        to: mode === "forward" ? "" : sender,
-        cc: mode === "all" ? others.join(", ") : "",
-      },
-    });
+    startDraft.run({ input: { mode, account: accountOf(id), reply: id, subject, ...sides[mode] } });
     return "started" as const;
   },
 });

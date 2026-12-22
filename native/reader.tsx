@@ -344,68 +344,84 @@ const inviteDay = new Intl.DateTimeFormat(undefined, {
 
 const inviteTime = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 
-function InviteCard({ message, account }: { message: Opened; account: Account | undefined }) {
+type Invite = NonNullable<Opened["invite"]>;
+
+const whenIs = ({ allDay, start, end }: Invite) => {
+  const day = inviteDay.format(start);
+  if (allDay) return `${day} · all day`;
+  return `${day} · ${inviteTime.format(start)} – ${inviteTime.format(end)}`;
+};
+
+function InviteFacts({ invite }: { invite: Invite }) {
   const look = useLook();
-  const { invite } = message;
+  const place = invite.location === invite.call ? "" : invite.location;
+  const facts = [whenIs(invite), invite.repeats, place].filter(Boolean).join(" · ");
+  const by = invite.organizer.name || invite.organizer.address;
+  return (
+    <div style={{ ...column, flexGrow: 1, flexBasis: 0, minWidth: 180 }}>
+      <text style={{ ...clip, color: look.fg, fontSize: 13, lineHeight: 19, fontWeight: 700 }}>
+        {invite.method === "cancel" ? `Cancelled: ${invite.title}` : invite.title}
+      </text>
+      <text style={{ color: look.text2, fontSize: 12, lineHeight: 18 }}>{facts}</text>
+      {by ? <Label>{`From ${by} · ${invite.attendees.length} invited`}</Label> : null}
+    </div>
+  );
+}
+
+const answerWords = { yes: "Going", maybe: "Maybe", no: "Not going" } as const;
+
+function Answers({ id, invite, account }: { id: string; invite: Invite; account: Account }) {
   const answer = useRun(hopeAnswer);
   const begin = useRun(signIn);
-  const open = useRun(followLink);
-  const kept = useData(said, (s) => (invite ? s[invite.uid] : undefined));
+  const { uid } = invite;
+  const kept = useData(said, (s) => s[uid]);
   const events = useData(mailBoard.events.where({}));
-  const state = useData(mailBoard.calendarStates.where({})).find((c) => c.account === account?.id);
+  const states = useData(mailBoard.calendarStates.where({}));
+  const event = events.find((e) => e.account === account.id && e.uid === uid);
+  const mine = kept ?? (event?.answer || invite.mine);
+
+  if (states.find((c) => c.account === account.id)?.state === "needs") {
+    return (
+      <Key
+        id="connect"
+        icon="Calendar"
+        onClick={() => begin.run({ input: { provider: account.provider } })}
+      >
+        Connect calendar
+      </Key>
+    );
+  }
+  return (["yes", "maybe", "no"] as const).map((a) => (
+    <Key
+      key={a}
+      id={`answer-${a}`}
+      on={mine === a}
+      onClick={() => answer.run({ input: { id, uid, answer: a } })}
+    >
+      {answerWords[a]}
+    </Key>
+  ));
+}
+
+function InviteCard({ message, account }: { message: Opened; account: Account | undefined }) {
+  const look = useLook();
+  const open = useRun(followLink);
+  const { id, invite } = message;
   if (!invite) return null;
 
-  const event = events.find((e) => e.account === account?.id && e.uid === invite.uid);
-  const mine = kept ?? (event?.answer || invite.mine);
-  const { uid, call } = invite;
-  const when = invite.allDay
-    ? `${inviteDay.format(invite.start)} · all day`
-    : `${inviteDay.format(invite.start)} · ${inviteTime.format(invite.start)} – ${inviteTime.format(invite.end)}`;
-  const facts = [when, invite.repeats, invite.location === call ? "" : invite.location];
-  const by = invite.organizer.name || invite.organizer.address;
-  const can = account && account.provider !== "gmail" && uid && invite.method === "request";
+  const { uid, call, method } = invite;
+  const asks = uid !== "" && method === "request";
+  const answerer = asks && account?.provider !== "gmail" ? account : undefined;
   return (
     <Strip id="invite">
       <Icon name="Calendar" size={16} color={look.warm} />
-      <div style={{ ...column, flexGrow: 1, flexBasis: 0, minWidth: 180 }}>
-        <text style={{ ...clip, color: look.fg, fontSize: 13, lineHeight: 19, fontWeight: 700 }}>
-          {invite.method === "cancel" ? `Cancelled: ${invite.title}` : invite.title}
-        </text>
-        <text style={{ color: look.text2, fontSize: 12, lineHeight: 18 }}>
-          {facts.filter(Boolean).join(" · ")}
-        </text>
-        {by ? <Label>{`From ${by} · ${invite.attendees.length} invited`}</Label> : null}
-      </div>
+      <InviteFacts invite={invite} />
       {call ? (
-        <Key
-          id="join"
-          icon="Video"
-          onClick={() => open.run({ input: { url: call, id: message.id } })}
-        >
+        <Key id="join" icon="Video" onClick={() => open.run({ input: { url: call, id } })}>
           Join
         </Key>
       ) : null}
-      {can && state?.state === "needs" ? (
-        <Key
-          id="connect"
-          icon="Calendar"
-          onClick={() => begin.run({ input: { provider: account.provider } })}
-        >
-          Connect calendar
-        </Key>
-      ) : null}
-      {can && state?.state !== "needs"
-        ? (["yes", "maybe", "no"] as const).map((a) => (
-            <Key
-              key={a}
-              id={`answer-${a}`}
-              on={mine === a}
-              onClick={() => answer.run({ input: { id: message.id, uid, answer: a } })}
-            >
-              {{ yes: "Going", maybe: "Maybe", no: "Not going" }[a]}
-            </Key>
-          ))
-        : null}
+      {answerer ? <Answers id={id} invite={invite} account={answerer} /> : null}
     </Strip>
   );
 }
@@ -415,21 +431,49 @@ const sizeOf = (bytes: number) =>
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`
     : `${(bytes / 1048576).toFixed(1)} MB`;
 
-function Foot({ message }: { message: Opened }) {
+const imageWords = (n: number, domain: string, state: "trusted" | "hidden" | "shown") =>
+  ({
+    trusted: `Images from ${domain}`,
+    hidden: `${n} ${n === 1 ? "image" : "images"} hidden`,
+    shown: "Images shown",
+  })[state];
+
+function Images({ message }: { message: Opened }) {
   const look = useLook();
   const images = useData(place, (p) => p.images);
   const reopen = useRun(openMail);
-  const show = useRun(openUrl);
   const trust = useRun(mailApi["image.trust"]);
-  const { id, remote, trusted, domain, attachments } = message;
-  const hidden = !images && !trusted;
+  const { id, remote, trusted, domain } = message;
+  const plain = images ? "shown" : "hidden";
+  const state = trusted ? "trusted" : plain;
+  const flip = async () => {
+    await trust.runAsync({ input: { domain, trust: !trusted } });
+    reopen.run({ input: { id, images } });
+  };
+
+  return (
+    <>
+      <Icon name={trusted ? "Shield" : "Image"} size={13} color={look.text3} />
+      <Label style={{ fontWeight: 400 }}>{imageWords(remote, domain, state)}</Label>
+      {state === "hidden" ? (
+        <TextLink id="show-images" onClick={() => reopen.run({ input: { id, images: true } })}>
+          Show
+        </TextLink>
+      ) : null}
+      {domain ? (
+        <TextLink id="trust" onClick={() => void flip()}>
+          {trusted ? "Stop" : `Always from ${domain}`}
+        </TextLink>
+      ) : null}
+    </>
+  );
+}
+
+function Foot({ message }: { message: Opened }) {
+  const show = useRun(openUrl);
+  const { id, remote, attachments } = message;
   if (attachments.length === 0 && remote === 0) return <div style={{ height: 6 }} />;
 
-  const words = trusted
-    ? `Images from ${domain}`
-    : hidden
-      ? `${remote} ${remote === 1 ? "image" : "images"} hidden`
-      : "Images shown";
   return (
     <div
       style={{ ...row, flexShrink: 0, minHeight: 38, gap: 10, paddingLeft: 14, paddingRight: 14 }}
@@ -446,29 +490,7 @@ function Foot({ message }: { message: Opened }) {
           {`${a.name} · ${sizeOf(a.size)}`}
         </Key>
       ))}
-      {remote > 0 ? (
-        <>
-          <Icon name={trusted ? "Shield" : "Image"} size={13} color={look.text3} />
-          <Label style={{ fontWeight: 400 }}>{words}</Label>
-          {hidden ? (
-            <TextLink id="show-images" onClick={() => reopen.run({ input: { id, images: true } })}>
-              Show
-            </TextLink>
-          ) : null}
-          {domain ? (
-            <TextLink
-              id="trust"
-              onClick={() =>
-                void trust
-                  .runAsync({ input: { domain, trust: !trusted } })
-                  .then(() => reopen.run({ input: { id, images } }))
-              }
-            >
-              {trusted ? "Stop" : `Always from ${domain}`}
-            </TextLink>
-          ) : null}
-        </>
-      ) : null}
+      {remote > 0 ? <Images message={message} /> : null}
     </div>
   );
 }
@@ -641,14 +663,18 @@ function Beside({ item, by, width }: { item: ThreadItem; by: 1 | -1; width: numb
   );
 }
 
+const aroundOf = ({ id, thread }: Opened) => {
+  const at = thread.findIndex((t) => t.id === id);
+  if (at < 0) return { prev: undefined, next: undefined, n: "" };
+  return { prev: thread[at - 1], next: thread[at + 1], n: `${at + 1}/${thread.length}` };
+};
+
 function Message({ message }: { message: Opened }) {
   const look = useLook();
   const draft = useData(ui.draft);
   const owner = message.id.slice(0, message.id.indexOf(":"));
   const mark = useData(mailBoard.accounts.where({})).find((a) => a.id === owner);
-  const at = message.thread.findIndex((t) => t.id === message.id);
-  const prev = at > 0 ? message.thread[at - 1] : undefined;
-  const next = at >= 0 ? message.thread[at + 1] : undefined;
+  const { prev, next, n } = aroundOf(message);
   const self: ThreadItem = {
     id: message.id,
     fromName: message.from.name,
@@ -727,12 +753,7 @@ function Message({ message }: { message: Opened }) {
             boxShadow: look.card,
           }}
         >
-          <Who
-            item={self}
-            mark={mark}
-            alias={message.alias}
-            n={at >= 0 ? `${at + 1}/${message.thread.length}` : ""}
-          />
+          <Who item={self} mark={mark} alias={message.alias} n={n} />
           <InviteCard message={message} account={mark} />
           <Finds message={message} />
           <Drawn key={message.id} id={message.id} srcdoc={message.srcdoc} text="" />

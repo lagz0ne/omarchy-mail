@@ -8,36 +8,40 @@ import { ui } from "@/ui";
 import { dates } from "@/ui/dates";
 import { groups } from "@/ui/group";
 
-import { clip, column, row as across, useLook } from "./look";
+import { type Look, tint, clip, column, row as across, useLook } from "./look";
 import { AccountFace, Icon, IconKey, Key, Label, TextLink, whenOf } from "./parts";
 import { openMail, order, place, showBox } from "./place";
 import { folderNames } from "./rail";
 
-function BoxHead({ box, count }: { box: string; count: number }) {
-  const look = useLook();
+const useBox = (box: string) => {
   const accounts = useData(mailBoard.accounts.where({}));
   const folders = useData(mailBoard.folders.where({}));
   const [accountId = "", folderId = "INBOX"] = box.split("~");
   const own = accounts.find((a) => a.id === accountId);
-  const folder = folders.find((f) => f.account === accountId && f.id === folderId);
-  const unread = folders
-    .filter((f) => (own ? f.account === own.id && f.id === folderId : f.kind === "inbox"))
-    .reduce((sum, f) => sum + f.unread, 0);
+  const mine = folders.filter((f) => f.account === accountId && f.id === folderId);
+  const counted = own ? mine : folders.filter((f) => f.kind === "inbox");
+  const unread = counted.reduce((sum, f) => sum + f.unread, 0);
+  const special = mine.find((f) => f.kind !== "inbox");
+  const { name, email } = own ?? { name: "Inbox", email: "All inboxes" };
+
+  return {
+    title: special ? folderNames[special.kind] || special.name : name,
+    above: `${email} · ${unread.toLocaleString()} unread`,
+  };
+};
+
+function BoxHead({ box, count }: { box: string; count: number }) {
+  const look = useLook();
+  const { title, above } = useBox(box);
   const query = box.startsWith("search:") ? box.slice(7) : "";
-  const inbox = own ? own.name : "Inbox";
-  const title =
-    query || (folder && folder.kind !== "inbox" ? folderNames[folder.kind] || folder.name : inbox);
-  const above = query
-    ? `Search · ${count} found`
-    : `${own ? own.email : "All inboxes"} · ${unread.toLocaleString()} unread`;
 
   return (
     <div
       style={{ ...column, flexShrink: 0, gap: 2, paddingTop: 15, paddingLeft: 4, paddingRight: 8 }}
     >
-      <Label style={clip}>{above}</Label>
+      <Label style={clip}>{query ? `Search · ${count} found` : above}</Label>
       <text style={{ ...clip, color: look.fg, fontSize: 22, lineHeight: 26, fontWeight: 700 }}>
-        {title}
+        {query || title}
       </text>
       {query ? <Servers q={query} /> : null}
     </div>
@@ -69,46 +73,91 @@ function Servers({ q }: { q: string }) {
   );
 }
 
-function GroupHead({
+type Group = {
+  readonly at: string;
+  readonly label: string;
+  readonly rows: readonly Row[];
+  readonly box: string;
+};
+
+function TrashAll({
   at,
   label,
-  depth,
-  first,
-  rows,
-  box,
+  count,
+  onSure,
 }: {
   at: string;
   label: string;
-  depth: number;
-  first: boolean;
-  rows: readonly Row[];
-  box: string;
+  count: number;
+  onSure: () => void;
 }) {
-  const look = useLook();
-  const away = useData(hopes, (h) => h.away);
-  const unread = useData(hopes, (h) =>
-    rows.some((r) => !away[r.id] && (h.unread[r.id] ?? r.unread)),
-  );
   const armed = useData(ui.armed) === at;
   const arm = useRun(ui.arm);
-  const mark = useRun(hopeMark);
-  const act = useRun(hopeAct);
-  const show = useRun(showBox);
-  const openId = useData(place, (p) => p.id);
-  const [near, setNear] = useState(false);
   useEffect(() => {
     if (!armed) return;
     const timer = setTimeout(() => arm.run({ input: { key: "" } }), 4000);
     return () => clearTimeout(timer);
   }, [armed]);
-  const ids = rows.map((r) => r.id).filter((id) => !away[id]);
-  if (rows.length > 0 && ids.length === 0) return null;
 
-  const many = `${ids.length} ${ids.length === 1 ? "mail" : "mails"}`;
+  return armed ? (
+    <Key id={`trash-sure-${label}`} on icon="Trash" onClick={onSure}>
+      {`Trash ${count} ${count === 1 ? "mail" : "mails"}?`}
+    </Key>
+  ) : (
+    <IconKey
+      id={`trash-all-${label}`}
+      size={22}
+      icon="Trash"
+      onClick={() => arm.run({ input: { key: at } })}
+    />
+  );
+}
+
+function GroupTools({ at, label, rows, box, near }: Group & { near: boolean }) {
+  const armed = useData(ui.armed) === at;
+  const unread = useData(hopes, (h) => rows.some((r) => h.unread[r.id] ?? r.unread));
+  const openId = useData(place, (p) => p.id);
+  const mark = useRun(hopeMark);
+  const act = useRun(hopeAct);
+  const show = useRun(showBox);
+  const ids = rows.map((r) => r.id);
   const all = (action: "archive" | "trash") => {
     act.run({ input: { ids, box, action } });
     if (ids.includes(openId)) show.run({ input: { box } });
   };
+
+  return (
+    <div style={{ ...across, gap: 2, opacity: armed || near ? 1 : 0 }}>
+      <IconKey
+        id={`read-all-${label}`}
+        size={22}
+        icon="Unread"
+        onClick={() => mark.run({ input: { ids, unread: !unread } })}
+      />
+      <IconKey
+        id={`archive-all-${label}`}
+        size={22}
+        icon="Archive"
+        onClick={() => all("archive")}
+      />
+      <TrashAll at={at} label={label} count={ids.length} onSure={() => all("trash")} />
+    </div>
+  );
+}
+
+function GroupHead({
+  depth,
+  first,
+  ...group
+}: Group & { readonly depth: number; readonly first: boolean }) {
+  const look = useLook();
+  const away = useData(hopes, (h) => h.away);
+  const [near, setNear] = useState(false);
+  const { label, rows } = group;
+  const left = rows.filter((r) => !away[r.id]);
+  const top = depth === 0;
+  if (rows.length > 0 && left.length === 0) return null;
+
   return (
     <div
       testId={`group-${label}`}
@@ -119,47 +168,134 @@ function GroupHead({
         width: "100%",
         gap: 2,
         height: 30,
-        marginTop: first ? 0 : depth === 0 ? 8 : 0,
+        marginTop: top && !first ? 8 : 0,
         paddingLeft: 12 + depth * 8,
         paddingRight: 6,
         userSelect: "none",
       }}
     >
       <Label
-        color={depth === 0 ? look.text3 : look.text2}
+        color={top ? look.text3 : look.text2}
         style={{ ...clip, flexGrow: 1, fontWeight: 700 }}
       >
         {label}
       </Label>
-      {ids.length > 0 ? (
-        <div style={{ ...across, gap: 2, opacity: armed || near ? 1 : 0 }}>
-          <IconKey
-            id={`read-all-${label}`}
-            size={22}
-            icon="Unread"
-            onClick={() => mark.run({ input: { ids, unread: !unread } })}
-          />
-          <IconKey
-            id={`archive-all-${label}`}
-            size={22}
-            icon="Archive"
-            onClick={() => all("archive")}
-          />
-          {armed ? (
-            <Key id={`trash-sure-${label}`} on icon="Trash" onClick={() => all("trash")}>
-              {`Trash ${many}?`}
-            </Key>
-          ) : (
-            <IconKey
-              id={`trash-all-${label}`}
-              size={22}
-              icon="Trash"
-              onClick={() => arm.run({ input: { key: at } })}
-            />
-          )}
-        </div>
-      ) : null}
+      {left.length > 0 ? <GroupTools {...group} rows={left} near={near} /> : null}
     </div>
+  );
+}
+
+type RowInk = { readonly unread: boolean; readonly words: ReturnType<typeof wordsOf> };
+
+const wordsOf = (look: Look, unread: boolean) =>
+  ({
+    color: unread ? look.fg : look.text2,
+    fontSize: 13,
+    lineHeight: 19.5,
+    fontWeight: unread ? 700 : 400,
+  }) as const;
+
+function Count({ n }: { n: number }) {
+  const look = useLook();
+  if (n < 2) return null;
+  return (
+    <div
+      style={{
+        ...across,
+        flexShrink: 0,
+        height: 14,
+        paddingLeft: 5,
+        paddingRight: 5,
+        borderRadius: 4,
+        backgroundColor: look.veil2,
+      }}
+    >
+      <text style={{ color: look.text2, fontSize: 10, lineHeight: 14, fontWeight: 700 }}>
+        {String(n)}
+      </text>
+    </div>
+  );
+}
+
+function RowTop({ row, count, unread, words }: RowInk & { row: Row; count: number }) {
+  const look = useLook();
+  const starred = useData(hopes, (h) => h.starred[row.id] ?? row.starred);
+  return (
+    <div style={{ ...across, width: "100%", gap: 6 }}>
+      <text style={{ ...clip, ...words }}>{row.fromName || row.fromAddr}</text>
+      <Count n={count} />
+      {starred ? <Icon name="Star" size={12} color={look.warm} /> : null}
+      <div style={{ flexGrow: 1 }} />
+      <text
+        style={{
+          flexShrink: 0,
+          paddingLeft: 6,
+          color: unread ? look.warm : look.text3,
+          fontSize: 11,
+          lineHeight: 16.5,
+          fontWeight: words.fontWeight,
+        }}
+      >
+        {whenOf(row.date)}
+      </text>
+    </div>
+  );
+}
+
+function RowMark({ account, alias }: { account: Account; alias: string }) {
+  const look = useLook();
+  const own = alias.slice(0, alias.indexOf("@"));
+  return (
+    <div
+      style={{
+        ...across,
+        flexShrink: 0,
+        gap: 5,
+        paddingRight: own ? 6 : 0,
+        borderRadius: 4,
+        backgroundColor: own ? look.veil1 : look.shut,
+      }}
+    >
+      <AccountFace account={account} size={14} />
+      {own ? <Label>{own}</Label> : null}
+    </div>
+  );
+}
+
+function RowSubject({
+  row,
+  words,
+  mark,
+}: Omit<RowInk, "unread"> & {
+  row: Row;
+  mark: Account | undefined;
+}) {
+  const look = useLook();
+  return (
+    <div style={{ ...across, width: "100%", gap: 6 }}>
+      {row.attach ? <Icon name="Clip" size={12} color={look.text3} /> : null}
+      <text style={{ ...clip, ...words, flexGrow: 1, flexBasis: 0 }}>
+        {row.subject || "(no subject)"}
+      </text>
+      {mark ? <RowMark account={mark} alias={row.alias} /> : null}
+    </div>
+  );
+}
+
+function OpenBar() {
+  const look = useLook();
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: 5,
+        top: 13,
+        bottom: 13,
+        width: 3,
+        borderRadius: 2,
+        backgroundColor: look.warm,
+      }}
+    />
   );
 }
 
@@ -178,13 +314,9 @@ const MessageRow = memo(function MessageRow({
   const on = useData(place, (p) => all.some((m) => m.id === p.id));
   const leaving = useData(hopes, (h) => all.every((m) => h.away[m.id]));
   const unread = useData(hopes, (h) => all.some((m) => h.unread[m.id] ?? m.unread));
-  const starred = useData(hopes, (h) => h.starred[row.id] ?? row.starred);
+  const words = wordsOf(look, unread);
   if (leaving) return null;
 
-  const ink = unread ? look.fg : look.text2;
-  const weight = unread ? 700 : 400;
-  const words = { color: ink, fontSize: 13, lineHeight: 19.5, fontWeight: weight };
-  const alias = row.alias.slice(0, row.alias.indexOf("@"));
   return (
     <div style={{ width: "100%", paddingTop: 2 }}>
       <div
@@ -201,78 +333,12 @@ const MessageRow = memo(function MessageRow({
           borderRadius: look.r.lg,
           cursor: "pointer",
           userSelect: "none",
-          backgroundColor: on ? look.veil2 : look.shut,
-          hover: { backgroundColor: on ? look.veil2 : look.veil1 },
+          ...tint(look, on),
         }}
       >
-        {on ? (
-          <div
-            style={{
-              position: "absolute",
-              left: 5,
-              top: 13,
-              bottom: 13,
-              width: 3,
-              borderRadius: 2,
-              backgroundColor: look.warm,
-            }}
-          />
-        ) : null}
-        <div style={{ ...across, width: "100%", gap: 6 }}>
-          <text style={{ ...clip, ...words }}>{row.fromName || row.fromAddr}</text>
-          {more.length > 1 ? (
-            <div
-              style={{
-                ...across,
-                flexShrink: 0,
-                height: 14,
-                paddingLeft: 5,
-                paddingRight: 5,
-                borderRadius: 4,
-                backgroundColor: look.veil2,
-              }}
-            >
-              <text style={{ color: look.text2, fontSize: 10, lineHeight: 14, fontWeight: 700 }}>
-                {String(more.length)}
-              </text>
-            </div>
-          ) : null}
-          {starred ? <Icon name="Star" size={12} color={look.warm} /> : null}
-          <div style={{ flexGrow: 1 }} />
-          <text
-            style={{
-              flexShrink: 0,
-              paddingLeft: 6,
-              color: unread ? look.warm : look.text3,
-              fontSize: 11,
-              lineHeight: 16.5,
-              fontWeight: weight,
-            }}
-          >
-            {whenOf(row.date)}
-          </text>
-        </div>
-        <div style={{ ...across, width: "100%", gap: 6 }}>
-          {row.attach ? <Icon name="Clip" size={12} color={look.text3} /> : null}
-          <text style={{ ...clip, ...words, flexGrow: 1, flexBasis: 0 }}>
-            {row.subject || "(no subject)"}
-          </text>
-          {mark ? (
-            <div
-              style={{
-                ...across,
-                flexShrink: 0,
-                gap: 5,
-                paddingRight: alias ? 6 : 0,
-                borderRadius: 4,
-                backgroundColor: alias ? look.veil1 : look.shut,
-              }}
-            >
-              <AccountFace account={mark} size={14} />
-              {alias ? <Label>{alias}</Label> : null}
-            </div>
-          ) : null}
-        </div>
+        {on ? <OpenBar /> : null}
+        <RowTop row={row} count={more.length} unread={unread} words={words} />
+        <RowSubject row={row} words={words} mark={mark} />
         {row.snippet ? (
           <text style={{ ...clip, color: look.text3, fontSize: 12, lineHeight: 18 }}>
             {row.snippet}
@@ -363,65 +429,104 @@ export function Notice() {
   );
 }
 
-export function Box({ box }: { box: string }) {
-  const look = useLook();
+type Span = { readonly y: number; readonly height: number };
+
+const sideOf = (row: Span | null | undefined, pane: Span | null | undefined) => {
+  if (!row || !pane) return "unseen";
+  if (row.y < pane.y) return "above";
+  return row.y + row.height > pane.y + pane.height ? "below" : "seen";
+};
+
+const rowGuess = 74;
+
+const unmeasured = { height: 600 };
+
+const landing = (
+  side: string,
+  at: number,
+  [top = 0]: readonly number[],
+  { height }: Pick<Span, "height">,
+) => {
+  const fits = Math.max(1, Math.floor(height / rowGuess) - 1);
+  const down = side === "below" || (side === "unseen" && at > top);
+  return Math.max(0, down ? at - fits + 1 : at - 1);
+};
+
+const useFollow = (at: number, openId: string) => {
   const renderer = useGpuixRequired();
   const rowsRef = useRef<PublicInstance | null>(null);
   const openRef = useRef<PublicInstance | null>(null);
   const paneRef = useRef<PublicInstance | null>(null);
-  const width = useData(ui.layout, (l) => l.list);
+  const boundsOf = (one: PublicInstance | null) =>
+    one ? renderer.getElementBounds?.(one.id) : null;
+
+  useEffect(() => {
+    const list = rowsRef.current;
+    const pane = boundsOf(paneRef.current);
+    const side = sideOf(boundsOf(openRef.current), pane);
+    if (!list || at < 0 || side === "seen") return;
+
+    const tops = renderer.getListScrollTop?.(list.id) ?? [];
+    renderer.scrollToItem?.(list.id, landing(side, at, tops, pane ?? unmeasured));
+  }, [at, openId]);
+
+  return { rowsRef, openRef, paneRef };
+};
+
+const levelOf = (level: string, day: (at: number) => string) => (m: Row) => {
+  if (level === "sender") return { key: m.fromAddr.toLowerCase(), label: m.fromName || m.fromAddr };
+  const label = day(m.date);
+  return { key: label, label };
+};
+
+const useRows = (box: string) => {
   const list = useData(mailBoard.messages.where({ box }, { order: "-date" }));
-  const accounts = useData(mailBoard.accounts.where({}));
   const formats = useData(dates);
   const by = useData(ui.grouping);
   const stack = useData(ui.stacked);
   const { arrange, gather } = useData(groups);
-  const away = useData(hopes, (h) => h.away);
-  const kept = useController(order);
-  const openId = useData(place, (p) => p.id);
-  const searching = box.startsWith("search:");
-  const mixed = box === "all" || searching;
+  const levels = box.startsWith("search:") ? [] : by;
   const threads = Map.groupBy(list, (m) => `${m.account}|${m.thread}`);
   const threadOf = (m: Row) => threads.get(`${m.account}|${m.thread}`) ?? [];
   const flat = stack ? [...threads.values()].flatMap((t) => t.slice(0, 1)) : list;
   const items = arrange(
     flat,
-    (searching ? [] : by).map((level) =>
-      level === "sender"
-        ? (m: Row) => ({ key: m.fromAddr.toLowerCase(), label: m.fromName || m.fromAddr })
-        : (m: Row) => {
-            const label = formats.group(m.date, level);
-            return { key: label, label };
-          },
+    levels.map((level) =>
+      levelOf(level, (at) => (level === "sender" ? "" : formats.group(at, level))),
     ),
   );
-  const under = gather(items, (m) => (stack ? threadOf(m) : [m]));
+
+  return {
+    items,
+    count: list.length,
+    under: gather(items, (m) => (stack ? threadOf(m) : [m])),
+    moreOf: (m: Row) => (stack ? threadOf(m) : []),
+  };
+};
+
+export function Box({ box }: { box: string }) {
+  const look = useLook();
+  const width = useData(ui.layout, (l) => l.list);
+  const accounts = useData(mailBoard.accounts.where({}));
+  const { items, count, under, moreOf } = useRows(box);
+  const away = useData(hopes, (h) => h.away);
+  const kept = useController(order);
+  const openId = useData(place, (p) => p.id);
+  const mixed = box === "all" || box.startsWith("search:");
+  const markOf = (m: Row) =>
+    mixed || m.alias ? accounts.find((a) => a.id === m.account) : undefined;
   const ids = items.flatMap((i) => (i.kind === "row" && !away[i.row.id] ? [i.row.id] : []));
-  const line = ids.join();
 
   useEffect(() => {
     kept.set(ids);
-  }, [line]);
+  }, [ids.join()]);
 
   const at = items.findIndex((i) => i.kind === "row" && i.row.id === openId);
-  useEffect(() => {
-    const id = rowsRef.current?.id;
-    if (id === undefined || at < 0) return;
-    const pane = paneRef.current ? renderer.getElementBounds?.(paneRef.current.id) : null;
-    const open = openRef.current ? renderer.getElementBounds?.(openRef.current.id) : null;
-    const above = !open || !pane || open.y < pane.y;
-    const below = open && pane && open.y + open.height > pane.y + pane.height;
-    if (!above && !below) return;
-
-    const [top = 0] = renderer.getListScrollTop?.(id) ?? [];
-    const fits = Math.max(1, Math.floor((pane?.height ?? 600) / 74) - 1);
-    const down = below || at > top;
-    renderer.scrollToItem?.(id, Math.max(0, down ? at - fits + 1 : at - 1));
-  }, [at, openId]);
+  const { rowsRef, openRef, paneRef } = useFollow(at, openId);
 
   return (
     <div style={{ ...column, width, flexShrink: 0, height: "100%", gap: 8 }}>
-      <BoxHead box={box} count={list.length} />
+      <BoxHead box={box} count={count} />
       <div
         ref={paneRef}
         style={{
@@ -434,8 +539,8 @@ export function Box({ box }: { box: string }) {
           overflow: "hidden",
         }}
       >
-        <BoxState box={box} count={list.length} />
-        {list.length > 0 ? (
+        <BoxState box={box} count={count} />
+        {count > 0 ? (
           <virtual-list
             key={box}
             ref={rowsRef}
@@ -460,20 +565,12 @@ export function Box({ box }: { box: string }) {
                   ref={item.row.id === openId ? openRef : null}
                   style={{ width: "100%" }}
                 >
-                  <MessageRow
-                    row={item.row}
-                    more={stack ? threadOf(item.row) : []}
-                    mark={
-                      mixed || item.row.alias
-                        ? accounts.find((a) => a.id === item.row.account)
-                        : undefined
-                    }
-                  />
+                  <MessageRow row={item.row} more={moreOf(item.row)} mark={markOf(item.row)} />
                 </div>
               ),
             )}
             <div key="end" style={{ width: "100%" }}>
-              <ListEnd box={box} count={list.length} />
+              <ListEnd box={box} count={count} />
             </div>
           </virtual-list>
         ) : null}

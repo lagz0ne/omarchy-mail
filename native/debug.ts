@@ -46,7 +46,9 @@ const verbs: Record<string, (driven: Driven, words: string[]) => Promise<unknown
   spans: async ({ spans }, [n]) =>
     spans
       .slice(-Number(n ?? 30))
-      .map((s) => `${s.ms}ms ${s.status} ${s.name} ${s.exit ?? ""} ${s.error ?? ""}`.trim())
+      .map((s) =>
+        `${s.ms}ms ${s.status} ${s.name} ${s.exit ?? ""} ${s.error ? JSON.stringify(s.error) : ""}`.trim(),
+      )
       .join("\n"),
   lines: async ({ lines }, [n]) => lines.slice(-Number(n ?? 30)).join("\n"),
   tree: listed,

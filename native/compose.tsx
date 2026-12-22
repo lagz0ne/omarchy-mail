@@ -4,7 +4,7 @@ import { sendDraft } from "@/mail/compose";
 import { mailBoard } from "@/mail/contract";
 import { type Draft, ui } from "@/ui";
 
-import { clip, column, row, useLook } from "./look";
+import { clip, column, type Look, row, useLook } from "./look";
 import { Key, Label } from "./parts";
 
 const hints: Record<Draft["mode"], string> = {
@@ -86,15 +86,78 @@ function From({ draft }: { draft: Draft }) {
   );
 }
 
-export function DraftForm({ draft, docked }: { draft: Draft; docked?: boolean }) {
+const seatOf = (look: Look, docked: boolean) =>
+  docked
+    ? ({ margin: 0, back: look.raised, shadow: look.float, rows: [10, 18] } as const)
+    : ({ margin: 6, back: look.up, shadow: look.lifted, rows: [6, 10] } as const);
+
+const sendWords = { editing: "Send", closed: "Send", sending: "Sending…", failed: "Try again" };
+
+function Actions({ draft, ready, onSend }: { draft: Draft; ready: boolean; onSend: () => void }) {
   const look = useLook();
   const edit = useRun(ui.editDraft);
   const close = useRun(ui.closeDraft);
-  const send = useRun(sendDraft);
   const sending = draft.phase === "sending";
-  const ready = draft.to.split(/[\s,;]+/).some(Boolean);
+
+  return (
+    <div style={{ ...row, gap: 6 }}>
+      <From draft={draft} />
+      {draft.reply ? (
+        <Key
+          id="draft-quote"
+          on={draft.quote}
+          off={sending}
+          onClick={() => edit.run({ input: { quote: !draft.quote } })}
+        >
+          {draft.quote ? "With the original" : "Without the original"}
+        </Key>
+      ) : null}
+      {draft.error ? (
+        <Label color={look.warm} style={{ ...clip, maxWidth: 220 }}>
+          {draft.error}
+        </Label>
+      ) : null}
+      <Key id="discard" off={sending} onClick={() => close.run()}>
+        Discard
+      </Key>
+      <Key id="send" hot off={!ready} onClick={onSend}>
+        {sendWords[draft.phase]}
+      </Key>
+    </div>
+  );
+}
+
+function Fields({ draft }: { draft: Draft }) {
+  const edit = useRun(ui.editDraft);
+  const unnamed = draft.mode === "forward" || draft.mode === "new";
+  return (
+    <>
+      <Field
+        name="To"
+        value={draft.to}
+        focus={unnamed}
+        onChange={(to) => edit.run({ input: { to } })}
+      />
+      {draft.cc || draft.mode === "all" ? (
+        <Field name="Cc" value={draft.cc} onChange={(cc) => edit.run({ input: { cc } })} />
+      ) : null}
+      <Field
+        name="Subject"
+        value={draft.subject}
+        onChange={(subject) => edit.run({ input: { subject } })}
+      />
+    </>
+  );
+}
+
+export function DraftForm({ draft, docked = false }: { draft: Draft; docked?: boolean }) {
+  const look = useLook();
+  const edit = useRun(ui.editDraft);
+  const send = useRun(sendDraft);
+  const seat = seatOf(look, docked);
+  const ready = draft.phase !== "sending" && draft.to.split(/[\s,;]+/).some(Boolean);
   const post = () => {
-    if (ready && !sending) send.run();
+    if (ready) send.run();
   };
 
   return (
@@ -115,36 +178,23 @@ export function DraftForm({ draft, docked }: { draft: Draft; docked?: boolean })
         paddingBottom: 8,
         paddingLeft: 12,
         paddingRight: 12,
-        marginLeft: docked ? 0 : 6,
-        marginRight: docked ? 0 : 6,
-        marginBottom: docked ? 0 : 6,
+        marginLeft: seat.margin,
+        marginRight: seat.margin,
+        marginBottom: seat.margin,
         borderRadius: look.r.lg,
-        backgroundColor: docked ? look.raised : look.up,
-        boxShadow: docked ? look.float : look.lifted,
+        backgroundColor: seat.back,
+        boxShadow: seat.shadow,
       }}
     >
-      <Field
-        name="To"
-        value={draft.to}
-        focus={draft.mode === "forward" || draft.mode === "new"}
-        onChange={(to) => edit.run({ input: { to } })}
-      />
-      {draft.cc || draft.mode === "all" ? (
-        <Field name="Cc" value={draft.cc} onChange={(cc) => edit.run({ input: { cc } })} />
-      ) : null}
-      <Field
-        name="Subject"
-        value={draft.subject}
-        onChange={(subject) => edit.run({ input: { subject } })}
-      />
+      <Fields draft={draft} />
       <textarea
         key={draft.key}
         testId="draft-text"
         value={draft.text}
         autoFocus={draft.mode === "reply" || draft.mode === "all"}
         placeholder={hints[draft.mode]}
-        minRows={docked ? 10 : 6}
-        maxRows={docked ? 18 : 10}
+        minRows={seat.rows[0]}
+        maxRows={seat.rows[1]}
         theme={{ caret: look.warm }}
         onChange={(event) => {
           const text = event.value ?? "";
@@ -160,30 +210,7 @@ export function DraftForm({ draft, docked }: { draft: Draft; docked?: boolean })
           fontFamily: look.font,
         }}
       />
-      <div style={{ ...row, gap: 6 }}>
-        <From draft={draft} />
-        {draft.reply ? (
-          <Key
-            id="draft-quote"
-            on={draft.quote}
-            off={sending}
-            onClick={() => edit.run({ input: { quote: !draft.quote } })}
-          >
-            {draft.quote ? "With the original" : "Without the original"}
-          </Key>
-        ) : null}
-        {draft.error ? (
-          <Label color={look.warm} style={{ ...clip, maxWidth: 220 }}>
-            {draft.error}
-          </Label>
-        ) : null}
-        <Key id="discard" off={sending} onClick={() => close.run()}>
-          Discard
-        </Key>
-        <Key id="send" hot off={sending || !ready} onClick={post}>
-          {sending ? "Sending…" : draft.phase === "failed" ? "Try again" : "Send"}
-        </Key>
-      </div>
+      <Actions draft={draft} ready={ready} onSend={post} />
     </div>
   );
 }

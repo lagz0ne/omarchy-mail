@@ -144,6 +144,11 @@ export const useLook = (): Look => {
   return look;
 };
 
+export const tint = (look: Look, on = false) => {
+  const back = on ? look.veil2 : look.shut;
+  return { backgroundColor: back, hover: { backgroundColor: on ? look.veil2 : look.veil1 } };
+};
+
 export const clip = {
   whiteSpace: "nowrap",
   textOverflow: "ellipsis",

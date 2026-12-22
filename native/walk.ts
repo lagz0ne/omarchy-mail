@@ -83,6 +83,7 @@ const steps: Record<string, () => Promise<void>> = {
     const openId = /"id":"([^"]+)"/.exec(place)?.[1] ?? "";
     const row = await id(`row-${openId}`).bounds();
     const frame = await id("app").bounds();
+
     if (row.y < 60 || row.y + row.height > frame.height) throw new Error(`row at ${row.y}`);
   },
   "e archives the open mail": async () => {
@@ -92,6 +93,7 @@ const steps: Record<string, () => Promise<void>> = {
   "r replies, and sending closes the draft": async () => {
     await app.mouse.wheel({ x: 380, y: 400 }, 0, 4000);
     await until("back at the top", async () => (await top("group-Today").catch(() => 0)) > 0);
+
     await open("Lunch Monday?");
     await key("r");
     await until("composer", there("draft-text"));
@@ -103,6 +105,7 @@ const steps: Record<string, () => Promise<void>> = {
   "search finds a mail": async () => {
     await key("/");
     await until("palette", there("palette-input"));
+
     await id("palette-input").fill("flight");
     await id("palette-input").press("enter");
     await until("search box", () => holds("place", "search:"));
@@ -113,6 +116,7 @@ const steps: Record<string, () => Promise<void>> = {
     await id("group-Yesterday").hover();
     await id("trash-all-Yesterday").click();
     await until("asks", there("trash-sure-Yesterday"));
+
     if (await gone("group-Yesterday")()) throw new Error("trashed without asking");
     await id("trash-sure-Yesterday").click();
     await until("group is gone", gone("group-Yesterday"));
@@ -125,6 +129,7 @@ const steps: Record<string, () => Promise<void>> = {
       await id(`tab-${tab}`).click();
       await until(tab, () => holds("place", `"tab":"${tab}"`));
     }
+
     await id("fold").click();
     await until("folded", async () => (await id("rail").bounds()).width < 60);
     await id("fold").click();

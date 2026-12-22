@@ -4,7 +4,7 @@ import { memo, type ReactNode, useEffect, useState } from "react";
 import type { Account } from "@/mail/contract";
 
 import icons from "./icons.json";
-import { clip, hexOf, row, useLook } from "./look";
+import { clip, hexOf, row, useLook, type Look } from "./look";
 import { origin } from "./origin";
 
 export type IconName = keyof typeof icons;
@@ -164,13 +164,19 @@ export function IconKey({
   );
 }
 
+const keyLook = (look: Look, hot: boolean, on: boolean) => {
+  if (hot) return { ink: look.bg, back: look.warm, hover: look.warmUp };
+  if (on) return { ink: look.warm, back: look.warmSoft, hover: look.veil2 };
+  return { ink: look.fg, back: look.veil1, hover: look.veil2 };
+};
+
 export function Key({
   children,
   onClick,
   id,
-  hot,
-  on,
-  off,
+  hot = false,
+  on = false,
+  off = false,
   icon,
 }: {
   children: string;
@@ -182,7 +188,11 @@ export function Key({
   icon?: IconName;
 }) {
   const look = useLook();
-  const ink = hot ? look.bg : on ? look.warm : look.fg;
+  const { ink, back, hover } = keyLook(look, hot, on);
+  const state = off
+    ? ({ opacity: 0.45, cursor: "default" } as const)
+    : ({ opacity: 1, cursor: "pointer", hover: { backgroundColor: hover } } as const);
+
   return (
     <div
       testId={id}
@@ -197,11 +207,9 @@ export function Key({
         paddingLeft: 12,
         paddingRight: 12,
         borderRadius: look.r.ctl,
-        backgroundColor: hot ? look.warm : on ? look.warmSoft : look.veil1,
-        opacity: off ? 0.45 : 1,
-        cursor: off ? "default" : "pointer",
+        backgroundColor: back,
         userSelect: "none",
-        hover: off ? undefined : { backgroundColor: hot ? look.warmUp : look.veil2 },
+        ...state,
       }}
     >
       {icon ? <Icon name={icon} size={13} color={ink} /> : null}

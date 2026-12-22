@@ -107,6 +107,7 @@ export const inspector = capsule({
         if (closing.aborted) return;
         const socket = new WebSocket(config.url);
         line.socket = socket;
+
         socket.addEventListener("open", () => {
           greet();
           for (const [name, cell] of Object.entries(cells)) {

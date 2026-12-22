@@ -26,6 +26,72 @@ const folders = mailBoard.folders.where({});
 
 const accounts = mailBoard.accounts.where({});
 
+const showNth = operation({
+  label: "native.showNth",
+  input: z.object({ n: z.number().int() }),
+  depends: { folders, accounts, showBox },
+  run: async ({ folders, accounts, showBox }, { input }) => {
+    const shown = folders.get().filter((f) => f.shown);
+    const boxes = accounts.get().flatMap((a) => shown.filter((f) => f.account === a.id).map(boxOf));
+    const box = ["all", ...boxes][input.n - 1];
+    if (!box) return "none" as const;
+
+    await showBox.run({ input: { box } });
+    return "done" as const;
+  },
+});
+
+const chord = operation({
+  label: "native.chord",
+  input: z.object({ key: z.string(), ctrl: z.boolean() }),
+  depends: { openPalette, toggleRail, showNth },
+  run: async ({ openPalette, toggleRail, showNth }, { input }) => {
+    const { key, ctrl } = input;
+    if (/^[1-9]$/.test(key)) return showNth.run({ input: { n: Number(key) } });
+    if (ctrl && key === "k") openPalette.run({ input: { open: true } });
+    else if (ctrl && key === "\\") await toggleRail.run();
+    else return "none" as const;
+    return "done" as const;
+  },
+});
+
+const back = operation({
+  label: "native.back",
+  depends: {
+    place: place.atScope.controller,
+    menu: linkMenu.atScope.controller,
+    wide: wide.atScope.controller,
+    hideLinkMenu,
+    toggleWide,
+    showBox,
+  },
+  run: async ({ place, menu, wide, hideLinkMenu, toggleWide, showBox }) => {
+    if (menu.get().url) hideLinkMenu.run();
+    else if (wide.get()) await toggleWide.run();
+    else await showBox.run({ input: { box: place.get().box } });
+  },
+});
+
+const pressG = operation({
+  label: "native.pressG",
+  depends: { lastG: lastG.atScope.controller, twiceWithin, step },
+  run: async ({ lastG, twiceWithin, step }, { clock }) => {
+    const now = clock.currentTimeMillis();
+    const twice = now - lastG.get() < twiceWithin;
+    lastG.set(twice ? 0 : now);
+    if (twice) await step.run({ input: { by: -Infinity } });
+  },
+});
+
+const showImages = operation({
+  label: "native.showImages",
+  depends: { place: place.atScope.controller, openMail },
+  run: async ({ place, openMail }) => {
+    const { id } = place.get();
+    if (id) await openMail.run({ input: { id, images: true } });
+  },
+});
+
 export const press = operation({
   label: "native.press",
   input: z.object({
@@ -35,67 +101,29 @@ export const press = operation({
     alt: z.boolean(),
   }),
   depends: {
-    lastG: lastG.atScope.controller,
-    place: place.atScope.controller,
     palette: paletteOpen.atScope.controller,
-    menu: linkMenu.atScope.controller,
-    wide: wide.atScope.controller,
-    twiceWithin,
-    folders,
-    accounts,
     openPalette,
-    hideLinkMenu,
-    toggleRail,
     toggleWide,
     actOnMail,
     answerMail,
     leaveUnread,
-    openMail,
-    showBox,
     step,
     stepThread,
     writing,
+    chord,
+    back,
+    pressG,
+    showImages,
   },
-  run: async (deps, { input, clock }) => {
+  run: async (deps, { input }) => {
     const { key, ctrl, alt } = input;
-    const char = input.char || key;
     if (deps.palette.get()) return "palette" as const;
-    if (ctrl && key === "k") {
-      deps.openPalette.run({ input: { open: true } });
-      return "done" as const;
-    }
-    if (ctrl && key === "\\") {
-      await deps.toggleRail.run();
-      return "done" as const;
-    }
-    if ((ctrl || alt) && /^[1-9]$/.test(key)) {
-      const list = deps.accounts.get();
-      const shown = deps.folders.get().filter((f) => f.shown);
-      const boxes = [
-        "all",
-        ...list.flatMap((a) => shown.filter((f) => f.account === a.id).map(boxOf)),
-      ];
-      const box = boxes[Number(key) - 1];
-      if (box) await deps.showBox.run({ input: { box } });
-
-      return "done" as const;
-    }
-    if (ctrl || alt || deps.writing.run()) return "typing" as const;
-    if (key === "escape") {
-      if (deps.menu.get().url) deps.hideLinkMenu.run();
-      else if (deps.wide.get()) await deps.toggleWide.run();
-      else await deps.showBox.run({ input: { box: deps.place.get().box } });
-      return "done" as const;
-    }
-    if (char === "g") {
-      const now = clock.currentTimeMillis();
-      const twice = now - deps.lastG.get() < deps.twiceWithin;
-      deps.lastG.set(twice ? 0 : now);
-      if (twice) await deps.step.run({ input: { by: -Infinity } });
-      return "done" as const;
-    }
+    if (ctrl || alt) return deps.chord.run({ input: { key, ctrl } });
+    if (deps.writing.run()) return "typing" as const;
 
     const acts: Record<string, () => unknown> = {
+      escape: () => deps.back.run(),
+      g: () => deps.pressG.run(),
       j: () => deps.step.run({ input: { by: 1 } }),
       down: () => deps.step.run({ input: { by: 1 } }),
       k: () => deps.step.run({ input: { by: -1 } }),
@@ -112,14 +140,11 @@ export const press = operation({
       s: () => deps.actOnMail.run({ input: { action: "star" } }),
       u: () => deps.leaveUnread.run(),
       f: () => deps.toggleWide.run(),
-      i: () => {
-        const { id } = deps.place.get();
-        return id ? deps.openMail.run({ input: { id, images: true } }) : null;
-      },
+      i: () => deps.showImages.run(),
       "[": () => deps.stepThread.run({ input: { by: -1 } }),
       "]": () => deps.stepThread.run({ input: { by: 1 } }),
     };
-    const act = acts[char];
+    const act = acts[input.char || key];
     if (!act) return "none" as const;
 
     await act();

@@ -5,7 +5,7 @@ import { type Account, type EventRow, mailBoard } from "@/mail/contract";
 import { signIn } from "@/mail/hope";
 import { followLink } from "@/mail/links";
 
-import { clip, column, row, useLook } from "./look";
+import { clip, column, row, useLook, tint } from "./look";
 import { AccountFace, Icon, IconKey, Key, Label } from "./parts";
 
 const dayMs = 86_400_000;
@@ -34,74 +34,52 @@ const answers: Record<string, string> = {
   waiting: "Needs answer",
 };
 
-const EventItem = memo(function EventItem({
-  event,
-  account,
-}: {
-  event: EventRow;
-  account: Account | undefined;
-}) {
+function EventTime({ event }: { event: EventRow }) {
+  const look = useLook();
+  const until = event.allDay ? "" : time.format(event.end);
+  return (
+    <div style={{ ...column, width: 72, flexShrink: 0 }}>
+      <text style={{ color: look.fg, fontSize: 12, lineHeight: 17, fontWeight: 600 }}>
+        {event.allDay ? "All day" : time.format(event.start)}
+      </text>
+      {until ? (
+        <text style={{ color: look.text3, fontSize: 11, lineHeight: 15 }}>{until}</text>
+      ) : null}
+    </div>
+  );
+}
+
+function EventMain({ event }: { event: EventRow }) {
+  const look = useLook();
+  const where = [event.location, event.calendarName].filter(Boolean).join(" · ");
+  return (
+    <div style={{ ...column, flexGrow: 1, flexBasis: 0, minWidth: 0 }}>
+      <text
+        style={{
+          ...clip,
+          color: look.fg,
+          fontSize: 13,
+          lineHeight: 19,
+          fontWeight: 700,
+          textDecoration: event.answer === "no" ? "line-through" : "none",
+        }}
+      >
+        {event.title || "(no title)"}
+      </text>
+      <div style={{ ...row, gap: 6 }}>
+        <text style={{ ...clip, color: look.text3, fontSize: 12, lineHeight: 17 }}>{where}</text>
+        {event.repeats ? <Icon name="Repeat" size={11} color={look.text3} /> : null}
+      </div>
+    </div>
+  );
+}
+
+function EventSide({ event, account }: { event: EventRow; account: Account | undefined }) {
   const look = useLook();
   const open = useRun(followLink);
-  const now = Date.now();
-  const going = event.start <= now && now < event.end && !event.allDay;
-  const faded = event.end <= now || event.answer === "no";
-  const where = [event.location, event.calendarName].filter(Boolean).join(" · ");
-  const ask = answers[event.answer] ?? "";
-
+  const ask = answers[event.answer];
   return (
-    <div
-      testId={`event-${event.id}`}
-      style={{
-        ...row,
-        flexShrink: 0,
-        gap: 12,
-        minHeight: 46,
-        paddingLeft: 12,
-        paddingRight: 12,
-        borderRadius: look.r.lg,
-        opacity: faded ? 0.5 : 1,
-        backgroundColor: going ? look.warmSoft : look.shut,
-        hover: { backgroundColor: going ? look.warmSoft : look.veil1 },
-      }}
-    >
-      <div style={{ ...column, width: 72, flexShrink: 0 }}>
-        <text style={{ color: look.fg, fontSize: 12, lineHeight: 17, fontWeight: 600 }}>
-          {event.allDay ? "All day" : time.format(event.start)}
-        </text>
-        {event.allDay ? null : (
-          <text style={{ color: look.text3, fontSize: 11, lineHeight: 15 }}>
-            {time.format(event.end)}
-          </text>
-        )}
-      </div>
-      <div
-        style={{
-          width: 3,
-          height: 30,
-          flexShrink: 0,
-          borderRadius: 2,
-          backgroundColor: event.color || look.accent,
-        }}
-      />
-      <div style={{ ...column, flexGrow: 1, flexBasis: 0, minWidth: 0 }}>
-        <text
-          style={{
-            ...clip,
-            color: look.fg,
-            fontSize: 13,
-            lineHeight: 19,
-            fontWeight: 700,
-            textDecoration: event.answer === "no" ? "line-through" : "none",
-          }}
-        >
-          {event.title || "(no title)"}
-        </text>
-        <div style={{ ...row, gap: 6 }}>
-          <text style={{ ...clip, color: look.text3, fontSize: 12, lineHeight: 17 }}>{where}</text>
-          {event.repeats ? <Icon name="Repeat" size={11} color={look.text3} /> : null}
-        </div>
-      </div>
+    <>
       {ask ? (
         <Label color={event.answer === "waiting" ? look.warm : look.text3}>{ask}</Label>
       ) : null}
@@ -113,6 +91,52 @@ const EventItem = memo(function EventItem({
         />
       ) : null}
       {account ? <AccountFace account={account} size={14} /> : null}
+    </>
+  );
+}
+
+const phaseOf = (event: EventRow, now: number) => {
+  if (event.end <= now || event.answer === "no") return "faded";
+  return event.start <= now && !event.allDay ? "going" : "ahead";
+};
+
+const EventItem = memo(function EventItem({
+  event,
+  account,
+}: {
+  event: EventRow;
+  account: Account | undefined;
+}) {
+  const look = useLook();
+  const phase = phaseOf(event, Date.now());
+  const back = phase === "going" ? { backgroundColor: look.warmSoft } : tint(look);
+  return (
+    <div
+      testId={`event-${event.id}`}
+      style={{
+        ...row,
+        flexShrink: 0,
+        gap: 12,
+        minHeight: 46,
+        paddingLeft: 12,
+        paddingRight: 12,
+        borderRadius: look.r.lg,
+        opacity: phase === "faded" ? 0.5 : 1,
+        ...back,
+      }}
+    >
+      <EventTime event={event} />
+      <div
+        style={{
+          width: 3,
+          height: 30,
+          flexShrink: 0,
+          borderRadius: 2,
+          backgroundColor: event.color || look.accent,
+        }}
+      />
+      <EventMain event={event} />
+      <EventSide event={event} account={account} />
     </div>
   );
 });

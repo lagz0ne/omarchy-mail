@@ -3,7 +3,7 @@ import { useData, useRun } from "@tinkered/react";
 import { type Account, type FolderRow, mailApi, mailBoard } from "@/mail/contract";
 import { ui } from "@/ui";
 
-import { clip, column, row, useLook } from "./look";
+import { clip, column, row, useLook, tint, type Look } from "./look";
 import { AccountFace, Badge, Icon, IconKey, type IconName, Label, whenOf } from "./parts";
 import { answerMail, place, showBox, showScreen } from "./place";
 
@@ -43,12 +43,41 @@ export const useAccounts = () => {
   );
 };
 
+function RailText({ children, on, color }: { children: string; on: boolean; color: string }) {
+  if (!children) return null;
+  return (
+    <text
+      style={{
+        ...clip,
+        flexGrow: 1,
+        flexBasis: 0,
+        color,
+        fontSize: 12,
+        lineHeight: 18,
+        fontWeight: on ? 700 : 400,
+      }}
+    >
+      {children}
+    </text>
+  );
+}
+
+function Unread({ count, open }: { count: number; open: boolean }) {
+  return open && count > 0 ? <Badge>{countOf(count)}</Badge> : null;
+}
+
+const inkOf = (look: Look, on: boolean, dim: boolean) => {
+  if (on) return { icon: look.warm, text: look.fg, tail: look.fg };
+  if (dim) return { icon: look.text3, text: look.text3, tail: look.text3 };
+  return { icon: look.accent, text: look.text2, tail: look.fg };
+};
+
 function RailBox({
   id,
   label,
   icon,
-  on,
-  dim,
+  on = false,
+  dim = false,
   inset = 0,
   unread = 0,
   tail,
@@ -67,7 +96,7 @@ function RailBox({
   onClick: () => void;
 }) {
   const look = useLook();
-  const ink = on ? look.fg : dim ? look.text3 : look.text2;
+  const ink = inkOf(look, on, dim);
   return (
     <div
       testId={id}
@@ -81,30 +110,17 @@ function RailBox({
         paddingLeft: 6,
         paddingRight: 6,
         borderRadius: look.r.ctl,
-        cursor: off ? "default" : "pointer",
+        cursor: "pointer",
         userSelect: "none",
-        backgroundColor: on ? look.veil2 : look.shut,
-        hover: { backgroundColor: on ? look.veil2 : look.veil1 },
+        ...tint(look, on),
       }}
     >
-      <Icon name={icon} size={13} color={on ? look.warm : dim ? look.text3 : look.accent} />
-      {label ? (
-        <text
-          style={{
-            ...clip,
-            flexGrow: 1,
-            flexBasis: 0,
-            color: ink,
-            fontSize: 12,
-            lineHeight: 18,
-            fontWeight: on ? 700 : 400,
-          }}
-        >
-          {label}
-        </text>
-      ) : null}
-      {unread > 0 && label ? <Badge>{countOf(unread)}</Badge> : null}
-      {tail ? <Icon name={tail} size={13} color={dim ? look.text3 : look.fg} /> : null}
+      <Icon name={icon} size={13} color={ink.icon} />
+      <RailText on={on} color={ink.text}>
+        {label}
+      </RailText>
+      <Unread count={unread} open={label !== ""} />
+      {tail ? <Icon name={tail} size={13} color={ink.tail} /> : null}
     </div>
   );
 }
@@ -130,8 +146,7 @@ function AllInboxes({ accounts, open }: { accounts: readonly Account[]; open: bo
         borderRadius: look.r.ctl,
         cursor: "pointer",
         userSelect: "none",
-        backgroundColor: on ? look.veil2 : look.shut,
-        hover: { backgroundColor: on ? look.veil2 : look.veil1 },
+        ...tint(look, on),
       }}
     >
       <div style={{ ...row, flexShrink: 0, paddingRight: 2 }}>
@@ -141,22 +156,10 @@ function AllInboxes({ accounts, open }: { accounts: readonly Account[]; open: bo
           </div>
         ))}
       </div>
-      {open ? (
-        <text
-          style={{
-            ...clip,
-            flexGrow: 1,
-            flexBasis: 0,
-            color: on ? look.fg : look.text2,
-            fontSize: 12,
-            lineHeight: 18,
-            fontWeight: on ? 700 : 400,
-          }}
-        >
-          All inboxes
-        </text>
-      ) : null}
-      {open && unread > 0 ? <Badge>{countOf(unread)}</Badge> : null}
+      <RailText on={on} color={on ? look.fg : look.text2}>
+        {open ? "All inboxes" : ""}
+      </RailText>
+      <Unread count={unread} open={open} />
     </div>
   );
 }
