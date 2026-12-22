@@ -21,7 +21,7 @@ type Span = z.infer<typeof spanBody>;
 
 const stage = new URL("./stage/run", import.meta.url).pathname;
 
-const home = new URL("..", import.meta.url).pathname;
+const home = new URL("../..", import.meta.url).pathname;
 
 export const openHub = (port = 0) => {
   const token = crypto.randomUUID();
@@ -96,7 +96,7 @@ export type Driven = Awaited<ReturnType<typeof start>>;
 export const start = async (path: string, env: Record<string, string> = {}) => {
   const hub = openHub();
   const child = Bun.spawn(
-    [stage, "sh", "-c", 'echo "stage $WAYLAND_DISPLAY"; exec bun native/main.tsx "$0"', path],
+    [stage, "sh", "-c", 'echo "stage $WAYLAND_DISPLAY"; exec bun cmds/native.ts "$0"', path],
     {
       cwd: home,
       env: {

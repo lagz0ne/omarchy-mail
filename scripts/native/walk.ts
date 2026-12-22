@@ -11,7 +11,7 @@ const port = String(20_000 + (process.pid % 20_000));
 const mailUrl = `http://127.0.0.1:${port}`;
 
 const demo = Bun.spawn(["bun", "demo/serve.ts"], {
-  cwd: new URL("..", import.meta.url).pathname,
+  cwd: new URL("../..", import.meta.url).pathname,
   env: { ...process.env, DEMO_PORT: port, DEMO_HOME: join(home, "data") },
   stdout: "ignore",
   stderr: "ignore",

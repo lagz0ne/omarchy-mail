@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "native": "bun cmds/native.ts",
+    "native:debug": "bun scripts/native/debug.ts",
+    "native:walk": "bun scripts/native/walk.ts",
     "dev": "bun run db:generate && bun cmds/dev.ts",
     "db:generate": "bun scripts/db-generate.ts",
     "build": "rm -rf dist && bun run build:client && bun run build:server && bun run check:client && bun run check:tests",

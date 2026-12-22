@@ -7,7 +7,7 @@ import { type Driven, start } from "./drive";
 
 const note = join(process.env.XDG_RUNTIME_DIR ?? "/tmp", "mail-debug.json");
 
-const help = `bun native/debug.ts serve [path]   run the app on a hidden display and keep it
+const help = `bun scripts/native/debug.ts serve [path]   run the app on a hidden display and keep it
   state [cell]        what the app holds: place, shown, draft, armed, commits...
   spans [n]           the last operations, with time and outcome
   lines [n]           the last log and error lines

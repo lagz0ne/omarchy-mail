@@ -1,3 +1,4 @@
+/** @jsxImportSource @gpuix/react */
 import type { StyleDesc } from "@gpuix/native/host";
 import { memo, type ReactNode, useEffect, useState } from "react";
 

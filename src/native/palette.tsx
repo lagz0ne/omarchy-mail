@@ -1,3 +1,4 @@
+/** @jsxImportSource @gpuix/react */
 import { useController, useData, useRun } from "@tinkered/react";
 
 import { mailBoard } from "@/mail/contract";

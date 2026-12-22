@@ -1,3 +1,4 @@
+/** @jsxImportSource @gpuix/react */
 import { useData, useRun } from "@tinkered/react";
 
 import { sendDraft } from "@/mail/compose";

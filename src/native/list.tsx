@@ -1,3 +1,4 @@
+/** @jsxImportSource @gpuix/react */
 import { type PublicInstance, useGpuixRequired } from "@gpuix/react";
 import { useController, useData, useRun } from "@tinkered/react";
 import { memo, useEffect, useRef, useState } from "react";

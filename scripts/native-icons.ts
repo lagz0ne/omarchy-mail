@@ -25,6 +25,6 @@ const drawn = Object.entries(set).flatMap(([name, icon]) => {
 });
 
 await Bun.write(
-  new URL("../native/icons.json", import.meta.url),
+  new URL("../src/native/icons.json", import.meta.url),
   `${JSON.stringify(Object.fromEntries(drawn), null, 1)}\n`,
 );

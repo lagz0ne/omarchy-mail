@@ -1,8 +1,0 @@
-{
-  "extends": "../tsconfig.json",
-  "compilerOptions": {
-    "jsxImportSource": "@gpuix/react",
-    "paths": { "~/*": ["../tinker/*"], "@/*": ["../src/*"] }
-  },
-  "include": ["."]
-}

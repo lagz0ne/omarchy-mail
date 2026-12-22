@@ -1,4 +1,5 @@
-import { useData, useRun } from "@tinkered/react";
+/** @jsxImportSource @gpuix/react */
+import { useController, useData, useRun } from "@tinkered/react";
 import { memo, type ReactNode, useEffect, useState } from "react";
 
 import {
@@ -25,7 +26,7 @@ import { DraftForm } from "./compose";
 import { copyText, openUrl } from "./desktop";
 import { clip, column, row, useLook } from "./look";
 import { origin } from "./origin";
-import { drawPage, type Page } from "./pages";
+import { drawAhead, drawn, drawPage, pageKey, room } from "./pages";
 import { AccountFace, Face, Icon, IconKey, Key, Label, TextLink, whenOf } from "./parts";
 import { actOnMail, answerMail, leaveUnread, openMail, place, shown, stepThread } from "./place";
 import { boxOf, folderNames } from "./rail";
@@ -54,6 +55,8 @@ function Quiet({ title, text }: { title: string; text: string }) {
   );
 }
 
+const settled = 10;
+
 const Drawn = memo(function Drawn({
   id,
   srcdoc,
@@ -68,29 +71,28 @@ const Drawn = memo(function Drawn({
   const draw = useRun(drawPage);
   const open = useRun(followLink);
   const menu = useRun(showLinkMenu);
-  const [width, setWidth] = useState(0);
-  const [page, setPage] = useState<Page | null>(null);
-  const [fault, setFault] = useState("");
+  const ahead = useRun(drawAhead);
+  const width = useData(room);
+  const widen = useController(room);
+  const key = pageKey(id, srcdoc, width, scale);
+  const page = useData(drawn, (all) => all[key]);
+  const fault = draw.isError ? "This mail could not be drawn" : "";
 
   useEffect(() => {
     if (!width) return;
-    let live = true;
     const wait = setTimeout(() => {
-      draw.runAsync({ input: { id, srcdoc, width, scale } }).then(
-        (drawn) => live && setPage(drawn),
-        (error: unknown) => live && setFault(String(error)),
-      );
-    }, 60);
-    return () => {
-      live = false;
-      clearTimeout(wait);
-    };
-  }, [id, srcdoc, width, scale]);
+      void draw
+        .runAsync({ input: { key, srcdoc, width, scale } })
+        .then(() => ahead.run({ input: { id, scale } }))
+        .catch(() => undefined);
+    }, settled);
+    return () => clearTimeout(wait);
+  }, [key]);
 
   const k = page && width ? Math.min(1, width / page.width) : 1;
   return (
     <div
-      onLayout={(event) => setWidth(Math.floor((event.width ?? 0) - 12))}
+      onLayout={(event) => widen.set(Math.floor((event.width ?? 0) - 12))}
       style={{
         ...column,
         flexGrow: 1,
