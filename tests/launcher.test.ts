@@ -113,6 +113,23 @@ test("open: no service unit: the binary starts its own server", async () => {
   await app.close();
 });
 
+test("open: with the native app installed, its launcher entry opens or focuses it", async () => {
+  const world = fresh({
+    installed: ["/home/me/.local/bin/omarchy-mail-native", "chromium"],
+    windows: [{ class: "chrome-127.0.0.1__-OmarchyMail", address: "0xa" }],
+  });
+  const app = await boot(world);
+
+  expect(await app.run(openApp)).toEqual({
+    server: "running",
+    window: "opened",
+    browser: "native",
+  });
+  expect(world.spawned).toEqual([["gtk-launch", "Mail"]]);
+  expect(world.ran).toEqual([]);
+  await app.close();
+});
+
 test("open on macOS: no service, Chrome from Applications, own server", async () => {
   const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
   const world = fresh({

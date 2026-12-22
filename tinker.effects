@@ -4,6 +4,7 @@ account.remove.do removed writes{auth.access}
 app.background.do value writes{}
 app.ensureServer value writes{}
 app.focus value writes{}
+app.hasNative value writes{}
 app.open value writes{}
 app.waitUp value writes{}
 app.window value writes{}

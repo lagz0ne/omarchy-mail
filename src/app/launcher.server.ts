@@ -50,6 +50,11 @@ const profileName = tag<string>({ label: "launcher.profileName", default: "Omarc
 
 const service = tag<string | null>({ label: "launcher.service", default: "omarchy-mail" });
 
+const native = tag<{ readonly bin: string; readonly entry: string }>({
+  label: "launcher.native",
+  default: { bin: ".local/bin/omarchy-mail-native", entry: "Mail" },
+});
+
 const self = tag<readonly string[]>({ label: "launcher.self", default: [] });
 
 const waitFor = tag<{ readonly tries: number; readonly every: number }>({
@@ -67,6 +72,7 @@ export const launcher = capsule({
     profileDir: profileDir.required,
     profileName,
     service,
+    native,
     self,
     waitFor,
   },
@@ -122,10 +128,18 @@ const clients = z
   .pipe(z.array(z.object({ class: z.string(), address: z.string() })))
   .catch([]);
 
+const hasNative = operation({
+  label: "app.hasNative",
+  depends: { launcher, browsers },
+  run: ({ launcher: l, browsers: b }) => b.which(join(b.home, l.native.bin)),
+});
+
 export const focusWindow = operation({
   label: "app.focus",
-  depends: { launcher },
-  run: async ({ launcher: l }) => {
+  depends: { launcher, hasNative },
+  run: async ({ launcher: l, hasNative }) => {
+    if (hasNative.run()) return "none" as const;
+
     const listed = await l.run(["hyprctl", "clients", "-j"]);
     const host = new URL(l.origin).hostname;
     const mine = `${host}__-${l.profileName}`;
@@ -141,8 +155,13 @@ export const focusWindow = operation({
 
 export const openWindow = operation({
   label: "app.window",
-  depends: { launcher, browsers },
-  run: ({ launcher: l, browsers: b }) => {
+  depends: { launcher, browsers, hasNative },
+  run: ({ launcher: l, browsers: b, hasNative }) => {
+    if (hasNative.run()) {
+      l.spawn(["gtk-launch", l.native.entry]);
+      return "native";
+    }
+
     const bin = b.catalog
       .filter((browser) => browser.family === "chromium")
       .flatMap((browser) => browser.bins)

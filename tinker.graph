@@ -2,10 +2,11 @@
 account.remove.do exits{gone,removed} faults{?} reads{} writes{} calls{?,auth.forget,store.account.drop} uses{}
 app.background.do exits{value} faults{?} reads{} writes{} calls{?,store.pref.set} uses{}
 app.ensureServer exits{value} faults{} reads{} writes{} calls{app.waitUp} uses{}
-app.focus exits{value} faults{} reads{} writes{} calls{} uses{}
+app.focus exits{value} faults{} reads{} writes{} calls{app.hasNative} uses{}
+app.hasNative exits{value} faults{} reads{} writes{} calls{} uses{}
 app.open exits{value} faults{} reads{} writes{} calls{app.ensureServer,app.focus,app.window} uses{}
 app.waitUp exits{value} faults{} reads{} writes{} calls{} uses{}
-app.window exits{value} faults{} reads{} writes{} calls{} uses{}
+app.window exits{value} faults{} reads{} writes{} calls{app.hasNative} uses{}
 auth.begin exits{value} faults{} reads{} writes{auth.pending.set} calls{auth.challenge,gmail.authUrl,google.authUrl,microsoft.authUrl} uses{}
 auth.challenge exits{value} faults{} reads{} writes{} calls{} uses{}
 auth.exchangeBy exits{value} faults{} reads{} writes{} calls{gmail.exchange,google.exchange,microsoft.exchange} uses{}

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds the native app into one file and installs it for this user, next to the current Mail.
+# Builds the native app into one file and installs it for this user as "Mail".
+# Notifications and the server open it through this launcher entry.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -15,13 +16,13 @@ if [ -x "$HOME/.local/bin/focus-or-launch" ]; then
   run="$HOME/.local/bin/focus-or-launch --class omarchy-mail-native -- $bin"
 fi
 
-entry=$HOME/.local/share/applications/omarchy-mail-native.desktop
+entry=$HOME/.local/share/applications/Mail.desktop
 mkdir -p "$(dirname "$entry")"
 cat > "$entry" <<D
 [Desktop Entry]
 Version=1.0
-Name=Mail (Native)
-Comment=Gmail and Outlook in one window (native build)
+Name=Mail
+Comment=Gmail and Outlook in one window
 Exec=$run
 Icon=omarchy-mail
 Terminal=false
@@ -30,4 +31,4 @@ StartupNotify=true
 StartupWMClass=omarchy-mail-native
 Categories=Network;Email;
 D
-echo "Installed $bin and the launcher entry Mail (Native)"
+echo "Installed $bin and the launcher entry Mail"
