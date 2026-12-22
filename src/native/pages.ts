@@ -5,7 +5,8 @@ import { z } from "zod";
 import { mailApi } from "@/mail/contract";
 
 import { origin } from "./origin";
-import { order } from "./place";
+import { order, shown } from "./place";
+import { scale } from "./scale";
 
 export type Link = {
   readonly href: string;
@@ -50,39 +51,35 @@ export const room = data<number>({ label: "pages.room", initial: 0 });
 
 type Tab = { readonly page: Tabbed; readonly wire: CDPSession };
 
+const launch = operation({
+  label: "pages.launch",
+  depends: { browsers },
+  run: async ({ browsers }) => {
+    const path = browsers.map((name) => Bun.which(name)).find(Boolean);
+    if (!path) throw new Error("No Chromium-family browser to draw this message");
+
+    const { chromium } = await import("playwright");
+    const browser = await chromium.launch({
+      executablePath: path,
+      handleSIGINT: false,
+      handleSIGTERM: false,
+    });
+    const context = await browser.newContext({ javaScriptEnabled: false, viewport: null });
+    await context.route("**/*", (route) => {
+      const url = new URL(route.request().url());
+      const ours = url.origin === origin && /^\/api\/(img|att)(\/|$)/.test(url.pathname);
+      return ours || url.protocol === "data:" ? route.continue() : route.abort();
+    });
+    return context;
+  },
+});
+
 const engine = resource({
   label: "pages.engine",
-  depends: { browsers },
-  factory: ({ browsers }, { defer }) => {
+  depends: { launch },
+  factory: ({ launch }, { defer }) => {
     const free: Tab[] = [];
     const held: { running: Promise<BrowserContext> | null } = { running: null };
-    const launch = async () => {
-      const path = browsers.map((name) => Bun.which(name)).find(Boolean);
-      if (!path) throw new Error("No Chromium-family browser to draw this message");
-
-      const { chromium } = await import("playwright");
-      const browser = await chromium.launch({
-        executablePath: path,
-        handleSIGINT: false,
-        handleSIGTERM: false,
-      });
-      browser.on("disconnected", () => {
-        held.running = null;
-        free.length = 0;
-      });
-      const context = await browser.newContext({ javaScriptEnabled: false, viewport: null });
-      await context.route("**/*", (route) => {
-        const url = new URL(route.request().url());
-        const ours = url.origin === origin && /^\/api\/(img|att)(\/|$)/.test(url.pathname);
-        return ours || url.protocol === "data:" ? route.continue() : route.abort();
-      });
-      return context;
-    };
-    const context = () => {
-      held.running ??= launch();
-      held.running.catch(() => (held.running = null));
-      return held.running;
-    };
     defer(async () => {
       await (await held.running?.catch(() => null))?.browser()?.close();
     });
@@ -92,7 +89,16 @@ const engine = resource({
       take: async (): Promise<Tab> => {
         const ready = free.pop();
         if (ready) return ready;
-        const page = await (await context()).newPage();
+
+        held.running ??= launch.run().then((context) => {
+          context.browser()?.on("disconnected", () => {
+            held.running = null;
+            free.length = 0;
+          });
+          return context;
+        });
+        held.running.catch(() => (held.running = null));
+        const page = await (await held.running).newPage();
         return { page, wire: await page.context().newCDPSession(page) };
       },
       give: (tab: Tab) => void free.push(tab),
@@ -100,30 +106,54 @@ const engine = resource({
   },
 });
 
-const measure = () => {
-  const root = document.documentElement;
-  const boxes = (a: HTMLAnchorElement) => [
-    ...a.getClientRects(),
-    ...[...a.querySelectorAll("img")].flatMap((i) => [...i.getClientRects()]),
-  ];
-  return {
-    images: document.images.length,
-    width: Math.max(root.scrollWidth, innerWidth),
-    height: Math.ceil(Math.max(root.getBoundingClientRect().height, document.body.scrollHeight)),
-    links: [...document.querySelectorAll<HTMLAnchorElement>("a[href]")].flatMap((a) =>
-      boxes(a)
-        .filter((r) => r.width > 2 && r.height > 2)
-        .map((r) => ({
-          href: a.href,
-          text: (a.textContent ?? "").trim().slice(0, 200),
-          x: r.x,
-          y: r.y,
-          w: r.width,
-          h: r.height,
-        })),
-    ),
-  };
-};
+const resize = operation({
+  label: "pages.resize",
+  input: z.object({
+    tab: z.custom<Tab>(),
+    width: z.number(),
+    height: z.number(),
+    scale: z.number(),
+  }),
+  run: async (_, { input }) => {
+    const { tab, width, height, scale } = input;
+    await tab.wire.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: scale,
+      mobile: false,
+    });
+  },
+});
+
+const measure = operation({
+  label: "pages.measure",
+  input: z.custom<Tab>(),
+  run: (_, { input }) =>
+    input.page.evaluate(() => {
+      const root = document.documentElement;
+      const links = [...document.querySelectorAll<HTMLAnchorElement>("a[href]")];
+      return {
+        images: document.images.length,
+        width: Math.max(root.scrollWidth, innerWidth),
+        height: Math.ceil(
+          Math.max(root.getBoundingClientRect().height, document.body.scrollHeight),
+        ),
+        links: links.flatMap((a) =>
+          [a, ...a.querySelectorAll("img")]
+            .flatMap((one) => [...one.getClientRects()])
+            .filter((r) => r.width > 2 && r.height > 2)
+            .map((r) => ({
+              href: a.href,
+              text: (a.textContent ?? "").trim().slice(0, 200),
+              x: r.x,
+              y: r.y,
+              w: r.width,
+              h: r.height,
+            })),
+        ),
+      };
+    }),
+});
 
 const drawInput = z.object({
   key: z.string(),
@@ -147,21 +177,14 @@ const put = operation({
 const capture = operation({
   label: "pages.capture",
   input: z.object({ key: z.string(), scale: z.number(), width: z.number(), tab: z.custom<Tab>() }),
-  depends: { put, tile, tallest },
-  run: async ({ put, tile, tallest }, { input }) => {
+  depends: { put, tile, tallest, resize, measure },
+  run: async ({ put, tile, tallest, resize, measure }, { input }) => {
     const { key, scale, tab } = input;
-    const size = (width: number, height: number) =>
-      tab.wire.send("Emulation.setDeviceMetricsOverride", {
-        width,
-        height,
-        deviceScaleFactor: scale,
-        mobile: false,
-      });
-    await size(input.width, tile);
-    const seen = await tab.page.evaluate(measure);
+    await resize.run({ input: { tab, scale, width: input.width, height: tile } });
+    const seen = await measure.run({ input: tab });
     const { width } = seen;
     const height = Math.min(tallest, Math.max(40, seen.height));
-    await size(width, height);
+    await resize.run({ input: { tab, scale, width, height } });
 
     const page = {
       width,
@@ -209,10 +232,14 @@ const paint = operation({
   },
 });
 
-export const pageKey = (id: string, srcdoc: string, width: number, scale: number) =>
-  `${id} ${width} ${scale} ${Bun.hash(srcdoc)}`;
+const pageKey = operation({
+  label: "pages.key",
+  input: z.object({ id: z.string(), srcdoc: z.string(), width: z.number(), scale: z.number() }),
+  run: (_, { input }) =>
+    `${input.id} ${input.width} ${input.scale} ${Bun.hash(input.srcdoc).toString(36)}`,
+});
 
-export const drawPage = operation({
+const drawPage = operation({
   label: "pages.draw",
   input: drawInput,
   depends: { engine, paint, drawn: drawn.atScope.controller },
@@ -232,20 +259,63 @@ export const drawPage = operation({
   },
 });
 
-export const drawAhead = operation({
+const failed = data<string>({ label: "pages.failed", initial: "" });
+
+const drawAhead = operation({
   label: "pages.ahead",
-  input: z.object({ id: z.string(), scale: z.number() }),
-  depends: { order, room, brief: mailApi["mail.brief"], drawPage },
-  run: async ({ order, room, brief, drawPage }, { input }) => {
+  input: z.object({ id: z.string() }),
+  depends: { order, room, scale, brief: mailApi["mail.brief"], pageKey, drawPage },
+  run: async ({ order, room, scale, brief, pageKey, drawPage }, { input }) => {
     const at = order.indexOf(input.id);
     const near = at < 0 ? [] : [order[at + 1], order[at - 1]];
     for (const id of near) {
       const out = id ? await brief.run({ input: { id } }).catch(() => null) : null;
       if (out?.kind !== "brief") continue;
+
       const { srcdoc } = out;
-      const key = pageKey(out.id, srcdoc, room, input.scale);
-      await drawPage.run({ input: { key, srcdoc, width: room, scale: input.scale } });
+      const key = pageKey.run({ input: { id: out.id, srcdoc, width: room, scale } });
+      await drawPage.run({ input: { key, srcdoc, width: room, scale } });
     }
+  },
+});
+
+const drawShown = operation({
+  label: "pages.drawShown",
+  input: z.object({ id: z.string(), srcdoc: z.string(), width: z.number(), scale: z.number() }),
+  depends: {
+    failed: failed.atScope.controller,
+    shown: shown.atScope.controller,
+    pageKey,
+    drawPage,
+    drawAhead,
+  },
+  run: async ({ failed, shown, pageKey, drawPage, drawAhead }, { input }) => {
+    const { id, srcdoc, width, scale } = input;
+    const key = pageKey.run({ input });
+    failed.set("");
+    const done = await drawPage.run({ input: { key, srcdoc, width, scale } }).catch(() => null);
+    if (shown.get().id !== id) return "moved" as const;
+    if (!done) failed.set(key);
+
+    await drawAhead.run({ input: { id } });
+    return done ?? ("failed" as const);
+  },
+});
+
+export const shownPage = resource({
+  label: "pages.shown",
+  config: {},
+  depends: () => ({ shown, room, scale, drawn, failed, pageKey }),
+  factory: ({ shown, room, scale, drawn, failed, pageKey }) => {
+    const { message } = shown;
+    if (!message) return { page: undefined, fault: "" };
+
+    const { id, srcdoc } = message;
+    const key = pageKey.run({ input: { id, srcdoc, width: room, scale } });
+    return {
+      page: drawn[key],
+      fault: failed === key ? "This mail could not be drawn" : "",
+    };
   },
 });
 
@@ -258,15 +328,39 @@ const ready = operation({
 export const pages = capsule({
   label: "pages",
   config: { browsers, tile, tallest, keep, slowest },
-  exports: { drawPage, drawAhead, drawn, room },
+  exports: { drawn, room },
   hooks: {
-    async start({ next, run }) {
+    async start({ next, run, load, closing }) {
       await next();
       void run(
         ready,
         {},
         { role: "worker", explain: "Opens the drawing browser before the first mail" },
       ).catch(() => undefined);
+
+      const why = { role: "state", explain: "The mail on screen, to draw it" } as const;
+      const now = { shown: load(shown, why), room: load(room, why), scale: load(scale, why) };
+      let last = "";
+      const draw = () => {
+        const { message } = now.shown.get();
+        const width = now.room.get();
+        if (!message || !width) return;
+
+        const { id, srcdoc } = message;
+        const input = { id, srcdoc, width, scale: now.scale.get() };
+        const mark = `${id} ${width} ${input.scale} ${message.srcdoc.length}`;
+        if (mark === last) return;
+
+        last = mark;
+        void run(drawShown, { input }, { role: "worker", explain: "Draws the open mail" }).catch(
+          () => undefined,
+        );
+      };
+      for (const cell of [now.shown, now.room, now.scale]) {
+        closing.addEventListener("abort", cell.watch(draw));
+      }
+
+      draw();
     },
   },
 });

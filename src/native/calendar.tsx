@@ -6,28 +6,9 @@ import { type Account, type EventRow, mailBoard } from "@/mail/contract";
 import { signIn } from "@/mail/hope";
 import { followLink } from "@/mail/links";
 
-import { clip, column, row, useLook, tint } from "./look";
+import { clip, column, row, looks } from "./look";
 import { AccountFace, Icon, IconKey, Key, Label } from "./parts";
-
-const dayMs = 86_400_000;
-
-const time = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
-
-const date = new Intl.DateTimeFormat(undefined, {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-});
-
-const dayOf = (at: number) => {
-  const d = new Date(at);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-};
-
-const headOf = (day: number, today: number) => {
-  const near = { [today]: "Today", [today + dayMs]: "Tomorrow" }[day];
-  return near ? `${near} · ${date.format(day)}` : date.format(day);
-};
+import { words } from "./words";
 
 const answers: Record<string, string> = {
   maybe: "Maybe",
@@ -36,12 +17,13 @@ const answers: Record<string, string> = {
 };
 
 function EventTime({ event }: { event: EventRow }) {
-  const look = useLook();
-  const until = event.allDay ? "" : time.format(event.end);
+  const say = useData(words({}));
+  const look = useData(looks);
+  const until = event.allDay ? "" : say.time(event.end);
   return (
     <div style={{ ...column, width: 72, flexShrink: 0 }}>
       <text style={{ color: look.fg, fontSize: 12, lineHeight: 17, fontWeight: 600 }}>
-        {event.allDay ? "All day" : time.format(event.start)}
+        {event.allDay ? "All day" : say.time(event.start)}
       </text>
       {until ? (
         <text style={{ color: look.text3, fontSize: 11, lineHeight: 15 }}>{until}</text>
@@ -51,7 +33,7 @@ function EventTime({ event }: { event: EventRow }) {
 }
 
 function EventMain({ event }: { event: EventRow }) {
-  const look = useLook();
+  const look = useData(looks);
   const where = [event.location, event.calendarName].filter(Boolean).join(" · ");
   return (
     <div style={{ ...column, flexGrow: 1, flexBasis: 0, minWidth: 0 }}>
@@ -76,7 +58,7 @@ function EventMain({ event }: { event: EventRow }) {
 }
 
 function EventSide({ event, account }: { event: EventRow; account: Account | undefined }) {
-  const look = useLook();
+  const look = useData(looks);
   const open = useRun(followLink);
   const ask = answers[event.answer];
   return (
@@ -96,11 +78,6 @@ function EventSide({ event, account }: { event: EventRow; account: Account | und
   );
 }
 
-const phaseOf = (event: EventRow, now: number) => {
-  if (event.end <= now || event.answer === "no") return "faded";
-  return event.start <= now && !event.allDay ? "going" : "ahead";
-};
-
 const EventItem = memo(function EventItem({
   event,
   account,
@@ -108,9 +85,10 @@ const EventItem = memo(function EventItem({
   event: EventRow;
   account: Account | undefined;
 }) {
-  const look = useLook();
-  const phase = phaseOf(event, Date.now());
-  const back = phase === "going" ? { backgroundColor: look.warmSoft } : tint(look);
+  const look = useData(looks);
+  const say = useData(words({}));
+  const phase = say.phase(event, Date.now());
+  const back = phase === "going" ? { backgroundColor: look.warmSoft } : look.tint.off;
   return (
     <div
       testId={`event-${event.id}`}
@@ -143,7 +121,7 @@ const EventItem = memo(function EventItem({
 });
 
 function Connects({ accounts }: { accounts: readonly Account[] }) {
-  const look = useLook();
+  const look = useData(looks);
   const states = useData(mailBoard.calendarStates.where({}));
   const begin = useRun(signIn);
   return (
@@ -189,15 +167,16 @@ function Connects({ accounts }: { accounts: readonly Account[] }) {
 }
 
 export function CalendarPage() {
-  const look = useLook();
+  const look = useData(looks);
   const events = useData(mailBoard.events.where({}));
   const states = useData(mailBoard.calendarStates.where({}));
   const accounts = useData(mailBoard.accounts.where({}));
-  const today = dayOf(Date.now());
+  const say = useData(words({}));
+  const today = new Date().setHours(0, 0, 0, 0);
   const ahead = events
     .filter((e) => e.end > today)
     .toSorted((a, b) => a.start - b.start || Number(b.allDay) - Number(a.allDay));
-  const days = Map.groupBy(ahead, (e) => Math.max(dayOf(e.start), today));
+  const days = Map.groupBy(ahead, (e) => Math.max(new Date(e.start).setHours(0, 0, 0, 0), today));
   const above = states.some((s) => s.state === "ok")
     ? `Next 60 days · ${ahead.length} ${ahead.length === 1 ? "event" : "events"}`
     : "No calendar connected yet";
@@ -249,7 +228,7 @@ export function CalendarPage() {
                 color={day === today ? look.warm : look.text3}
                 style={{ paddingLeft: 12, paddingBottom: 4, fontWeight: 700 }}
               >
-                {headOf(day, today)}
+                {say.day(day, today)}
               </Label>
               {list.map((e) => (
                 <EventItem

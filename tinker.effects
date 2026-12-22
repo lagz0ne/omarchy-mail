@@ -268,6 +268,12 @@ microsoft.authUrl value writes{}
 microsoft.client value writes{}
 microsoft.exchange value writes{}
 microsoft.refresh value writes{}
+native.armBriefly value writes{ui.armed}
+native.boundsOf value writes{}
+native.follow value writes{}
+native.landOn value writes{}
+native.scrollTo value writes{}
+native.sideOf value writes{}
 net.json value writes{}
 net.once value writes{}
 net.request value writes{}

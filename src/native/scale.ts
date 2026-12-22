@@ -1,6 +1,18 @@
-import { data } from "@tinkered/core";
-import { useData } from "@tinkered/react";
+import { data, operation } from "@tinkered/core";
+import { z } from "zod";
 
 export const scale = data({ label: "native.scale", initial: 2 });
 
-export const useScale = () => useData(scale);
+const monitors = z.array(z.object({ focused: z.boolean(), scale: z.number() }));
+
+export const readScale = operation({
+  label: "native.readScale",
+  input: z.object({ fixed: z.number() }),
+  depends: { scale: scale.atScope.controller },
+  run: async ({ scale }, { input }) => {
+    const text = input.fixed ? "" : await Bun.$`hyprctl monitors -j`.quiet().nothrow().text();
+    const list = monitors.safeParse(text.startsWith("[") ? JSON.parse(text) : []).data ?? [];
+    scale.set(input.fixed || (list.find((m) => m.focused)?.scale ?? 2));
+    return scale.get();
+  },
+});

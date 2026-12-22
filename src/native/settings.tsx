@@ -2,15 +2,16 @@
 import { useData, useRun } from "@tinkered/react";
 import { type ReactNode } from "react";
 
-import { mailApi, mailBoard, type Route } from "@/mail/contract";
+import { mailApi, mailBoard } from "@/mail/contract";
 import { signIn } from "@/mail/hope";
 import { themeApi, themeBoard } from "@/theme/contract";
 import { dateSteps, type GroupItem, ui } from "@/ui";
 
-import { clip, column, row, useLook } from "./look";
-import { AccountFace, Icon, IconKey, type IconName, Key, Label, whenOf } from "./parts";
+import { clip, column, row, looks } from "./look";
+import { AccountFace, Icon, IconKey, type IconName, Key, Label } from "./parts";
 import { place, showScreen } from "./place";
-import { folderIcons, folderNames, useAccounts } from "./rail";
+import { accounts, boxes } from "./rows";
+import { words } from "./words";
 
 const tabs = [
   ["accounts", "Accounts"],
@@ -37,7 +38,7 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Note({ children }: { children: string }) {
-  const look = useLook();
+  const look = useData(looks);
   return (
     <text style={{ color: look.text2, fontSize: 13, lineHeight: 20, maxWidth: 640 }}>
       {children}
@@ -58,7 +59,7 @@ function Entry({
   note: string;
   children?: ReactNode;
 }) {
-  const look = useLook();
+  const look = useData(looks);
   return (
     <div
       testId={id}
@@ -85,6 +86,7 @@ function Entry({
 }
 
 function Accounts() {
+  const say = useData(words({}));
   const list = useData(mailBoard.accounts.where({}));
   const begin = useRun(signIn);
   const arm = useRun(ui.arm);
@@ -99,7 +101,11 @@ function Accounts() {
       <Section label={`${list.length} accounts`}>
         {list.map((a) => {
           const kind = a.provider === "microsoft" ? "Outlook" : "Gmail";
-          const state = a.error ? `Error: ${a.error}` : a.syncedAt ? whenOf(a.syncedAt) : "Syncing";
+          const state = a.error
+            ? `Error: ${a.error}`
+            : a.syncedAt
+              ? say.when(a.syncedAt)
+              : "Syncing";
           const key = `remove:${a.id}`;
           return (
             <Entry
@@ -170,8 +176,8 @@ function Accounts() {
 }
 
 function Folders() {
-  const accounts = useAccounts();
-  const folders = useData(mailBoard.folders.where({}));
+  const own = useData(accounts({}));
+  const folders = useData(boxes({}));
   const show = useRun(mailApi["folder.show"]);
   return (
     <>
@@ -179,7 +185,7 @@ function Folders() {
         The sidebar shows each inbox and its spam. Turn on any other folder you want there; the
         number beside a folder is its unread mail.
       </Note>
-      {accounts.map((a) => (
+      {own.map((a) => (
         <Section key={a.id} label={a.email}>
           <div style={{ ...row, flexWrap: "wrap", gap: 6 }}>
             {folders
@@ -188,14 +194,14 @@ function Folders() {
                 <Key
                   key={f.id}
                   id={`show-${f.id}`}
-                  icon={folderIcons[f.kind]}
+                  icon={f.icon}
                   on={f.shown}
                   off={f.kind === "inbox" || show.isPending}
                   onClick={() =>
                     show.run({ input: { account: f.account, id: f.id, on: !f.shown } })
                   }
                 >
-                  {folderNames[f.kind] || f.name}
+                  {f.title}
                 </Key>
               ))}
           </div>
@@ -205,25 +211,17 @@ function Folders() {
   );
 }
 
-const ruleOf = (r: Route) => {
-  const who = r.who || "anyone";
-  if (r.kind === "code") return `Copy codes from ${who}`;
-  if (r.kind === "signin") return `Open sign-in links from ${who}`;
-  return r.host ? `Links to ${r.host}` : `Links from ${who}`;
-};
-
 function Routing() {
+  const say = useData(words({}));
   const routes = useData(mailBoard.routes.where({}));
   const targets = useData(mailBoard.targets.where({}));
   const set = useRun(mailApi["route.set"]);
   const drop = useRun(mailApi["route.drop"]);
   const fallback = routes.find((r) => r.kind === "link" && r.who === "" && r.host === "");
   const rules = routes.filter((r) => r !== fallback);
-  const nameOf = (id: string) => {
-    const t = targets.find((one) => one.id === id);
-    if (!t) return "Missing browser";
-    return t.profile ? `${t.browser} · ${t.profile}` : t.browser;
-  };
+  const names = Object.fromEntries(
+    targets.map((t) => [t.id, t.profile ? `${t.browser} · ${t.profile}` : t.browser]),
+  );
 
   return (
     <>
@@ -240,7 +238,7 @@ function Routing() {
               on={(fallback?.target ?? "system") === t.id}
               onClick={() => set.run({ input: { kind: "link", who: "", host: "", target: t.id } })}
             >
-              {nameOf(t.id)}
+              {names[t.id] ?? t.browser}
             </Key>
           ))}
         </div>
@@ -250,13 +248,13 @@ function Routing() {
           <Note>None yet. Pick a browser for a link in a mail and Mail remembers it.</Note>
         ) : null}
         {rules.map((r) => {
-          const used = r.hits > 0 ? `used ${r.hits}×` : `since ${whenOf(r.at)}`;
+          const used = r.hits > 0 ? `used ${r.hits}×` : `since ${say.when(r.at)}`;
           return (
             <Entry
               key={r.id}
               id={`rule-${r.id}`}
-              title={ruleOf(r)}
-              note={r.kind === "code" ? used : `${nameOf(r.target)} · ${used}`}
+              title={say.rule(r)}
+              note={r.kind === "code" ? used : `${names[r.target] ?? "Missing browser"} · ${used}`}
             >
               <IconKey
                 id={`forget-${r.id}`}
@@ -286,7 +284,7 @@ function Choice({
   lead?: ReactNode;
   onClick: () => void;
 }) {
-  const look = useLook();
+  const look = useData(looks);
   return (
     <div
       testId={id}
@@ -330,10 +328,7 @@ function Swatch({
   accent: string;
   warm: string;
 }) {
-  const look = useLook();
-  const bar = (width: number, color: string) => (
-    <div style={{ width, height: 3, borderRadius: 2, backgroundColor: color }} />
-  );
+  const look = useData(looks);
   return (
     <div
       style={{
@@ -345,12 +340,12 @@ function Swatch({
         paddingLeft: 6,
         borderRadius: 5,
         backgroundColor: bg,
-        boxShadow: look.ring(look.hair),
+        boxShadow: look.hairline,
       }}
     >
       <div style={{ ...column, width: 18, gap: 4 }}>
-        {bar(16, fg)}
-        {bar(10, accent)}
+        <div style={{ width: 16, height: 3, borderRadius: 2, backgroundColor: fg }} />
+        <div style={{ width: 10, height: 3, borderRadius: 2, backgroundColor: accent }} />
       </div>
       <div style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: warm }} />
     </div>
@@ -358,11 +353,10 @@ function Swatch({
 }
 
 function Themes() {
-  const look = useLook();
+  const look = useData(looks);
   const list = useData(themeBoard.themes.where({}));
   const choice = useData(themeBoard.themeChoice);
   const choose = useRun(themeApi["theme.choose"]);
-  const pick = (name: string) => choose.run({ input: { name } });
 
   return (
     <Section label={`Theme · ${list.length} from Omarchy`}>
@@ -372,7 +366,7 @@ function Themes() {
         note="The theme Omarchy is using now"
         on={choice === "desktop"}
         lead={<Swatch bg={look.bg} fg={look.fg} accent={look.accent} warm={look.warm} />}
-        onClick={() => pick("desktop")}
+        onClick={() => choose.run({ input: { name: "desktop" } })}
       />
       {list.map((t) => (
         <Choice
@@ -382,7 +376,7 @@ function Themes() {
           note={t.mode}
           on={choice === t.name}
           lead={<Swatch bg={t.bg} fg={t.fg} accent={t.accent} warm={t.warm} />}
-          onClick={() => pick(t.name)}
+          onClick={() => choose.run({ input: { name: t.name } })}
         />
       ))}
     </Section>
@@ -488,7 +482,7 @@ function Stacking() {
 }
 
 function Appearance({ part }: { part: string }) {
-  const look = useLook();
+  const look = useData(looks);
   const go = useRun(showScreen);
   return (
     <>
@@ -515,6 +509,7 @@ function Appearance({ part }: { part: string }) {
 }
 
 function Privacy() {
+  const say = useData(words({}));
   const list = useData(mailBoard.trusted.where({}));
   const trust = useRun(mailApi["image.trust"]);
   return (
@@ -528,7 +523,7 @@ function Privacy() {
           id={`trusted-${t.domain}`}
           lead={<Icon name="Shield" />}
           title={t.domain}
-          note={`since ${whenOf(t.at)}`}
+          note={`since ${say.when(t.at)}`}
         >
           <IconKey
             id={`untrust-${t.domain}`}
@@ -542,7 +537,7 @@ function Privacy() {
 }
 
 export function SettingsPage() {
-  const look = useLook();
+  const look = useData(looks);
   const go = useRun(showScreen);
   const { tab, part } = useData(place);
   return (

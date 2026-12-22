@@ -2,7 +2,6 @@ import {
   createSseDecoder,
   handleAutomationRequest,
   InProcessBackend,
-  type LiveAutomationRenderer,
   liveRendererAsTest,
 } from "@gpuix/react/automation";
 import { capsule, data, tag } from "@tinkered/core";
@@ -11,11 +10,7 @@ import { hopes } from "@/mail/hope";
 import { ui } from "@/ui";
 
 import { order, place, shown } from "./place";
-
-export const screen = data<LiveAutomationRenderer | null>({
-  label: "inspector.screen",
-  initial: null,
-});
+import { screen } from "./window";
 
 export const commits = data<number>({ label: "inspector.commits", initial: 0 });
 
@@ -32,7 +27,7 @@ type Seen = { readonly get: () => unknown; readonly watch: (notify: () => void) 
 export const inspector = capsule({
   label: "inspector",
   config: { url, retry, longest },
-  exports: { screen, commits },
+  exports: { commits },
   hooks: {
     async start({ config, next, load, tap, closing }) {
       const on = local.test(config.url);

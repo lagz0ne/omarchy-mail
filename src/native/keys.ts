@@ -16,24 +16,22 @@ import {
   stepThread,
   writing,
 } from "./place";
-import { boxOf } from "./rail";
+import { boxes } from "./rows";
 
 const lastG = data({ label: "native.lastG", initial: 0 });
 
 const twiceWithin = tag<number>({ label: "native.twiceWithin", default: 500 });
-
-const folders = mailBoard.folders.where({});
 
 const accounts = mailBoard.accounts.where({});
 
 const showNth = operation({
   label: "native.showNth",
   input: z.object({ n: z.number().int() }),
-  depends: { folders, accounts, showBox },
-  run: async ({ folders, accounts, showBox }, { input }) => {
-    const shown = folders.get().filter((f) => f.shown);
-    const boxes = accounts.get().flatMap((a) => shown.filter((f) => f.account === a.id).map(boxOf));
-    const box = ["all", ...boxes][input.n - 1];
+  depends: { boxes: boxes({}), accounts, showBox },
+  run: async ({ boxes, accounts, showBox }, { input }) => {
+    const shown = boxes.get().filter((f) => f.shown);
+    const own = accounts.get().flatMap((a) => shown.filter((f) => f.account === a.id));
+    const box = ["all", ...own.map((f) => f.box)][input.n - 1];
     if (!box) return "none" as const;
 
     await showBox.run({ input: { box } });
@@ -92,6 +90,87 @@ const showImages = operation({
   },
 });
 
+const showPalette = operation({
+  label: "native.showPalette",
+  depends: { openPalette },
+  run: ({ openPalette }) => openPalette.run({ input: { open: true } }),
+});
+
+type Table<T> = Readonly<Record<string, T>>;
+
+const steps = tag<Table<number>>({
+  label: "keys.steps",
+  default: { j: 1, down: 1, k: -1, up: -1, G: Infinity },
+});
+
+const threads = tag<Table<number>>({ label: "keys.threads", default: { "[": -1, "]": 1 } });
+
+const answers = tag<Table<"new" | "reply" | "all" | "forward">>({
+  label: "keys.answers",
+  default: { c: "new", r: "reply", a: "all", F: "forward" },
+});
+
+const actions = tag<Table<"archive" | "trash" | "spam" | "star">>({
+  label: "keys.actions",
+  default: { e: "archive", "#": "trash", "!": "spam", s: "star" },
+});
+
+const plain = tag<
+  Table<"back" | "pressG" | "showPalette" | "leaveUnread" | "toggleWide" | "showImages">
+>({
+  label: "keys.plain",
+  default: {
+    escape: "back",
+    g: "pressG",
+    "/": "showPalette",
+    u: "leaveUnread",
+    f: "toggleWide",
+    i: "showImages",
+  },
+});
+
+const pressMail = operation({
+  label: "native.pressMail",
+  input: z.object({ key: z.string() }),
+  depends: { threads, answers, actions, stepThread, answerMail, actOnMail },
+  run: async ({ threads, answers, actions, stepThread, answerMail, actOnMail }, { input }) => {
+    const by = threads[input.key];
+    const mode = answers[input.key];
+    const action = actions[input.key];
+    if (by) await stepThread.run({ input: { by } });
+    else if (mode) answerMail.run({ input: { mode } });
+    else if (action) await actOnMail.run({ input: { action } });
+    else return "none" as const;
+    return "done" as const;
+  },
+});
+
+const pressPlain = operation({
+  label: "native.pressPlain",
+  input: z.object({ key: z.string() }),
+  depends: {
+    plain,
+    steps,
+    step,
+    pressMail,
+    back,
+    pressG,
+    showPalette,
+    leaveUnread,
+    toggleWide,
+    showImages,
+  },
+  run: async ({ plain, steps, step, pressMail, ...acts }, { input }) => {
+    const { key } = input;
+    const by = steps[key];
+    const name = plain[key];
+    if (by) await step.run({ input: { by } });
+    else if (name) await acts[name].run();
+    else return pressMail.run({ input: { key } });
+    return "done" as const;
+  },
+});
+
 export const press = operation({
   label: "native.press",
   input: z.object({
@@ -100,54 +179,13 @@ export const press = operation({
     ctrl: z.boolean(),
     alt: z.boolean(),
   }),
-  depends: {
-    palette: paletteOpen.atScope.controller,
-    openPalette,
-    toggleWide,
-    actOnMail,
-    answerMail,
-    leaveUnread,
-    step,
-    stepThread,
-    writing,
-    chord,
-    back,
-    pressG,
-    showImages,
-  },
-  run: async (deps, { input }) => {
-    const { key, ctrl, alt } = input;
-    if (deps.palette.get()) return "palette" as const;
-    if (ctrl || alt) return deps.chord.run({ input: { key, ctrl } });
-    if (deps.writing.run()) return "typing" as const;
+  depends: { palette: paletteOpen.atScope.controller, writing, chord, pressPlain },
+  run: async ({ palette, writing, chord, pressPlain }, { input }) => {
+    const { key, char, ctrl, alt } = input;
+    if (palette.get()) return "palette" as const;
+    if (ctrl || alt) return chord.run({ input: { key, ctrl } });
+    if (writing.run()) return "typing" as const;
 
-    const acts: Record<string, () => unknown> = {
-      escape: () => deps.back.run(),
-      g: () => deps.pressG.run(),
-      j: () => deps.step.run({ input: { by: 1 } }),
-      down: () => deps.step.run({ input: { by: 1 } }),
-      k: () => deps.step.run({ input: { by: -1 } }),
-      up: () => deps.step.run({ input: { by: -1 } }),
-      G: () => deps.step.run({ input: { by: Infinity } }),
-      "/": () => deps.openPalette.run({ input: { open: true } }),
-      c: () => deps.answerMail.run({ input: { mode: "new" } }),
-      r: () => deps.answerMail.run({ input: { mode: "reply" } }),
-      a: () => deps.answerMail.run({ input: { mode: "all" } }),
-      F: () => deps.answerMail.run({ input: { mode: "forward" } }),
-      e: () => deps.actOnMail.run({ input: { action: "archive" } }),
-      "#": () => deps.actOnMail.run({ input: { action: "trash" } }),
-      "!": () => deps.actOnMail.run({ input: { action: "spam" } }),
-      s: () => deps.actOnMail.run({ input: { action: "star" } }),
-      u: () => deps.leaveUnread.run(),
-      f: () => deps.toggleWide.run(),
-      i: () => deps.showImages.run(),
-      "[": () => deps.stepThread.run({ input: { by: -1 } }),
-      "]": () => deps.stepThread.run({ input: { by: 1 } }),
-    };
-    const act = acts[input.char || key];
-    if (!act) return "none" as const;
-
-    await act();
-    return "done" as const;
+    return pressPlain.run({ input: { key: char || key } });
   },
 });

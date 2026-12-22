@@ -3,7 +3,9 @@ import { z } from "zod";
 
 import { mailApi, mailBoard, type Opened } from "@/mail/contract";
 import { hopeAct, hopeMark, forget, hopes } from "@/mail/hope";
-import { armed, draft, startDraft } from "@/ui";
+import { arm, armed, draft, startDraft } from "@/ui";
+
+import { follow, lines, rows } from "./rows";
 
 export const screens = ["mail", "calendar", "settings"] as const;
 
@@ -76,11 +78,23 @@ export const showScreen = operation({
   },
 });
 
-const foundOf = (out: Opened | { readonly kind: "gone" } | null) => {
-  if (!out) return { state: "failed", message: null } as const;
-  if (out.kind === "gone") return { state: "gone", message: null } as const;
-  return { state: "ready", message: out } as const;
-};
+const receive = operation({
+  label: "native.receive",
+  input: z.object({ id: z.string(), images: z.boolean(), out: z.custom<Answer>() }),
+  depends: { place: place.atScope.controller, shown: shown.atScope.controller },
+  run: ({ place, shown }, { input }) => {
+    const { id, images, out } = input;
+    const now = place.get();
+    if (now.id !== id || now.images !== images) return "moved" as const;
+
+    if (!out) shown.set({ id, state: "failed", message: null });
+    else if (out.kind === "gone") shown.set({ id, state: "gone", message: null });
+    else shown.set({ id, state: "ready", message: out });
+    return out?.kind ?? ("failed" as const);
+  },
+});
+
+type Answer = Opened | { readonly kind: "gone" } | null;
 
 export const openMail = operation({
   label: "native.openMail",
@@ -90,21 +104,24 @@ export const openMail = operation({
     shown: shown.atScope.controller,
     open: mailApi["mail.open"],
     invalidate: mailBoard.invalidate,
+    receive,
+    follow,
   },
-  run: async ({ place, shown, open, invalidate }, { input }) => {
+  run: async ({ place, shown, open, invalidate, receive, follow }, { input }) => {
     const { id, images = false } = input;
     place.set({ ...place.get(), screen: "mail", id, images });
     const keep = shown.get().message;
     const same = keep?.id === input.id;
     shown.set({ id: input.id, state: "loading", message: same ? keep : null });
 
+    const at = follow.run({ input: { id } });
     const out = await open.run({ input: { id, images } }).catch(() => null);
-    const now = place.get();
-    if (now.id !== id || now.images !== images) return "moved" as const;
+    const got = receive.run({ input: { id, images, out } });
+    if (got === "moved") return got;
 
-    shown.set({ id, ...foundOf(out) });
+    if (at === "absent") follow.run({ input: { id } });
     await invalidate.run({ input: { messages: {}, folders: {} } });
-    return out?.kind ?? ("failed" as const);
+    return got;
   },
 });
 
@@ -187,24 +204,27 @@ export const leaveUnread = operation({
 
 const accounts = mailBoard.accounts.where({});
 
-const accountOf = (id: string) => id.slice(0, id.indexOf(":"));
-
-const othersOf = (message: Opened, list: readonly { id: string; email: string }[]) => {
-  const own = list.find((a) => a.id === accountOf(message.id))?.email ?? "";
-  const skip = new Set([own, message.alias, message.from.address].map((a) => a.toLowerCase()));
-  const all = new Set([...message.to, ...message.cc].map((p) => p.address));
-  return [...all].filter((a) => !skip.has(a.toLowerCase())).join(", ");
-};
+const othersOf = operation({
+  label: "native.othersOf",
+  input: z.custom<Opened>(),
+  depends: { accounts },
+  run: ({ accounts }, { input: message }) => {
+    const owner = message.id.slice(0, message.id.indexOf(":"));
+    const own = accounts.get().find((a) => a.id === owner)?.email ?? "";
+    const skip = new Set([own, message.alias, message.from.address].map((a) => a.toLowerCase()));
+    const all = new Set([...message.to, ...message.cc].map((p) => p.address));
+    return { owner, others: [...all].filter((a) => !skip.has(a.toLowerCase())).join(", ") };
+  },
+});
 
 export const answerMail = operation({
   label: "native.answer",
   input: z.object({ mode: z.enum(["reply", "all", "forward", "new"]) }),
-  depends: { shown: shown.atScope.controller, accounts, startDraft },
-  run: ({ shown, accounts, startDraft }, { input }) => {
+  depends: { shown: shown.atScope.controller, accounts, startDraft, othersOf },
+  run: ({ shown, accounts, startDraft, othersOf }, { input }) => {
     const { mode } = input;
-    const list = accounts.get();
     if (mode === "new") {
-      const account = list[0]?.id ?? "";
+      const account = accounts.get()[0]?.id ?? "";
       startDraft.run({ input: { mode, account, reply: "", to: "", cc: "", subject: "" } });
       return "started" as const;
     }
@@ -212,7 +232,7 @@ export const answerMail = operation({
     if (!message) return "nothing" as const;
 
     const { id, subject, from } = message;
-    const others = othersOf(message, list);
+    const { owner, others } = othersOf.run({ input: message });
     const sides = {
       reply: { to: from.address, cc: "" },
       all: { to: from.address, cc: others },
@@ -220,7 +240,7 @@ export const answerMail = operation({
     };
     if (mode === "all" && !others) return "nobody" as const;
 
-    startDraft.run({ input: { mode, account: accountOf(id), reply: id, subject, ...sides[mode] } });
+    startDraft.run({ input: { mode, account: owner, reply: id, subject, ...sides[mode] } });
     return "started" as const;
   },
 });
@@ -238,6 +258,60 @@ export const step = operation({
 
     await openMail.run({ input: { id } });
     return "moved" as const;
+  },
+});
+
+export const actOnGroup = operation({
+  label: "native.actOnGroup",
+  input: z.object({
+    ids: z.array(z.string()),
+    box: z.string(),
+    action: z.enum(["archive", "trash"]),
+  }),
+  depends: { place: place.atScope.controller, hopeAct, showBox },
+  run: async ({ place, hopeAct, showBox }, { input }) => {
+    const { ids, box } = input;
+    const going = hopeAct.run({ input });
+    if (ids.includes(place.get().id)) await showBox.run({ input: { box } });
+    return going;
+  },
+});
+
+const sureFor = tag<number>({ label: "native.sureFor", default: 4_000 });
+
+export const armBriefly = operation({
+  label: "native.armBriefly",
+  input: z.object({ key: z.string() }),
+  depends: { armed: armed.atScope.controller, arm, sureFor },
+  run: async ({ armed, arm, sureFor }, { input, clock }) => {
+    arm.run({ input });
+    await clock.sleep(sureFor);
+    if (armed.get() !== input.key) return "moved" as const;
+
+    arm.run({ input: { key: "" } });
+    return "expired" as const;
+  },
+});
+
+export const nearGroup = data<string>({ label: "native.nearGroup", initial: "" });
+
+export const moving = data<string>({ label: "native.moving", initial: "" });
+
+export const flipTrust = operation({
+  label: "native.flipTrust",
+  depends: {
+    shown: shown.atScope.controller,
+    place: place.atScope.controller,
+    trust: mailApi["image.trust"],
+    openMail,
+  },
+  run: async ({ shown, place, trust, openMail }) => {
+    const { message } = shown.get();
+    if (!message) return "nothing" as const;
+
+    const { id, domain, trusted } = message;
+    await trust.run({ input: { domain, trust: !trusted } });
+    return openMail.run({ input: { id, images: place.get().images } });
   },
 });
 
@@ -269,12 +343,40 @@ export const places = capsule({
   config: { fresh },
   exports: { place, shown, order },
   hooks: {
-    async start({ config, next, load, run, closing, clock }) {
+    async start({ config, next, load, run, session, closing, clock }) {
       await next();
       const asked = load(mailBoard.goto, {
         role: "state",
         explain: "Where an agent asked the app to show",
       });
+      const why = { role: "state", explain: "The rows on screen, for the keys to walk" } as const;
+      const reads = session({}, why);
+      const at = load(place, why);
+      const gone = load(hopes, why);
+      const listed = load(lines, why);
+      const walk = load(order, why);
+      const open: { box: string; drop: (() => void) | null } = { box: "", drop: null };
+      const list = () => {
+        const { box } = at.get();
+        const now = reads.resolve(rows({ box }));
+        if (open.box !== box) {
+          open.drop?.();
+          open.drop = now.watch(list);
+          open.box = box;
+        }
+
+        const { away } = gone.get();
+        const ids = now.get().items.map((i) => (i.kind === "row" ? i.row.id : ""));
+        const left = ids.filter((id) => id && !away[id]);
+
+        if (ids.join() !== listed.get().join()) listed.set(ids);
+        if (left.join() !== walk.get().join()) walk.set(left);
+      };
+      closing.addEventListener("abort", at.watch(list));
+      closing.addEventListener("abort", gone.watch(list));
+      closing.addEventListener("abort", () => open.drop?.());
+      list();
+
       let seen = 0;
       const go = () => {
         const { to, at } = asked.get();

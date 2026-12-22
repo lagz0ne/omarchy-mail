@@ -1,48 +1,14 @@
 /** @jsxImportSource @gpuix/react */
 import { useData, useRun } from "@tinkered/react";
 
-import { type Account, type FolderRow, mailApi, mailBoard } from "@/mail/contract";
+import { type Account, mailApi, mailBoard } from "@/mail/contract";
 import { ui } from "@/ui";
 
-import { clip, column, row, useLook, tint, type Look } from "./look";
-import { AccountFace, Badge, Icon, IconKey, type IconName, Label, whenOf } from "./parts";
+import { clip, column, row, looks } from "./look";
+import { AccountFace, Badge, Icon, IconKey, type IconName, Label } from "./parts";
 import { answerMail, place, showBox, showScreen } from "./place";
-
-export const folderNames: Record<FolderRow["kind"], string> = {
-  inbox: "Inbox",
-  starred: "Starred",
-  important: "Important",
-  sent: "Sent",
-  drafts: "Drafts",
-  spam: "Spam",
-  trash: "Trash",
-  archive: "Archive",
-  label: "",
-};
-
-export const folderIcons: Record<FolderRow["kind"], IconName> = {
-  inbox: "Inbox",
-  starred: "Star",
-  important: "Flag",
-  sent: "Send",
-  drafts: "Draft",
-  spam: "Spam",
-  trash: "Trash",
-  archive: "Archive",
-  label: "Tag",
-};
-
-export const boxOf = (folder: FolderRow) =>
-  folder.id === "INBOX" ? folder.account : `${folder.account}~${folder.id}`;
-
-const countOf = (unread: number) => (unread > 99 ? "99+" : String(unread));
-
-export const useAccounts = () => {
-  const order = useData(ui.accountOrder);
-  return useData(mailBoard.accounts.where({})).toSorted(
-    (a, b) => (order.indexOf(a.id) >>> 0) - (order.indexOf(b.id) >>> 0),
-  );
-};
+import { accounts as accountsInOrder, boxes, type BoxRow } from "./rows";
+import { words } from "./words";
 
 function RailText({ children, on, color }: { children: string; on: boolean; color: string }) {
   if (!children) return null;
@@ -64,21 +30,15 @@ function RailText({ children, on, color }: { children: string; on: boolean; colo
 }
 
 function Unread({ count, open }: { count: number; open: boolean }) {
-  return open && count > 0 ? <Badge>{countOf(count)}</Badge> : null;
+  const say = useData(words({}));
+  return open && count > 0 ? <Badge>{say.count(count)}</Badge> : null;
 }
-
-const inkOf = (look: Look, on: boolean, dim: boolean) => {
-  if (on) return { icon: look.warm, text: look.fg, tail: look.fg };
-  if (dim) return { icon: look.text3, text: look.text3, tail: look.text3 };
-  return { icon: look.accent, text: look.text2, tail: look.fg };
-};
 
 function RailBox({
   id,
   label,
   icon,
-  on = false,
-  dim = false,
+  tone = "off",
   inset = 0,
   unread = 0,
   tail,
@@ -88,16 +48,16 @@ function RailBox({
   id: string;
   label: string;
   icon: IconName;
-  on?: boolean;
-  dim?: boolean;
+  tone?: "on" | "dim" | "off";
   inset?: number;
   unread?: number;
   tail?: IconName;
   off?: boolean;
   onClick: () => void;
 }) {
-  const look = useLook();
-  const ink = inkOf(look, on, dim);
+  const look = useData(looks);
+  const ink = look.ink[tone];
+  const on = tone === "on";
   return (
     <div
       testId={id}
@@ -113,7 +73,7 @@ function RailBox({
         borderRadius: look.r.ctl,
         cursor: "pointer",
         userSelect: "none",
-        ...tint(look, on),
+        ...look.tint[on ? "on" : "off"],
       }}
     >
       <Icon name={icon} size={13} color={ink.icon} />
@@ -127,10 +87,10 @@ function RailBox({
 }
 
 function AllInboxes({ accounts, open }: { accounts: readonly Account[]; open: boolean }) {
-  const look = useLook();
+  const look = useData(looks);
   const go = useRun(showBox);
   const on = useData(place, (p) => p.screen === "mail" && p.box === "all");
-  const unread = useData(mailBoard.folders.where({}))
+  const unread = useData(boxes({}))
     .filter((f) => f.kind === "inbox")
     .reduce((sum, f) => sum + f.unread, 0);
   return (
@@ -147,7 +107,7 @@ function AllInboxes({ accounts, open }: { accounts: readonly Account[]; open: bo
         borderRadius: look.r.ctl,
         cursor: "pointer",
         userSelect: "none",
-        ...tint(look, on),
+        ...look.tint[on ? "on" : "off"],
       }}
     >
       <div style={{ ...row, flexShrink: 0, paddingRight: 2 }}>
@@ -166,7 +126,7 @@ function AllInboxes({ accounts, open }: { accounts: readonly Account[]; open: bo
 }
 
 function AccountHead({ account, shut }: { account: Account; shut: boolean }) {
-  const look = useLook();
+  const look = useData(looks);
   const toggle = useRun(ui.toggleAccount);
   const at = account.email.indexOf("@");
   return (
@@ -214,7 +174,7 @@ function AccountHead({ account, shut }: { account: Account; shut: boolean }) {
   );
 }
 
-function FolderPicker({ folders, onDone }: { folders: readonly FolderRow[]; onDone: () => void }) {
+function FolderPicker({ folders, onDone }: { folders: readonly BoxRow[]; onDone: () => void }) {
   const show = useRun(mailApi["folder.show"]);
   return (
     <>
@@ -223,25 +183,32 @@ function FolderPicker({ folders, onDone }: { folders: readonly FolderRow[]; onDo
           key={f.id}
           id={`pick-${f.id}`}
           inset={12}
-          label={folderNames[f.kind] || f.name}
-          icon={folderIcons[f.kind]}
-          dim={!f.shown}
+          label={f.title}
+          icon={f.icon}
+          tone={f.shown ? "off" : "dim"}
           tail="Eye"
           off={f.kind === "inbox" || show.isPending}
           onClick={() => show.run({ input: { account: f.account, id: f.id, on: !f.shown } })}
         />
       ))}
-      <RailBox id="folders-done" inset={12} dim label="Done" icon="Sliders" onClick={onDone} />
+      <RailBox
+        id="folders-done"
+        inset={12}
+        tone="dim"
+        label="Done"
+        icon="Sliders"
+        onClick={onDone}
+      />
     </>
   );
 }
 
 function AccountBoxes({ account, open }: { account: Account; open: boolean }) {
-  const look = useLook();
+  const look = useData(looks);
   const go = useRun(showBox);
   const edit = useRun(ui.editFolders);
   const box = useData(place, (p) => (p.screen === "mail" ? p.box : ""));
-  const folders = useData(mailBoard.folders.where({})).filter((f) => f.account === account.id);
+  const folders = useData(boxes({})).filter((f) => f.account === account.id);
   const shut = useData(ui.shutAccounts).includes(account.id);
   const editing = useData(ui.foldersEdited) === account.id;
   const shown = folders.filter((f) => f.shown);
@@ -282,20 +249,20 @@ function AccountBoxes({ account, open }: { account: Account; open: boolean }) {
           {shown.map((f) => (
             <RailBox
               key={f.id}
-              id={`box-${boxOf(f)}`}
+              id={`box-${f.box}`}
               inset={12}
-              on={box === boxOf(f)}
-              icon={folderIcons[f.kind]}
-              label={folderNames[f.kind] || f.name}
+              tone={box === f.box ? "on" : "off"}
+              icon={f.icon}
+              label={f.title}
               unread={f.unread}
-              onClick={() => go.run({ input: { box: boxOf(f) } })}
+              onClick={() => go.run({ input: { box: f.box } })}
             />
           ))}
           {hidden > 0 ? (
             <RailBox
               id={`more-${account.id}`}
               inset={12}
-              dim
+              tone="dim"
               icon="Sliders"
               label={`${hidden} more`}
               onClick={() => edit.run({ input: { account: account.id } })}
@@ -308,11 +275,12 @@ function AccountBoxes({ account, open }: { account: Account; open: boolean }) {
 }
 
 function SyncState({ open }: { open: boolean }) {
-  const look = useLook();
+  const look = useData(looks);
   const state = useData(mailBoard.syncing);
   const sync = useRun(mailApi["mail.sync"]);
   const busy = state.busy || sync.isPending;
-  const words = busy ? "Syncing" : state.at ? whenOf(state.at) : "Waiting to sync";
+  const say = useData(words({}));
+  const status = busy ? "Syncing" : state.at ? say.when(state.at) : "Waiting to sync";
 
   return (
     <div
@@ -331,20 +299,75 @@ function SyncState({ open }: { open: boolean }) {
       }}
     >
       <Icon name="Sync" size={13} color={busy ? look.warm : look.text2} />
-      {open ? <Label>{words}</Label> : null}
+      {open ? <Label>{status}</Label> : null}
+    </div>
+  );
+}
+
+function RailHead({ open }: { open: boolean }) {
+  const look = useData(looks);
+  const toggle = useRun(ui.toggleRail);
+  const start = useRun(answerMail);
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: open ? "row" : "column",
+        alignItems: "center",
+        flexShrink: 0,
+        paddingLeft: open ? 6 : 0,
+        paddingBottom: 4,
+      }}
+    >
+      {open ? (
+        <text
+          style={{
+            flexGrow: 1,
+            color: look.warm,
+            fontSize: 12,
+            lineHeight: 18,
+            fontWeight: 700,
+            userSelect: "none",
+          }}
+        >
+          Mail
+        </text>
+      ) : null}
+      <IconKey id="compose" icon="Pen" onClick={() => start.run({ input: { mode: "new" } })} />
+      <IconKey id="fold" icon="Panel" onClick={() => toggle.run()} />
+    </div>
+  );
+}
+
+function RailFoot({ open }: { open: boolean }) {
+  const go = useRun(showScreen);
+  const screen = useData(place, (p) => p.screen);
+  return (
+    <div style={{ ...column, flexShrink: 0, gap: 2, paddingTop: 8 }}>
+      <SyncState open={open} />
+      <RailBox
+        id="calendar"
+        tone={screen === "calendar" ? "on" : "dim"}
+        icon="Calendar"
+        label={open ? "Calendar" : ""}
+        onClick={() => go.run({ input: { screen: "calendar" } })}
+      />
+      <RailBox
+        id="settings"
+        tone={screen === "settings" ? "on" : "dim"}
+        icon="Gear"
+        label={open ? "Settings" : ""}
+        onClick={() => go.run({ input: { screen: "settings" } })}
+      />
     </div>
   );
 }
 
 export function Rail() {
-  const look = useLook();
+  const look = useData(looks);
   const open = useData(ui.railOpen);
   const width = useData(ui.layout, (l) => l.rail);
-  const toggle = useRun(ui.toggleRail);
-  const start = useRun(answerMail);
-  const go = useRun(showScreen);
-  const screen = useData(place, (p) => p.screen);
-  const accounts = useAccounts();
+  const accounts = useData(accountsInOrder({}));
 
   return (
     <div
@@ -364,33 +387,7 @@ export function Rail() {
         boxShadow: look.inner,
       }}
     >
-      <div
-        style={{
-          display: "flex",
-          flexDirection: open ? "row" : "column",
-          alignItems: "center",
-          flexShrink: 0,
-          paddingLeft: open ? 6 : 0,
-          paddingBottom: 4,
-        }}
-      >
-        {open ? (
-          <text
-            style={{
-              flexGrow: 1,
-              color: look.warm,
-              fontSize: 12,
-              lineHeight: 18,
-              fontWeight: 700,
-              userSelect: "none",
-            }}
-          >
-            Mail
-          </text>
-        ) : null}
-        <IconKey id="compose" icon="Pen" onClick={() => start.run({ input: { mode: "new" } })} />
-        <IconKey id="fold" icon="Panel" onClick={() => toggle.run()} />
-      </div>
+      <RailHead open={open} />
       <AllInboxes accounts={accounts} open={open} />
       <div
         style={{
@@ -406,25 +403,7 @@ export function Rail() {
           <AccountBoxes key={a.id} account={a} open={open} />
         ))}
       </div>
-      <div style={{ ...column, flexShrink: 0, gap: 2, paddingTop: 8 }}>
-        <SyncState open={open} />
-        <RailBox
-          id="calendar"
-          dim
-          on={screen === "calendar"}
-          icon="Calendar"
-          label={open ? "Calendar" : ""}
-          onClick={() => go.run({ input: { screen: "calendar" } })}
-        />
-        <RailBox
-          id="settings"
-          dim
-          on={screen === "settings"}
-          icon="Gear"
-          label={open ? "Settings" : ""}
-          onClick={() => go.run({ input: { screen: "settings" } })}
-        />
-      </div>
+      <RailFoot open={open} />
     </div>
   );
 }

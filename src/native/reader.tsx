@@ -1,6 +1,6 @@
 /** @jsxImportSource @gpuix/react */
 import { useController, useData, useRun } from "@tinkered/react";
-import { memo, type ReactNode, useEffect, useState } from "react";
+import { type ReactNode } from "react";
 
 import {
   type Account,
@@ -24,16 +24,26 @@ import { ui } from "@/ui";
 
 import { DraftForm } from "./compose";
 import { copyText, openUrl } from "./desktop";
-import { clip, column, row, useLook } from "./look";
+import { clip, column, row, looks } from "./look";
 import { origin } from "./origin";
-import { drawAhead, drawn, drawPage, pageKey, room } from "./pages";
-import { AccountFace, Face, Icon, IconKey, Key, Label, TextLink, whenOf } from "./parts";
-import { actOnMail, answerMail, leaveUnread, openMail, place, shown, stepThread } from "./place";
-import { boxOf, folderNames } from "./rail";
-import { useScale } from "./scale";
+import { room, shownPage } from "./pages";
+import { AccountFace, Face, Icon, IconKey, Key, Label, TextLink } from "./parts";
+import {
+  actOnMail,
+  answerMail,
+  flipTrust,
+  leaveUnread,
+  moving,
+  openMail,
+  place,
+  shown,
+  stepThread,
+} from "./place";
+import { boxes } from "./rows";
+import { words } from "./words";
 
 function Quiet({ title, text }: { title: string; text: string }) {
-  const look = useLook();
+  const look = useData(looks);
   return (
     <div
       testId="reader-idle"
@@ -55,40 +65,14 @@ function Quiet({ title, text }: { title: string; text: string }) {
   );
 }
 
-const settled = 10;
-
-const Drawn = memo(function Drawn({
-  id,
-  srcdoc,
-  text,
-}: {
-  id: string;
-  srcdoc: string;
-  text: string;
-}) {
-  const look = useLook();
-  const scale = useScale();
-  const draw = useRun(drawPage);
+function Drawn({ id }: { id: string }) {
+  const look = useData(looks);
   const open = useRun(followLink);
   const menu = useRun(showLinkMenu);
-  const ahead = useRun(drawAhead);
   const width = useData(room);
   const widen = useController(room);
-  const key = pageKey(id, srcdoc, width, scale);
-  const page = useData(drawn, (all) => all[key]);
-  const fault = draw.isError ? "This mail could not be drawn" : "";
 
-  useEffect(() => {
-    if (!width) return;
-    const wait = setTimeout(() => {
-      void draw
-        .runAsync({ input: { key, srcdoc, width, scale } })
-        .then(() => ahead.run({ input: { id, scale } }))
-        .catch(() => undefined);
-    }, settled);
-    return () => clearTimeout(wait);
-  }, [key]);
-
+  const { page, fault } = useData(shownPage({}));
   const k = page && width ? Math.min(1, width / page.width) : 1;
   return (
     <div
@@ -173,19 +157,14 @@ const Drawn = memo(function Drawn({
           }}
         >
           {fault ? <Label color={look.warm}>{fault}</Label> : null}
-          {text.split(/\n{2,}/).map((part, i) => (
-            <text key={i} style={{ color: look.text2, fontSize: 13, lineHeight: 21 }}>
-              {part}
-            </text>
-          ))}
         </div>
       )}
     </div>
   );
-});
+}
 
 function People({ list, me, alias }: { list: readonly Address[]; me: string; alias: string }) {
-  const look = useLook();
+  const look = useData(looks);
   const names = list.slice(0, 3).map((p) => {
     const address = p.address.toLowerCase();
     if (alias && address === alias.toLowerCase()) return alias.slice(0, alias.indexOf("@"));
@@ -210,7 +189,8 @@ function Who({
   alias: string;
   n: string;
 }) {
-  const look = useLook();
+  const look = useData(looks);
+  const say = useData(words({}));
   const sender = item.fromName || item.fromAddr;
   const me = mark?.email.toLowerCase() ?? "";
   return (
@@ -246,7 +226,7 @@ function Who({
             {item.fromAddr}
           </text>
           <text style={{ flexShrink: 0, color: look.text3, fontSize: 12, lineHeight: 18 }}>
-            {whenOf(item.date)}
+            {say.when(item.date)}
           </text>
           {n ? (
             <text style={{ flexShrink: 0, paddingLeft: 8, color: look.text3, fontSize: 11 }}>
@@ -282,7 +262,7 @@ function Who({
 }
 
 function Strip({ children, id }: { children: ReactNode; id: string }) {
-  const look = useLook();
+  const look = useData(looks);
   return (
     <div
       testId={id}
@@ -305,7 +285,7 @@ function Strip({ children, id }: { children: ReactNode; id: string }) {
 }
 
 function Finds({ message }: { message: Opened }) {
-  const look = useLook();
+  const look = useData(looks);
   const { finds } = message;
   const copy = useRun(mailApi["code.copy"]);
   const open = useRun(followLink);
@@ -338,26 +318,14 @@ function Finds({ message }: { message: Opened }) {
   );
 }
 
-const inviteDay = new Intl.DateTimeFormat(undefined, {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-});
-
-const inviteTime = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
-
 type Invite = NonNullable<Opened["invite"]>;
 
-const whenIs = ({ allDay, start, end }: Invite) => {
-  const day = inviteDay.format(start);
-  if (allDay) return `${day} · all day`;
-  return `${day} · ${inviteTime.format(start)} – ${inviteTime.format(end)}`;
-};
-
 function InviteFacts({ invite }: { invite: Invite }) {
-  const look = useLook();
+  const say = useData(words({}));
+  const look = useData(looks);
+
   const place = invite.location === invite.call ? "" : invite.location;
-  const facts = [whenIs(invite), invite.repeats, place].filter(Boolean).join(" · ");
+  const facts = [say.invite(invite), invite.repeats, place].filter(Boolean).join(" · ");
   const by = invite.organizer.name || invite.organizer.address;
   return (
     <div style={{ ...column, flexGrow: 1, flexBasis: 0, minWidth: 180 }}>
@@ -406,7 +374,7 @@ function Answers({ id, invite, account }: { id: string; invite: Invite; account:
 }
 
 function InviteCard({ message, account }: { message: Opened; account: Account | undefined }) {
-  const look = useLook();
+  const look = useData(looks);
   const open = useRun(followLink);
   const { id, invite } = message;
   if (!invite) return null;
@@ -428,42 +396,27 @@ function InviteCard({ message, account }: { message: Opened; account: Account | 
   );
 }
 
-const sizeOf = (bytes: number) =>
-  bytes < 1048576
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / 1048576).toFixed(1)} MB`;
-
-const imageWords = (n: number, domain: string, state: "trusted" | "hidden" | "shown") =>
-  ({
-    trusted: `Images from ${domain}`,
-    hidden: `${n} ${n === 1 ? "image" : "images"} hidden`,
-    shown: "Images shown",
-  })[state];
-
 function Images({ message }: { message: Opened }) {
-  const look = useLook();
+  const look = useData(looks);
   const images = useData(place, (p) => p.images);
   const reopen = useRun(openMail);
-  const trust = useRun(mailApi["image.trust"]);
+  const flip = useRun(flipTrust);
+  const say = useData(words({}));
   const { id, remote, trusted, domain } = message;
   const plain = images ? "shown" : "hidden";
   const state = trusted ? "trusted" : plain;
-  const flip = async () => {
-    await trust.runAsync({ input: { domain, trust: !trusted } });
-    reopen.run({ input: { id, images } });
-  };
 
   return (
     <>
       <Icon name={trusted ? "Shield" : "Image"} size={13} color={look.text3} />
-      <Label style={{ fontWeight: 400 }}>{imageWords(remote, domain, state)}</Label>
+      <Label style={{ fontWeight: 400 }}>{say.images(remote, domain, state)}</Label>
       {state === "hidden" ? (
         <TextLink id="show-images" onClick={() => reopen.run({ input: { id, images: true } })}>
           Show
         </TextLink>
       ) : null}
       {domain ? (
-        <TextLink id="trust" onClick={() => void flip()}>
+        <TextLink id="trust" onClick={() => flip.run()}>
           {trusted ? "Stop" : `Always from ${domain}`}
         </TextLink>
       ) : null}
@@ -472,6 +425,7 @@ function Images({ message }: { message: Opened }) {
 }
 
 function Foot({ message }: { message: Opened }) {
+  const say = useData(words({}));
   const show = useRun(openUrl);
   const { id, remote, attachments } = message;
   if (attachments.length === 0 && remote === 0) return <div style={{ height: 6 }} />;
@@ -489,7 +443,7 @@ function Foot({ message }: { message: Opened }) {
             show.run({ input: { url: `${origin}/api/att/${encodeURIComponent(id)}/${a.part}` } })
           }
         >
-          {`${a.name} · ${sizeOf(a.size)}`}
+          {`${a.name} · ${say.size(a.size)}`}
         </Key>
       ))}
       {remote > 0 ? <Images message={message} /> : null}
@@ -498,20 +452,21 @@ function Foot({ message }: { message: Opened }) {
 }
 
 function MoveTo({ message }: { message: Opened }) {
-  const look = useLook();
+  const look = useData(looks);
   const act = useRun(actOnMail);
   const box = useData(place, (p) => p.box);
-  const [open, setOpen] = useState(false);
+  const open = useData(moving) === message.id;
+  const seat = useController(moving);
   const account = message.id.slice(0, message.id.indexOf(":"));
-  const folders = useData(mailBoard.folders.where({})).filter(
-    (f) => f.account === account && boxOf(f) !== box && !(box === "all" && f.id === "INBOX"),
+  const folders = useData(boxes({})).filter(
+    (f) => f.account === account && f.box !== box && !(box === "all" && f.id === "INBOX"),
   );
 
   return (
     <div style={{ position: "relative" }}>
       <div
         testId="move"
-        onClick={() => setOpen(!open)}
+        onClick={() => seat.set(open ? "" : message.id)}
         style={{
           ...row,
           height: 26,
@@ -535,7 +490,7 @@ function MoveTo({ message }: { message: Opened }) {
           style={{ backgroundColor: look.raised, borderRadius: look.r.lg }}
         >
           <div
-            onMouseDownOutside={() => setOpen(false)}
+            onMouseDownOutside={() => seat.set("")}
             style={{
               ...column,
               width: 220,
@@ -552,7 +507,7 @@ function MoveTo({ message }: { message: Opened }) {
                 key={f.id}
                 testId={`move-${f.id}`}
                 onClick={() => {
-                  setOpen(false);
+                  seat.set("");
                   act.run({ input: { action: "move", to: f.id } });
                 }}
                 style={{
@@ -567,7 +522,7 @@ function MoveTo({ message }: { message: Opened }) {
                 }}
               >
                 <text style={{ ...clip, color: look.fg, fontSize: 12, lineHeight: 18 }}>
-                  {folderNames[f.kind] || f.name}
+                  {f.title}
                 </text>
               </div>
             ))}
@@ -579,7 +534,7 @@ function MoveTo({ message }: { message: Opened }) {
 }
 
 function Tools({ message }: { message: Opened }) {
-  const look = useLook();
+  const look = useData(looks);
   const act = useRun(actOnMail);
   const answer = useRun(answerMail);
   const unread = useRun(leaveUnread);
@@ -629,7 +584,8 @@ function Tools({ message }: { message: Opened }) {
 }
 
 function Beside({ item, by, width }: { item: ThreadItem; by: 1 | -1; width: number }) {
-  const look = useLook();
+  const look = useData(looks);
+  const say = useData(words({}));
   const go = useRun(stepThread);
   return (
     <div
@@ -659,24 +615,21 @@ function Beside({ item, by, width }: { item: ThreadItem; by: 1 | -1; width: numb
         size={28}
         radius={look.r.ctl}
       />
-      <Label style={{ ...clip, maxWidth: width - 12 }}>{whenOf(item.date)}</Label>
+      <Label style={{ ...clip, maxWidth: width - 12 }}>{say.when(item.date)}</Label>
       <Icon name="Step" size={12} color={look.text3} />
     </div>
   );
 }
 
-const aroundOf = ({ id, thread }: Opened) => {
-  const at = thread.findIndex((t) => t.id === id);
-  if (at < 0) return { prev: undefined, next: undefined, n: "" };
-  return { prev: thread[at - 1], next: thread[at + 1], n: `${at + 1}/${thread.length}` };
-};
-
 function Message({ message }: { message: Opened }) {
-  const look = useLook();
+  const look = useData(looks);
   const draft = useData(ui.draft);
   const owner = message.id.slice(0, message.id.indexOf(":"));
   const mark = useData(mailBoard.accounts.where({})).find((a) => a.id === owner);
-  const { prev, next, n } = aroundOf(message);
+  const at = message.thread.findIndex((t) => t.id === message.id);
+  const prev = message.thread[at - 1];
+  const next = at < 0 ? undefined : message.thread[at + 1];
+  const n = at < 0 ? "" : `${at + 1}/${message.thread.length}`;
   const self: ThreadItem = {
     id: message.id,
     fromName: message.from.name,
@@ -758,7 +711,7 @@ function Message({ message }: { message: Opened }) {
           <Who item={self} mark={mark} alias={message.alias} n={n} />
           <InviteCard message={message} account={mark} />
           <Finds message={message} />
-          <Drawn key={message.id} id={message.id} srcdoc={message.srcdoc} text="" />
+          <Drawn key={message.id} id={message.id} />
           <Foot message={message} />
         </div>
         {next ? <Beside item={next} by={1} width={62} /> : null}
@@ -769,7 +722,7 @@ function Message({ message }: { message: Opened }) {
 }
 
 export function LinkMenu() {
-  const look = useLook();
+  const look = useData(looks);
   const copy = useRun(copyText);
   const menu = useData(linkMenu);
   const remember = useData(linkRemember);

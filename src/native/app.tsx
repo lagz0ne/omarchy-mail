@@ -1,13 +1,9 @@
 /** @jsxImportSource @gpuix/react */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
-
-import { GpuixRenderer, render, useGpuixRequired } from "@gpuix/react";
+import { render } from "@gpuix/react";
 import { ws } from "@tinkered/bun/client";
 import { createScope } from "@tinkered/core";
 import { ScopeProvider, useData } from "@tinkered/react";
-import { Profiler, useEffect, useState } from "react";
+import { Profiler } from "react";
 
 import { mail } from "@/mail";
 import { warm } from "@/mail/warm";
@@ -16,46 +12,24 @@ import { ui } from "@/ui";
 
 import { CalendarPage } from "./calendar";
 import { NewMail } from "./compose";
-import geistBold from "./fonts/Geist-Bold.ttf" with { type: "file" };
-import geistRegular from "./fonts/Geist-Regular.ttf" with { type: "file" };
-import geistSemiBold from "./fonts/Geist-SemiBold.ttf" with { type: "file" };
-import { commits, inspector, screen as seat } from "./inspector";
+import { commits, inspector } from "./inspector.server";
 import { press } from "./keys";
 import { Box, Notice } from "./list";
-import { useLook } from "./look";
+import { looks } from "./look";
+import { memory } from "./memory";
 import { origin } from "./origin";
 import { pages } from "./pages";
 import { Palette } from "./palette";
 import { goTo, place, places } from "./place";
 import { Rail } from "./rail";
 import { LinkMenu, Reader } from "./reader";
-import { scale } from "./scale";
+import { readScale } from "./scale";
 import { SettingsPage } from "./settings";
-
-const stateFile = join(
-  process.env.MAIL_NATIVE_STATE ??
-    join(process.env.XDG_STATE_HOME ?? join(homedir(), ".local/state"), "omarchy-mail"),
-  "native.json",
-);
-
-const kept: Record<string, string> = (() => {
-  try {
-    return JSON.parse(readFileSync(stateFile, "utf8"));
-  } catch {
-    return {};
-  }
-})();
-
-const memory = {
-  getItem: (key: string) => kept[key] ?? null,
-  setItem: (key: string, value: string) => {
-    kept[key] = value;
-    mkdirSync(dirname(stateFile), { recursive: true });
-    writeFileSync(stateFile, JSON.stringify(kept, null, 1));
-  },
-};
+import { openWindow } from "./window";
 
 const stop = new AbortController();
+
+const disk = createScope().resolve(memory);
 
 const app = createScope({
   signal: stop.signal,
@@ -66,7 +40,7 @@ const app = createScope({
     warm(),
     theme.board({ read: ws.client }),
     theme.api({ remote: ws.client }),
-    ui({ memory }),
+    ui({ memory: disk }),
     pages(),
     places(),
     inspector({ url: process.env.MAIL_INSPECT ?? "" }),
@@ -75,20 +49,12 @@ const app = createScope({
 
 const live = await app.ready;
 
-const screenScale = async () => {
-  const out = await Bun.$`hyprctl monitors -j`.quiet().nothrow().text();
-  try {
-    const list: { focused: boolean; scale: number }[] = JSON.parse(out);
-    return list.find((m) => m.focused)?.scale ?? 2;
-  } catch {
-    return 2;
-  }
-};
+await live.settle(readScale, { input: { fixed: Number(process.env.MAIL_SCALE ?? 0) } });
 
-live.controller(scale).set(Number(process.env.MAIL_SCALE ?? 0) || (await screenScale()));
+const renderer = live.run(openWindow);
 
 function Shell() {
-  const look = useLook();
+  const look = useData(looks);
   const { screen, box } = useData(place);
   const wide = useData(ui.wide);
   const mailScreen = (
@@ -122,30 +88,14 @@ function Shell() {
   );
 }
 
-function App() {
-  const renderer = useGpuixRequired();
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    for (const file of [geistRegular, geistSemiBold, geistBold]) {
-      renderer.registerFont?.(readFileSync(file));
-    }
-    if (renderer instanceof GpuixRenderer) live.controller(seat).set(renderer);
-    setReady(true);
-  }, []);
-  return ready ? <Shell /> : null;
-}
-
 render(
   <ScopeProvider scope={live}>
     <Profiler id="app" onRender={() => live.controller(commits).update((n) => n + 1)}>
-      <App />
+      <Shell />
     </Profiler>
   </ScopeProvider>,
   {
-    title: "Mail",
-    appId: "omarchy-mail-native",
-    width: 1180,
-    height: 780,
+    renderer,
     keyboardFocusDim: false,
     onKeyDown: (event) => {
       const { ctrl = false, alt = false } = event.modifiers ?? {};

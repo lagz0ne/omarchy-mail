@@ -1,11 +1,13 @@
 /** @jsxImportSource @gpuix/react */
 import type { StyleDesc } from "@gpuix/native/host";
-import { memo, type ReactNode, useEffect, useState } from "react";
+import { useData } from "@tinkered/react";
+import { memo, type ReactNode } from "react";
 
 import type { Account } from "@/mail/contract";
 
+import { face } from "./faces.server";
 import icons from "./icons.json";
-import { clip, hexOf, row, useLook, type Look } from "./look";
+import { clip, row, looks } from "./look";
 import { origin } from "./origin";
 
 export type IconName = keyof typeof icons;
@@ -19,7 +21,7 @@ export function Icon({
   size?: number;
   color?: string;
 }) {
-  const look = useLook();
+  const look = useData(looks);
   return (
     <svg
       source={icons[name]}
@@ -27,29 +29,6 @@ export function Icon({
     />
   );
 }
-
-const faces = new Map<string, Promise<string>>();
-
-const loadFace = (url: string) => {
-  const known = faces.get(url);
-  if (known) return known;
-
-  const face = fetch(url).then(async (res) => {
-    if (!res.ok) throw new Error(`face ${res.status}`);
-    if (!res.headers.get("content-type")?.includes("svg")) {
-      await res.body?.cancel();
-      return url;
-    }
-    const svg = (await res.text()).replaceAll(
-      /oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)/g,
-      (_, l: string, c: string, h: string) => hexOf(Number(l), Number(c), Number(h)),
-    );
-    return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
-  });
-  faces.set(url, face);
-  face.catch(() => faces.delete(url));
-  return face;
-};
 
 const Picture = memo(function Picture({
   url,
@@ -62,19 +41,8 @@ const Picture = memo(function Picture({
   radius: number;
   ring?: string;
 }) {
-  const look = useLook();
-  const [src, setSrc] = useState("");
-  useEffect(() => {
-    let live = true;
-    loadFace(url).then(
-      (face) => live && setSrc(face),
-      () => live && setSrc(""),
-    );
-    return () => {
-      live = false;
-    };
-  }, [url]);
-
+  const look = useData(looks);
+  const src = useData(face({ url }));
   const box = { width: size, height: size, borderRadius: radius };
   return (
     <div
@@ -82,7 +50,7 @@ const Picture = memo(function Picture({
         ...box,
         flexShrink: 0,
         backgroundColor: src ? "#ffffff" : look.veil2,
-        boxShadow: ring ? look.ring(ring, 1.5) : undefined,
+        boxShadow: ring ? { ...look.flat, spreadRadius: 1.5, color: ring } : undefined,
       }}
     >
       {src ? <img src={src} objectFit="cover" style={box} /> : null}
@@ -101,7 +69,7 @@ export function Face({
   size: number;
   radius?: number;
 }) {
-  const look = useLook();
+  const look = useData(looks);
   const query = new URLSearchParams({ n: name.slice(0, 1) });
   const url = `${origin}/api/face/${encodeURIComponent(address.toLowerCase())}?${query}`;
   return <Picture url={url} size={size} radius={radius ?? look.r.face} />;
@@ -116,7 +84,7 @@ export function AccountFace({
   size: number;
   ring?: string;
 }) {
-  const look = useLook();
+  const look = useData(looks);
   const query = new URLSearchParams({ kind: "account", p: account.provider, n: account.email });
   const url = `${origin}/api/face/${encodeURIComponent(account.email.toLowerCase())}?${query}`;
   return <Picture url={url} size={size} radius={look.r.face} ring={ring} />;
@@ -139,7 +107,7 @@ export function IconKey({
   size?: number;
   color?: string;
 }) {
-  const look = useLook();
+  const look = useData(looks);
   return (
     <div
       testId={id}
@@ -165,12 +133,6 @@ export function IconKey({
   );
 }
 
-const keyLook = (look: Look, hot: boolean, on: boolean) => {
-  if (hot) return { ink: look.bg, back: look.warm, hover: look.warmUp };
-  if (on) return { ink: look.warm, back: look.warmSoft, hover: look.veil2 };
-  return { ink: look.fg, back: look.veil1, hover: look.veil2 };
-};
-
 export function Key({
   children,
   onClick,
@@ -188,8 +150,8 @@ export function Key({
   off?: boolean;
   icon?: IconName;
 }) {
-  const look = useLook();
-  const { ink, back, hover } = keyLook(look, hot, on);
+  const look = useData(looks);
+  const { ink, back, hover } = look.key[look.keyAt[Number(hot) * 2 + Number(on)] ?? "off"];
   const state = off
     ? ({ opacity: 0.45, cursor: "default" } as const)
     : ({ opacity: 1, cursor: "pointer", hover: { backgroundColor: hover } } as const);
@@ -228,7 +190,7 @@ export function TextLink({
   onClick: () => void;
   id: string;
 }) {
-  const look = useLook();
+  const look = useData(looks);
   return (
     <div testId={id} onClick={onClick} style={{ cursor: "pointer", userSelect: "none", ...clip }}>
       <text style={{ ...clip, color: look.fg, fontSize: 11, lineHeight: 16.5, fontWeight: 600 }}>
@@ -247,7 +209,7 @@ export function Label({
   color?: string;
   style?: StyleDesc;
 }) {
-  const look = useLook();
+  const look = useData(looks);
   return (
     <text
       style={{
@@ -264,7 +226,7 @@ export function Label({
 }
 
 export function Badge({ children }: { children: string }) {
-  const look = useLook();
+  const look = useData(looks);
   return (
     <div
       style={{
@@ -283,18 +245,3 @@ export function Badge({ children }: { children: string }) {
     </div>
   );
 }
-
-const clocks = {
-  time: new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }),
-  day: new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }),
-  year: new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }),
-};
-
-export const whenOf = (at: number) => {
-  const now = new Date();
-  const then = new Date(at);
-  if (then.toDateString() === now.toDateString()) return clocks.time.format(then);
-  return then.getFullYear() === now.getFullYear()
-    ? clocks.day.format(then)
-    : clocks.year.format(then);
-};

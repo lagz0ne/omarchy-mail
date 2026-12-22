@@ -1,11 +1,13 @@
 /** @jsxImportSource @gpuix/react */
+import { operation } from "@tinkered/core";
 import { useData, useRun } from "@tinkered/react";
+import { z } from "zod";
 
 import { sendDraft } from "@/mail/compose";
 import { mailBoard } from "@/mail/contract";
-import { type Draft, ui } from "@/ui";
+import { draft, type Draft, editDraft, ui } from "@/ui";
 
-import { clip, column, type Look, row, useLook } from "./look";
+import { clip, column, row, looks } from "./look";
 import { Key, Label } from "./parts";
 
 const hints: Record<Draft["mode"], string> = {
@@ -15,16 +17,40 @@ const hints: Record<Draft["mode"], string> = {
   new: "Write your message",
 };
 
-const linked = (line: string) =>
-  Bun.escapeHTML(line).replaceAll(/https?:\/\/[^\s<>"']+/g, (url) => `<a href="${url}">${url}</a>`);
+const linked = operation({
+  label: "draft.linked",
+  input: z.string(),
+  run: (_, { input }) =>
+    Bun.escapeHTML(input).replaceAll(
+      /https?:\/\/[^\s<>"']+/g,
+      (url) => `<a href="${url}">${url}</a>`,
+    ),
+});
 
-const htmlOf = (text: string) =>
-  text.trim() === ""
-    ? ""
-    : text
-        .split(/\n{2,}/)
-        .map((part) => `<p>${part.split("\n").map(linked).join("<br>")}</p>`)
-        .join("");
+const writeDraft = operation({
+  label: "draft.write",
+  input: z.object({ text: z.string() }),
+  depends: { linked, editDraft },
+  run: ({ linked, editDraft }, { input }) => {
+    const { text } = input;
+    const parts = text.trim() ? text.split(/\n{2,}/) : [];
+    const html = parts
+      .map((part) => part.split("\n").map((line) => linked.run({ input: line })))
+      .map((lines) => `<p>${lines.join("<br>")}</p>`)
+      .join("");
+    return editDraft.run({ input: { text, html } });
+  },
+});
+
+const postDraft = operation({
+  label: "draft.post",
+  depends: { draft: draft.atScope.controller, sendDraft },
+  run: async ({ draft, sendDraft }) => {
+    const { phase, to } = draft.get();
+    if (phase === "sending" || !/[^\s,;]/.test(to)) return "unready" as const;
+    return sendDraft.run();
+  },
+});
 
 function Field({
   name,
@@ -37,7 +63,7 @@ function Field({
   focus?: boolean;
   onChange: (value: string) => void;
 }) {
-  const look = useLook();
+  const look = useData(looks);
   return (
     <div
       style={{
@@ -87,15 +113,10 @@ function From({ draft }: { draft: Draft }) {
   );
 }
 
-const seatOf = (look: Look, docked: boolean) =>
-  docked
-    ? ({ margin: 0, back: look.raised, shadow: look.float, rows: [10, 18] } as const)
-    : ({ margin: 6, back: look.up, shadow: look.lifted, rows: [6, 10] } as const);
-
 const sendWords = { editing: "Send", closed: "Send", sending: "Sending…", failed: "Try again" };
 
 function Actions({ draft, ready, onSend }: { draft: Draft; ready: boolean; onSend: () => void }) {
-  const look = useLook();
+  const look = useData(looks);
   const edit = useRun(ui.editDraft);
   const close = useRun(ui.closeDraft);
   const sending = draft.phase === "sending";
@@ -152,14 +173,11 @@ function Fields({ draft }: { draft: Draft }) {
 }
 
 export function DraftForm({ draft, docked = false }: { draft: Draft; docked?: boolean }) {
-  const look = useLook();
-  const edit = useRun(ui.editDraft);
-  const send = useRun(sendDraft);
-  const seat = seatOf(look, docked);
+  const look = useData(looks);
+  const write = useRun(writeDraft);
+  const send = useRun(postDraft);
+  const seat = look.seat[docked ? "docked" : "inline"];
   const ready = draft.phase !== "sending" && draft.to.split(/[\s,;]+/).some(Boolean);
-  const post = () => {
-    if (ready) send.run();
-  };
 
   return (
     <div
@@ -168,7 +186,7 @@ export function DraftForm({ draft, docked = false }: { draft: Draft; docked?: bo
         const { ctrl, cmd } = event.modifiers ?? {};
         if (event.key === "enter" && (ctrl || cmd)) {
           event.preventDefault();
-          post();
+          send.run();
         }
       }}
       style={{
@@ -194,13 +212,10 @@ export function DraftForm({ draft, docked = false }: { draft: Draft; docked?: bo
         value={draft.text}
         autoFocus={draft.mode === "reply" || draft.mode === "all"}
         placeholder={hints[draft.mode]}
-        minRows={seat.rows[0]}
-        maxRows={seat.rows[1]}
+        minRows={seat.rows.min}
+        maxRows={seat.rows.max}
         theme={{ caret: look.warm }}
-        onChange={(event) => {
-          const text = event.value ?? "";
-          edit.run({ input: { text, html: htmlOf(text) } });
-        }}
+        onChange={(event) => write.run({ input: { text: event.value ?? "" } })}
         style={{
           width: "100%",
           marginTop: 6,
@@ -211,7 +226,7 @@ export function DraftForm({ draft, docked = false }: { draft: Draft; docked?: bo
           fontFamily: look.font,
         }}
       />
-      <Actions draft={draft} ready={ready} onSend={post} />
+      <Actions draft={draft} ready={ready} onSend={() => send.run()} />
     </div>
   );
 }

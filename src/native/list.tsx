@@ -1,40 +1,20 @@
 /** @jsxImportSource @gpuix/react */
-import { type PublicInstance, useGpuixRequired } from "@gpuix/react";
-import { useController, useData, useRun } from "@tinkered/react";
-import { memo, useEffect, useRef, useState } from "react";
+import { useController, useData, useResource, useRun } from "@tinkered/react";
+import { memo } from "react";
 
 import { type Account, mailApi, mailBoard, type Row } from "@/mail/contract";
-import { dismiss, hopeAct, hopeMark, hopes } from "@/mail/hope";
+import { dismiss, hopeMark, hopes } from "@/mail/hope";
 import { ui } from "@/ui";
-import { dates } from "@/ui/dates";
-import { groups } from "@/ui/group";
 
-import { type Look, tint, clip, column, row as across, useLook } from "./look";
-import { AccountFace, Icon, IconKey, Key, Label, TextLink, whenOf } from "./parts";
-import { openMail, order, place, showBox } from "./place";
-import { folderNames } from "./rail";
-
-const useBox = (box: string) => {
-  const accounts = useData(mailBoard.accounts.where({}));
-  const folders = useData(mailBoard.folders.where({}));
-  const [accountId = "", folderId = "INBOX"] = box.split("~");
-  const own = accounts.find((a) => a.id === accountId);
-  const mine = folders.filter((f) => f.account === accountId && f.id === folderId);
-  const counted = own ? mine : folders.filter((f) => f.kind === "inbox");
-  const unread = counted.reduce((sum, f) => sum + f.unread, 0);
-  const special = mine.find((f) => f.kind !== "inbox");
-  const { name, email } = own ?? { name: "Inbox", email: "All inboxes" };
-
-  return {
-    title: special ? folderNames[special.kind] || special.name : name,
-    above: `${email} · ${unread.toLocaleString()} unread`,
-  };
-};
+import { clip, column, row as across, looks } from "./look";
+import { AccountFace, Icon, IconKey, Key, Label, TextLink } from "./parts";
+import { actOnGroup, armBriefly, nearGroup, openMail, place } from "./place";
+import { heading, rows, seats } from "./rows";
+import { words as phrases } from "./words";
 
 function BoxHead({ box, count }: { box: string; count: number }) {
-  const look = useLook();
-  const { title, above } = useBox(box);
-  const query = box.startsWith("search:") ? box.slice(7) : "";
+  const look = useData(looks);
+  const { title, above, search: query, asked } = useData(heading({ box }));
 
   return (
     <div
@@ -44,15 +24,13 @@ function BoxHead({ box, count }: { box: string; count: number }) {
       <text style={{ ...clip, color: look.fg, fontSize: 22, lineHeight: 26, fontWeight: 700 }}>
         {query || title}
       </text>
-      {query ? <Servers q={query} /> : null}
+      {query ? <Servers q={asked} /> : null}
     </div>
   );
 }
 
-const plainQuery = (q: string) => q.trim().replace(/\s+/g, " ").toLowerCase();
-
 function Servers({ q }: { q: string }) {
-  const states = useData(mailBoard.searches.where({ q: plainQuery(q) }));
+  const states = useData(mailBoard.searches.where({ q }));
   const accounts = useData(mailBoard.accounts.where({}));
   return (
     <div style={{ ...across, gap: 12, paddingTop: 4 }}>
@@ -93,12 +71,7 @@ function TrashAll({
   onSure: () => void;
 }) {
   const armed = useData(ui.armed) === at;
-  const arm = useRun(ui.arm);
-  useEffect(() => {
-    if (!armed) return;
-    const timer = setTimeout(() => arm.run({ input: { key: "" } }), 4000);
-    return () => clearTimeout(timer);
-  }, [armed]);
+  const arm = useRun(armBriefly);
 
   return armed ? (
     <Key id={`trash-sure-${label}`} on icon="Trash" onClick={onSure}>
@@ -117,15 +90,9 @@ function TrashAll({
 function GroupTools({ at, label, rows, box, near }: Group & { near: boolean }) {
   const armed = useData(ui.armed) === at;
   const unread = useData(hopes, (h) => rows.some((r) => h.unread[r.id] ?? r.unread));
-  const openId = useData(place, (p) => p.id);
   const mark = useRun(hopeMark);
-  const act = useRun(hopeAct);
-  const show = useRun(showBox);
+  const act = useRun(actOnGroup);
   const ids = rows.map((r) => r.id);
-  const all = (action: "archive" | "trash") => {
-    act.run({ input: { ids, box, action } });
-    if (ids.includes(openId)) show.run({ input: { box } });
-  };
 
   return (
     <div style={{ ...across, gap: 2, opacity: armed || near ? 1 : 0 }}>
@@ -139,9 +106,14 @@ function GroupTools({ at, label, rows, box, near }: Group & { near: boolean }) {
         id={`archive-all-${label}`}
         size={22}
         icon="Archive"
-        onClick={() => all("archive")}
+        onClick={() => act.run({ input: { ids, box, action: "archive" } })}
       />
-      <TrashAll at={at} label={label} count={ids.length} onSure={() => all("trash")} />
+      <TrashAll
+        at={at}
+        label={label}
+        count={ids.length}
+        onSure={() => act.run({ input: { ids, box, action: "trash" } })}
+      />
     </div>
   );
 }
@@ -151,9 +123,10 @@ function GroupHead({
   first,
   ...group
 }: Group & { readonly depth: number; readonly first: boolean }) {
-  const look = useLook();
+  const look = useData(looks);
   const away = useData(hopes, (h) => h.away);
-  const [near, setNear] = useState(false);
+  const near = useData(nearGroup) === group.at;
+  const hover = useController(nearGroup);
   const { label, rows } = group;
   const left = rows.filter((r) => !away[r.id]);
   const top = depth === 0;
@@ -162,8 +135,8 @@ function GroupHead({
   return (
     <div
       testId={`group-${label}`}
-      onMouseEnter={() => setNear(true)}
-      onMouseLeave={() => setNear(false)}
+      onMouseEnter={() => hover.set(group.at)}
+      onMouseLeave={() => hover.update((at) => (at === group.at ? "" : at))}
       style={{
         ...across,
         width: "100%",
@@ -186,18 +159,17 @@ function GroupHead({
   );
 }
 
-type RowInk = { readonly unread: boolean; readonly words: ReturnType<typeof wordsOf> };
+type RowInk = { readonly unread: boolean; readonly words: Words };
 
-const wordsOf = (look: Look, unread: boolean) =>
-  ({
-    color: unread ? look.fg : look.text2,
-    fontSize: 13,
-    lineHeight: 19.5,
-    fontWeight: unread ? 700 : 400,
-  }) as const;
+type Words = {
+  readonly color: string;
+  readonly fontSize: number;
+  readonly lineHeight: number;
+  readonly fontWeight: number;
+};
 
 function Count({ n }: { n: number }) {
-  const look = useLook();
+  const look = useData(looks);
   if (n < 2) return null;
   return (
     <div
@@ -219,7 +191,8 @@ function Count({ n }: { n: number }) {
 }
 
 function RowTop({ row, count, unread, words }: RowInk & { row: Row; count: number }) {
-  const look = useLook();
+  const say = useData(phrases({}));
+  const look = useData(looks);
   const starred = useData(hopes, (h) => h.starred[row.id] ?? row.starred);
   return (
     <div style={{ ...across, width: "100%", gap: 6 }}>
@@ -237,14 +210,14 @@ function RowTop({ row, count, unread, words }: RowInk & { row: Row; count: numbe
           fontWeight: words.fontWeight,
         }}
       >
-        {whenOf(row.date)}
+        {say.when(row.date)}
       </text>
     </div>
   );
 }
 
 function RowMark({ account, alias }: { account: Account; alias: string }) {
-  const look = useLook();
+  const look = useData(looks);
   const own = alias.slice(0, alias.indexOf("@"));
   return (
     <div
@@ -271,7 +244,7 @@ function RowSubject({
   row: Row;
   mark: Account | undefined;
 }) {
-  const look = useLook();
+  const look = useData(looks);
   return (
     <div style={{ ...across, width: "100%", gap: 6 }}>
       {row.attach ? <Icon name="Clip" size={12} color={look.text3} /> : null}
@@ -284,7 +257,7 @@ function RowSubject({
 }
 
 function OpenBar() {
-  const look = useLook();
+  const look = useData(looks);
   return (
     <div
       style={{
@@ -309,13 +282,13 @@ const MessageRow = memo(function MessageRow({
   mark: Account | undefined;
   more: readonly Row[];
 }) {
-  const look = useLook();
+  const look = useData(looks);
   const open = useRun(openMail);
   const all = more.length > 0 ? more : [row];
   const on = useData(place, (p) => all.some((m) => m.id === p.id));
   const leaving = useData(hopes, (h) => all.every((m) => h.away[m.id]));
   const unread = useData(hopes, (h) => all.some((m) => h.unread[m.id] ?? m.unread));
-  const words = wordsOf(look, unread);
+  const words = look.words[unread ? "unread" : "read"];
   if (leaving) return null;
 
   return (
@@ -334,7 +307,7 @@ const MessageRow = memo(function MessageRow({
           borderRadius: look.r.lg,
           cursor: "pointer",
           userSelect: "none",
-          ...tint(look, on),
+          ...look.tint[on ? "on" : "off"],
         }}
       >
         {on ? <OpenBar /> : null}
@@ -369,15 +342,16 @@ function ListEnd({ box, count }: { box: string; count: number }) {
 }
 
 function Quiet({ children }: { children: string }) {
-  const look = useLook();
+  const look = useData(looks);
   return (
     <text style={{ color: look.text3, fontSize: 13, lineHeight: 20, padding: 18 }}>{children}</text>
   );
 }
 
 function BoxState({ box, count }: { box: string; count: number }) {
+  const { asked } = useData(heading({ box }));
   const state = useData(mailBoard.status(mailBoard.messages.where({ box }, { order: "-date" })));
-  const states = useData(mailBoard.searches.where({ q: plainQuery(box.slice(7)) }));
+  const states = useData(mailBoard.searches.where({ q: asked }));
   if (count > 0) return null;
   if (!state || state.status === "pending") return <Quiet>Loading.</Quiet>;
   if (state.status === "fault") return <Quiet>{`Could not load: ${state.fault.fault}.`}</Quiet>;
@@ -391,7 +365,7 @@ function BoxState({ box, count }: { box: string; count: number }) {
 }
 
 export function Notice() {
-  const look = useLook();
+  const look = useData(looks);
   const notice = useData(hopes, (h) => h.notice);
   const close = useRun(dismiss);
   if (!notice.text) return null;
@@ -430,106 +404,19 @@ export function Notice() {
   );
 }
 
-type Span = { readonly y: number; readonly height: number };
-
-const sideOf = (row: Span | null | undefined, pane: Span | null | undefined) => {
-  if (!row || !pane) return "unseen";
-  if (row.y < pane.y) return "above";
-  return row.y + row.height > pane.y + pane.height ? "below" : "seen";
-};
-
-const rowGuess = 74;
-
-const unmeasured = { height: 600 };
-
-const landing = (
-  side: string,
-  at: number,
-  [top = 0]: readonly number[],
-  { height }: Pick<Span, "height">,
-) => {
-  const fits = Math.max(1, Math.floor(height / rowGuess) - 1);
-  const down = side === "below" || (side === "unseen" && at > top);
-  return Math.max(0, down ? at - fits + 1 : at - 1);
-};
-
-const useFollow = (at: number, openId: string) => {
-  const renderer = useGpuixRequired();
-  const rowsRef = useRef<PublicInstance | null>(null);
-  const openRef = useRef<PublicInstance | null>(null);
-  const paneRef = useRef<PublicInstance | null>(null);
-  const boundsOf = (one: PublicInstance | null) =>
-    one ? renderer.getElementBounds?.(one.id) : null;
-
-  useEffect(() => {
-    const list = rowsRef.current;
-    const pane = boundsOf(paneRef.current);
-    const side = sideOf(boundsOf(openRef.current), pane);
-    if (!list || at < 0 || side === "seen") return;
-
-    const tops = renderer.getListScrollTop?.(list.id) ?? [];
-    renderer.scrollToItem?.(list.id, landing(side, at, tops, pane ?? unmeasured));
-  }, [at, openId]);
-
-  return { rowsRef, openRef, paneRef };
-};
-
-const levelOf = (level: string, day: (at: number) => string) => (m: Row) => {
-  if (level === "sender") return { key: m.fromAddr.toLowerCase(), label: m.fromName || m.fromAddr };
-  const label = day(m.date);
-  return { key: label, label };
-};
-
-const useRows = (box: string) => {
-  const list = useData(mailBoard.messages.where({ box }, { order: "-date" }));
-  const formats = useData(dates);
-  const by = useData(ui.grouping);
-  const stack = useData(ui.stacked);
-  const { arrange, gather } = useData(groups);
-  const levels = box.startsWith("search:") ? [] : by;
-  const threads = Map.groupBy(list, (m) => `${m.account}|${m.thread}`);
-  const threadOf = (m: Row) => threads.get(`${m.account}|${m.thread}`) ?? [];
-  const flat = stack ? [...threads.values()].flatMap((t) => t.slice(0, 1)) : list;
-  const items = arrange(
-    flat,
-    levels.map((level) =>
-      levelOf(level, (at) => (level === "sender" ? "" : formats.group(at, level))),
-    ),
-  );
-
-  return {
-    items,
-    count: list.length,
-    under: gather(items, (m) => (stack ? threadOf(m) : [m])),
-    moreOf: (m: Row) => (stack ? threadOf(m) : []),
-  };
-};
-
 export function Box({ box }: { box: string }) {
-  const look = useLook();
+  const look = useData(looks);
   const width = useData(ui.layout, (l) => l.list);
   const accounts = useData(mailBoard.accounts.where({}));
-  const { items, count, under, moreOf } = useRows(box);
-  const away = useData(hopes, (h) => h.away);
-  const kept = useController(order);
-  const openId = useData(place, (p) => p.id);
+  const { items, count } = useData(rows({ box }));
+  const at = useResource(seats);
   const mixed = box === "all" || box.startsWith("search:");
-  const markOf = (m: Row) =>
-    mixed || m.alias ? accounts.find((a) => a.id === m.account) : undefined;
-  const ids = items.flatMap((i) => (i.kind === "row" && !away[i.row.id] ? [i.row.id] : []));
-
-  useEffect(() => {
-    kept.set(ids);
-  }, [ids.join()]);
-
-  const at = items.findIndex((i) => i.kind === "row" && i.row.id === openId);
-  const { rowsRef, openRef, paneRef } = useFollow(at, openId);
 
   return (
     <div style={{ ...column, width, flexShrink: 0, height: "100%", gap: 8 }}>
       <BoxHead box={box} count={count} />
       <div
-        ref={paneRef}
+        ref={(one) => void (at.pane = one)}
         style={{
           ...column,
           flexGrow: 1,
@@ -544,7 +431,7 @@ export function Box({ box }: { box: string }) {
         {count > 0 ? (
           <virtual-list
             key={box}
-            ref={rowsRef}
+            ref={(one) => void (at.list = one)}
             estimatedItemHeight={64}
             style={{ flexGrow: 1, minHeight: 0, padding: 6 }}
           >
@@ -556,17 +443,27 @@ export function Box({ box }: { box: string }) {
                     label={item.label}
                     depth={item.depth}
                     first={i === 0}
-                    rows={under.get(item.key) ?? []}
+                    rows={item.rows}
                     box={box}
                   />
                 </div>
               ) : (
                 <div
                   key={item.row.id}
-                  ref={item.row.id === openId ? openRef : null}
+                  ref={(one) =>
+                    void (one ? at.rows.set(item.row.id, one) : at.rows.delete(item.row.id))
+                  }
                   style={{ width: "100%" }}
                 >
-                  <MessageRow row={item.row} more={moreOf(item.row)} mark={markOf(item.row)} />
+                  <MessageRow
+                    row={item.row}
+                    more={item.more}
+                    mark={
+                      mixed || item.row.alias
+                        ? accounts.find((a) => a.id === item.row.account)
+                        : undefined
+                    }
+                  />
                 </div>
               ),
             )}

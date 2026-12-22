@@ -1,86 +1,27 @@
 /** @jsxImportSource @gpuix/react */
-import { useController, useData, useRun } from "@tinkered/react";
+import { useData, useRun } from "@tinkered/react";
 
-import { mailBoard } from "@/mail/contract";
-import { themeApi, themeBoard } from "@/theme/contract";
-import { paletteAt, paletteQuery, ui } from "@/ui";
+import { paletteQuery, ui } from "@/ui";
 
-import { clip, column, row, useLook } from "./look";
-import { Icon, type IconName, Label } from "./parts";
-import { goTo } from "./place";
-import { boxOf, folderIcons, folderNames } from "./rail";
-
-type Item = {
-  readonly id: string;
-  readonly label: string;
-  readonly icon: IconName;
-  readonly go: () => void;
-};
-
-const path = (...parts: string[]) => `/${parts.map(encodeURIComponent).join("/")}`;
+import { column, clip, looks, row } from "./look";
+import { Icon, Label } from "./parts";
+import { movePick, pickItem, picks, typeQuery } from "./picks";
 
 export function Palette() {
-  const look = useLook();
+  const look = useData(looks);
   const open = useData(ui.paletteOpen);
-  const query = useController(paletteQuery);
-  const cursor = useController(paletteAt);
   const text = useData(paletteQuery);
-  const at = useData(paletteAt);
+  const { items, chosen } = useData(picks({}));
   const show = useRun(ui.openPalette);
-  const go = useRun(goTo);
-  const rail = useRun(ui.toggleRail);
-  const theme = useRun(themeApi["theme.choose"]);
-  const accounts = useData(mailBoard.accounts.where({}));
-  const folders = useData(mailBoard.folders.where({}));
-  const themes = useData(themeBoard.themes.where({}));
+  const type = useRun(typeQuery);
+  const move = useRun(movePick);
+  const pick = useRun(pickItem);
   if (!open) return null;
-
-  const to = (where: string) => () => go.run({ input: { path: where } });
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  const rest: Item[] = [
-    { id: "all", label: "All inboxes", icon: "Stack", go: to(path("box", "all")) },
-    ...folders.map((f): Item => {
-      const email = accounts.find((a) => a.id === f.account)?.email ?? "";
-      return {
-        id: `box:${boxOf(f)}`,
-        label: `${folderNames[f.kind] || f.name} · ${email}`,
-        icon: folderIcons[f.kind],
-        go: to(path("box", boxOf(f))),
-      };
-    }),
-    { id: "calendar", label: "Calendar", icon: "Calendar", go: to("/calendar") },
-    { id: "settings", label: "Settings", icon: "Gear", go: to("/settings/accounts") },
-    { id: "rail", label: "Fold the sidebar", icon: "Panel", go: () => rail.run() },
-    ...themes.map((t): Item => ({
-      id: `theme:${t.name}`,
-      label: `Theme: ${t.title}`,
-      icon: "Swatch",
-      go: () => theme.run({ input: { name: t.name } }),
-    })),
-  ];
-  const search: Item[] = text.trim()
-    ? [
-        {
-          id: "search",
-          label: `Search mail for “${text.trim()}”`,
-          icon: "Search",
-          go: to(path("box", `search:${text.trim()}`)),
-        },
-      ]
-    : [];
-  const fits = rest.filter((i) => words.every((w) => i.label.toLowerCase().includes(w)));
-  const items = [...search, ...fits].slice(0, 12);
-  const chosen = Math.min(at, Math.max(0, items.length - 1));
-  const close = () => show.run({ input: { open: false } });
-  const pick = (item: Item | undefined) => {
-    close();
-    item?.go();
-  };
 
   return (
     <anchored fill="window" style={{ backgroundColor: "transparent" }}>
       <div
-        onClick={close}
+        onClick={() => show.run({ input: { open: false } })}
         style={{
           position: "absolute",
           top: 0,
@@ -110,15 +51,12 @@ export function Palette() {
               value={text}
               placeholder="Go to a mailbox, search mail, switch theme…"
               theme={{ caret: look.warm }}
-              onChange={(event) => {
-                query.set(event.value ?? "");
-                cursor.set(0);
-              }}
-              onSubmit={() => pick(items[chosen])}
+              onChange={(event) => type.run({ input: { text: event.value ?? "" } })}
+              onSubmit={() => pick.run({ input: { at: chosen } })}
               onKeyDown={(event) => {
-                if (event.key === "escape") close();
-                if (event.key === "down") cursor.set(Math.min(items.length - 1, chosen + 1));
-                if (event.key === "up") cursor.set(Math.max(0, chosen - 1));
+                if (event.key === "escape") show.run({ input: { open: false } });
+                if (event.key === "down") move.run({ input: { by: 1 } });
+                if (event.key === "up") move.run({ input: { by: -1 } });
               }}
               style={{
                 flexGrow: 1,
@@ -135,7 +73,7 @@ export function Palette() {
             <div
               key={item.id}
               testId={`pick-${item.id}`}
-              onClick={() => pick(item)}
+              onClick={() => pick.run({ input: { at: i } })}
               style={{
                 ...row,
                 height: 32,

@@ -19,6 +19,11 @@
       },
       "tinker/components/telemetry/thread.server.ts": {
         "plain": "A check inside the native observer callbacks: a span here would feed the telemetry it sends."
+      },
+      "src/native/inspector.server.ts": {
+        "send": "Writes one line to the debugger: a span here would feed the telemetry it sends.",
+        "export": "The tap's span reader: a span here would feed the telemetry it sends.",
+        "log": "The tap's log reader: a span here would feed the telemetry it sends."
       }
     }
   },
