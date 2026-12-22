@@ -64,6 +64,7 @@ draft.write value writes{draft.caret,ui.draft}
 drawer.open value writes{}
 drawer.reach value writes{}
 drawer.shoot value writes{}
+drawer.tryChrome value writes{}
 drawer.view value writes{}
 drawer.within value writes{}
 face.attr value writes{}

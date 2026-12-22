@@ -69,6 +69,15 @@ jobs:
       - name: The rest of the walkthrough
         if: ${{ !cancelled() && env.MAIL_NATIVE_BIN != '' }}
         run: bun scripts/native/walk.ts more
+      - name: Pictures of failed steps
+        if: failure()
+        run: mkdir -p shots && cp "$(bun -p 'require("node:os").tmpdir().replaceAll("\\", "/")')"/walk-*.png shots/ || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: shots-${{ matrix.name }}
+          path: shots
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
         with:

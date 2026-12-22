@@ -185,6 +185,34 @@ const extras: Record<string, () => Promise<void>> = {
     await id("reader-idle").hover();
     await until("hidden", gone("peek"));
   },
+  "a crashed drawing browser comes back": async () => {
+    if (process.platform !== "linux") return;
+
+    const killed: string[] = [];
+    const all = await Bun.$`ps -ww -eo pid=,ppid=,args=`.text();
+    const drawing = /omarchy-mail-drawer-.*--remote-debugging-pipe/;
+    for (const line of all.split("\n").filter((one) => drawing.test(one))) {
+      const [pid = "", parent = ""] = line.trim().split(/\s+/);
+
+      const env = await Bun.file(`/proc/${parent}/environ`)
+        .text()
+        .catch(() => "");
+      if (!env.includes(`MAIL_NATIVE_STATE=${home}`)) continue;
+
+      process.kill(Number(pid), "SIGKILL");
+      killed.push(pid);
+    }
+    if (killed.length === 0) throw new Error("no drawing browser was running");
+
+    const from = driven.spans.length;
+
+    await open("Holiday schedule and office closure");
+    await until("drawn again", there("drawn"), 200);
+    const redrawn = () => driven.spans.slice(from).some((s) => s.name === "drawer.tryChrome");
+    await until("a new browser", redrawn, 200);
+    await key("escape");
+    await until("closed again", () => holds("place", '"id":""'));
+  },
   "a heading stays on top while its mails scroll": async () => {
     await app.mouse.wheel({ x: 380, y: 400 }, 0, -150);
     await until("pinned", there("pinned"));
@@ -253,9 +281,8 @@ const extras: Record<string, () => Promise<void>> = {
     await id("rule-add").click();
     await until("rule", async () => (await app.getByText("Links to example.com").count()) > 0);
 
-    await Bun.sleep(250);
-
     const [forget = ""] = await ids("forget-");
+    await still("the rule", () => id(forget).bounds());
     await id(forget).click();
     await until("gone", async () => (await app.getByText("Links to example.com").count()) === 0);
   },
@@ -286,6 +313,20 @@ const extras: Record<string, () => Promise<void>> = {
   },
 };
 
+const still = async (what: string, at: () => Promise<{ x: number; y: number }>) => {
+  const last = { seen: "" };
+  await until(
+    `${what} settles`,
+    async () => {
+      const now = JSON.stringify(await at().catch(() => null));
+      const same = now !== "null" && now === last.seen;
+      last.seen = now;
+      return same;
+    },
+    200,
+  );
+};
+
 const report = { failed: 0 };
 
 await until("rows", () =>
@@ -295,6 +336,8 @@ await until("rows", () =>
     .then((n) => n > 0),
 );
 
+await still("the list", () => app.getByText("Photos from the weekend").bounds());
+
 for (const [name, step] of Object.entries(process.argv[2] === "more" ? extras : steps)) {
   const at = Date.now();
   const error = await step().then(
@@ -302,7 +345,15 @@ for (const [name, step] of Object.entries(process.argv[2] === "more" ? extras : 
     (e: unknown) => String(e),
   );
   console.log(`${error ? "FAIL" : "ok  "} ${name} ${Date.now() - at}ms ${error}`);
-  if (error) report.failed += 1;
+  if (error) {
+    report.failed += 1;
+    const recent = driven.spans.slice(-8).map((span) => span.name);
+    console.log(`     last: ${recent.join(" ")}`);
+    if (process.platform !== "linux") {
+      const path = join(tmpdir(), `walk-${process.argv[2] ?? "first"}-${report.failed}.png`);
+      await app.screenshot({ path }).catch((e: unknown) => console.log(`     ${String(e)}`));
+    }
+  }
 }
 
 const broken = driven.spans.filter((s) => s.status === "failed");

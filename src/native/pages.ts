@@ -136,11 +136,13 @@ const paintOn = operation({
   },
 });
 
+const again = tag<number>({ label: "pages.again", default: 400 });
+
 const paint = operation({
   label: "pages.paint",
   input: drawInput,
-  depends: { engine, paintOn },
-  run: async ({ engine, paintOn }, { input }) => {
+  depends: { engine, paintOn, again },
+  run: async ({ engine, paintOn, again }, { input, clock }) => {
     const first = await engine.take();
     const done = await paintOn.run({ input: { ...input, tab: first } }).catch(() => null);
     if (done) {
@@ -150,10 +152,11 @@ const paint = operation({
 
     first.drop();
     engine.forget();
+    await clock.sleep(again);
     const second = await engine.take();
-    const again = await paintOn.run({ input: { ...input, tab: second } });
+    const redone = await paintOn.run({ input: { ...input, tab: second } });
     engine.give(second);
-    return again;
+    return redone;
   },
 });
 

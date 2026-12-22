@@ -54,7 +54,8 @@ draft.write exits{value} faults{} reads{ui.draft.get} writes{draft.caret.set} ca
 drawer.open exits{value} faults{} reads{} writes{} calls{drawer.reach,drawer.shoot,drawer.view,drawer.within} uses{}
 drawer.reach exits{value} faults{} reads{} writes{} calls{} uses{}
 drawer.shoot exits{value} faults{} reads{} writes{} calls{drawer.within} uses{}
-drawer.view exits{value} faults{} reads{} writes{} calls{} uses{}
+drawer.tryChrome exits{value} faults{} reads{} writes{} calls{} uses{}
+drawer.view exits{value} faults{} reads{} writes{} calls{drawer.tryChrome} uses{}
 drawer.within exits{value} faults{} reads{} writes{} calls{} uses{}
 face.attr exits{value} faults{} reads{} writes{} calls{} uses{}
 face.draw exits{value} faults{} reads{} writes{} calls{face.style} uses{}

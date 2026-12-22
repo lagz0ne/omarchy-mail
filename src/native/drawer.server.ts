@@ -172,6 +172,26 @@ const chromeFlags = tag<readonly string[]>({
   ],
 });
 
+const tryChrome = operation({
+  label: "drawer.tryChrome",
+  input: z.object({ path: z.string(), profile: z.string() }),
+  depends: { chromeFlags },
+  run: async ({ chromeFlags }, { input: { path, profile } }) => {
+    const argv = [...chromeFlags];
+    const view = new Bun.WebView({
+      width: 800,
+      height: 800,
+      backend: { type: "chrome", path, argv },
+      dataStore: { directory: profile },
+    });
+    await view.navigate("about:blank");
+    await view.cdp("Emulation.setScriptExecutionDisabled", { value: true });
+    return view;
+  },
+});
+
+const pause = tag<number>({ label: "drawer.pause", default: 400 });
+
 const openView = operation({
   label: "drawer.view",
   input: z.object({
@@ -179,27 +199,26 @@ const openView = operation({
     engine: z.enum(["chrome", "webkit"]),
     profile: z.string(),
   }),
-  depends: { chromeFlags },
-  run: async ({ chromeFlags }, { input: { browsers, engine, profile } }) => {
-    const size = { width: 800, height: 800 };
+  depends: { tryChrome, pause },
+  run: async ({ tryChrome, pause }, { input: { browsers, engine, profile }, clock }) => {
     if (engine === "webkit") {
-      const view = new Bun.WebView({ ...size, backend: "webkit" });
+      const view = new Bun.WebView({ width: 800, height: 800, backend: "webkit" });
       await view.navigate("about:blank");
       return view;
     }
 
-    const path = browsers.map((name) => Bun.which(name)).find((found) => found !== null);
-    if (!path) throw new Error("No Chromium-family browser to draw this message");
+    const faults: string[] = [];
+    const paths = new Set(browsers.flatMap((name) => Bun.which(name) ?? []));
+    for (const path of paths) {
+      const view = await tryChrome.run({ input: { path, profile } }).catch((error: unknown) => {
+        faults.push(`${path}: ${String(error)}`);
+        return null;
+      });
+      if (view) return view;
 
-    const argv = [...chromeFlags];
-    const view = new Bun.WebView({
-      ...size,
-      backend: { type: "chrome", path, argv },
-      dataStore: { directory: profile },
-    });
-    await view.navigate("about:blank");
-    await view.cdp("Emulation.setScriptExecutionDisabled", { value: true });
-    return view;
+      await clock.sleep(pause);
+    }
+    throw new Error(faults.join("; ") || "No Chromium-family browser to draw this message");
   },
 });
 
