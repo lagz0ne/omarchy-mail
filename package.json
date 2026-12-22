@@ -19,6 +19,7 @@
     "check:plain": "bun scripts/embed-client.ts && bun scripts/embed-ort.ts && tinker check"
   },
   "dependencies": {
+    "@gpuix/react": "0.11.0",
     "@huggingface/transformers": "4.3.2",
     "@tanstack/react-router": "1.170.41",
     "@tinkered/bun": "^0.36.0",
