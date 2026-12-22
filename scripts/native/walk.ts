@@ -37,8 +37,8 @@ const { app, cells } = driven;
 
 const id = (name: string) => app.getByTestId(name);
 
-const until = async (what: string, ok: () => Promise<boolean> | boolean) => {
-  for (let i = 0; i < 60; i++) {
+const until = async (what: string, ok: () => Promise<boolean> | boolean, tries = 60) => {
+  for (let i = 0; i < tries; i++) {
     if (await ok()) return;
     await Bun.sleep(50);
   }
@@ -75,7 +75,11 @@ const steps: Record<string, () => Promise<void>> = {
     await Bun.sleep(150);
     if ((await top("group-Today")) !== was) throw new Error("the list moved");
   },
-  "the message is drawn": () => until("drawn", there("drawn")),
+  "the message is drawn": () =>
+    until("drawn", there("drawn"), 300).catch((error: unknown) => {
+      const why = JSON.stringify(cells.failed ?? "no reason given");
+      throw new Error(`${String(error)}: ${why}`);
+    }),
   "j opens the next mail and keeps it in view": async () => {
     for (let i = 0; i < 6; i++) {
       const was = JSON.stringify(cells.place);

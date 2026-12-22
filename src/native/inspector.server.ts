@@ -9,6 +9,7 @@ import { capsule, data, tag } from "@tinkered/core";
 import { hopes } from "@/mail/hope";
 import { ui } from "@/ui";
 
+import { failed } from "./pages";
 import { order, place, shown } from "./place";
 import { top } from "./rows";
 import { screen } from "./window";
@@ -68,6 +69,7 @@ export const inspector = capsule({
       const why = { role: "state", explain: "Shown to the debugger" } as const;
       const seat = load(screen, why);
       const cells: Record<string, Seen> = {
+        failed: load(failed, why),
         top: load(top, why),
         place: load(place, why),
         shown: load(shown, why),

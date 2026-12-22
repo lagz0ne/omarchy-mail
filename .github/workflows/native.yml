@@ -66,6 +66,9 @@ jobs:
         run: bun scripts/native/smoke.ts
       - name: Use the packed app like a person would
         run: bun scripts/native/walk.ts
+      - name: The rest of the walkthrough
+        if: ${{ !cancelled() && env.MAIL_NATIVE_BIN != '' }}
+        run: bun scripts/native/walk.ts more
       - uses: actions/upload-artifact@v4
         if: always()
         with:

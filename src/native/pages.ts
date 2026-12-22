@@ -159,7 +159,10 @@ export const drawPage = operation({
   },
 });
 
-export const failed = data<string>({ label: "pages.failed", initial: "" });
+export const failed = data<{ readonly key: string; readonly why: string }>({
+  label: "pages.failed",
+  initial: { key: "", why: "" },
+});
 
 export const drawAhead = operation({
   label: "pages.ahead",
@@ -192,10 +195,16 @@ export const drawShown = operation({
   run: async ({ failed, shown, pageKey, drawPage, drawAhead }, { input }) => {
     const { id, srcdoc, width, scale } = input;
     const key = pageKey.run({ input });
-    failed.set("");
-    const done = await drawPage.run({ input: { key, srcdoc, width, scale } }).catch(() => null);
+    failed.set({ key: "", why: "" });
+    const fault = { why: "" };
+    const done = await drawPage
+      .run({ input: { key, srcdoc, width, scale } })
+      .catch((error: unknown) => {
+        fault.why = String(error).slice(0, 2_000);
+        return null;
+      });
     if (shown.get().id !== id) return "moved" as const;
-    if (!done) failed.set(key);
+    if (!done) failed.set({ key, why: fault.why });
 
     await drawAhead.run({ input: { id } });
     return done ?? ("failed" as const);
@@ -214,7 +223,7 @@ export const shownPage = resource({
     const key = pageKey.run({ input: { id, srcdoc, width: room, scale } });
     return {
       page: drawn[key],
-      fault: failed === key ? "This mail could not be drawn" : "",
+      fault: failed.key === key ? "This mail could not be drawn" : "",
     };
   },
 });

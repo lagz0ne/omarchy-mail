@@ -26,6 +26,7 @@ type System = {
   readonly cache: Folder;
   readonly mainKey: "ctrl" | "cmd";
   readonly exe: "" | ".exe";
+  readonly clients: string;
 };
 
 export type Host = Omit<System, "monitors" | "state" | "cache"> & {
@@ -73,6 +74,7 @@ const systems = tag<Readonly<Record<string, System>>>({
       cache: { env: "XDG_CACHE_HOME", home: ".cache", own: "omarchy-mail" },
       mainKey: "ctrl",
       exe: "",
+      clients: "oauth.json",
     },
     darwin: {
       copy: [["pbcopy"]],
@@ -85,6 +87,7 @@ const systems = tag<Readonly<Record<string, System>>>({
       cache: { env: "", home: "Library/Caches", own: "omarchy-mail" },
       mainKey: "cmd",
       exe: "",
+      clients: "../Resources/oauth.json",
     },
     win32: {
       copy: [["clip"]],
@@ -97,6 +100,7 @@ const systems = tag<Readonly<Record<string, System>>>({
       cache: { env: "LOCALAPPDATA", home: "AppData/Local", own: "omarchy-mail/cache" },
       mainKey: "ctrl",
       exe: ".exe",
+      clients: "oauth.json",
     },
   },
 });

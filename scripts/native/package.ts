@@ -28,7 +28,8 @@ const keys = Object.fromEntries(
 );
 
 if (Object.keys(keys).length > 0) {
-  await Bun.write(join(inside, "oauth.json"), JSON.stringify(keys));
+  const beside = system === "darwin" ? "../Resources/oauth.json" : "oauth.json";
+  await Bun.write(join(inside, beside), JSON.stringify(keys));
 }
 
 console.log(`sign-in clients: ${Object.keys(keys).join(", ") || "none"}`);
@@ -71,9 +72,9 @@ if (system === "darwin") {
 `,
   );
 
-  for (const one of ["omarchy-mail", "omarchy-mail-native"]) {
-    await Bun.$`codesign --force --sign - ${join(inside, one)}`;
-  }
+  await Bun.$`codesign --force --sign - ${join(inside, "omarchy-mail")}`;
+  await Bun.$`codesign --force --sign - ${join(top, "Mail.app")}`;
+  await Bun.$`codesign --verify --deep --strict ${join(top, "Mail.app")}`;
 }
 
 if (system !== "win32") await Bun.$`tar -czf ${`${top}.tar.gz`} -C dist ${name}`;

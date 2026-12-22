@@ -69,7 +69,7 @@ export const wakeServer = operation({
     const server = join(beside, `omarchy-mail${host.exe}`);
     if (!finds(server)) return "absent" as const;
 
-    await detach([server, "serve"], join(beside, "oauth.json"));
+    await detach([server, "serve"], join(beside, host.clients));
     return (await comesUp.run({ input: { url } })) ? ("started" as const) : ("silent" as const);
   },
 });
