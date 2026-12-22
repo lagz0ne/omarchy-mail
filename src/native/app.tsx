@@ -95,7 +95,7 @@ render(
     </Profiler>
   </ScopeProvider>,
   {
-    renderer,
+    renderer: renderer ?? undefined,
     keyboardFocusDim: false,
     onKeyDown: (event) => {
       const { ctrl = false, alt = false } = event.modifiers ?? {};

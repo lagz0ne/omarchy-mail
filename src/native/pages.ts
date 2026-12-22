@@ -1,21 +1,11 @@
 import { capsule, data, operation, resource, tag } from "@tinkered/core";
-import type { BrowserContext, CDPSession, Page as Tabbed } from "playwright";
 import { z } from "zod";
 
 import { mailApi } from "@/mail/contract";
 
-import { origin } from "./origin";
+import { type Drawer, type Link, openDrawer, type Tab } from "./drawer.server";
 import { order, shown } from "./place";
 import { scale } from "./scale";
-
-export type Link = {
-  readonly href: string;
-  readonly text: string;
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
-};
 
 export type Page = {
   readonly width: number;
@@ -49,39 +39,14 @@ export const drawn = data<Readonly<Record<string, Page>>>({ label: "pages.drawn"
 
 export const room = data<number>({ label: "pages.room", initial: 0 });
 
-type Tab = { readonly page: Tabbed; readonly wire: CDPSession };
-
-const launch = operation({
-  label: "pages.launch",
-  depends: { browsers },
-  run: async ({ browsers }) => {
-    const path = browsers.map((name) => Bun.which(name)).find(Boolean);
-    if (!path) throw new Error("No Chromium-family browser to draw this message");
-
-    const { chromium } = await import("playwright");
-    const browser = await chromium.launch({
-      executablePath: path,
-      handleSIGINT: false,
-      handleSIGTERM: false,
-    });
-    const context = await browser.newContext({ javaScriptEnabled: false, viewport: null });
-    await context.route("**/*", (route) => {
-      const url = new URL(route.request().url());
-      const ours = url.origin === origin && /^\/api\/(img|att)(\/|$)/.test(url.pathname);
-      return ours || url.protocol === "data:" ? route.continue() : route.abort();
-    });
-    return context;
-  },
-});
-
 const engine = resource({
   label: "pages.engine",
-  depends: { launch },
-  factory: ({ launch }, { defer }) => {
+  depends: { browsers, openDrawer },
+  factory: ({ browsers, openDrawer }, { defer }) => {
     const free: Tab[] = [];
-    const held: { running: Promise<BrowserContext> | null } = { running: null };
+    const held: { drawer: Promise<Drawer> | null } = { drawer: null };
     defer(async () => {
-      await (await held.running?.catch(() => null))?.browser()?.close();
+      await (await held.drawer?.catch(() => null))?.close();
     });
 
     return {
@@ -90,69 +55,19 @@ const engine = resource({
         const ready = free.pop();
         if (ready) return ready;
 
-        held.running ??= launch.run().then((context) => {
-          context.browser()?.on("disconnected", () => {
-            held.running = null;
+        held.drawer ??= openDrawer(browsers).then((drawer) => {
+          drawer.onGone(() => {
+            held.drawer = null;
             free.length = 0;
           });
-          return context;
+          return drawer;
         });
-        held.running.catch(() => (held.running = null));
-        const page = await (await held.running).newPage();
-        return { page, wire: await page.context().newCDPSession(page) };
+        held.drawer.catch(() => (held.drawer = null));
+        return (await held.drawer).tab();
       },
       give: (tab: Tab) => void free.push(tab),
     };
   },
-});
-
-const resize = operation({
-  label: "pages.resize",
-  input: z.object({
-    tab: z.custom<Tab>(),
-    width: z.number(),
-    height: z.number(),
-    scale: z.number(),
-  }),
-  run: async (_, { input }) => {
-    const { tab, width, height, scale } = input;
-    await tab.wire.send("Emulation.setDeviceMetricsOverride", {
-      width,
-      height,
-      deviceScaleFactor: scale,
-      mobile: false,
-    });
-  },
-});
-
-const measure = operation({
-  label: "pages.measure",
-  input: z.custom<Tab>(),
-  run: (_, { input }) =>
-    input.page.evaluate(() => {
-      const root = document.documentElement;
-      const links = [...document.querySelectorAll<HTMLAnchorElement>("a[href]")];
-      return {
-        images: document.images.length,
-        width: Math.max(root.scrollWidth, innerWidth),
-        height: Math.ceil(
-          Math.max(root.getBoundingClientRect().height, document.body.scrollHeight),
-        ),
-        links: links.flatMap((a) =>
-          [a, ...a.querySelectorAll("img")]
-            .flatMap((one) => [...one.getClientRects()])
-            .filter((r) => r.width > 2 && r.height > 2)
-            .map((r) => ({
-              href: a.href,
-              text: (a.textContent ?? "").trim().slice(0, 200),
-              x: r.x,
-              y: r.y,
-              w: r.width,
-              h: r.height,
-            })),
-        ),
-      };
-    }),
 });
 
 const drawInput = z.object({
@@ -177,14 +92,14 @@ const put = operation({
 const capture = operation({
   label: "pages.capture",
   input: z.object({ key: z.string(), scale: z.number(), width: z.number(), tab: z.custom<Tab>() }),
-  depends: { put, tile, tallest, resize, measure },
-  run: async ({ put, tile, tallest, resize, measure }, { input }) => {
+  depends: { put, tile, tallest },
+  run: async ({ put, tile, tallest }, { input }) => {
     const { key, scale, tab } = input;
-    await resize.run({ input: { tab, scale, width: input.width, height: tile } });
-    const seen = await measure.run({ input: tab });
+    await tab.resize(input.width, tile, scale);
+    const seen = await tab.measure();
     const { width } = seen;
     const height = Math.min(tallest, Math.max(40, seen.height));
-    await resize.run({ input: { tab, scale, width, height } });
+    await tab.resize(width, height, scale);
 
     const page = {
       width,
@@ -195,11 +110,7 @@ const capture = operation({
     const tiles: Page["tiles"][number][] = [];
     for (let y = 0; y < height; y += tile) {
       const h = Math.min(tile, height - y);
-      const { data } = await tab.wire.send("Page.captureScreenshot", {
-        format: "png",
-        optimizeForSpeed: true,
-        clip: { x: 0, y, width, height: h, scale: 1 },
-      });
+      const data = await tab.shoot(y, width, h);
       tiles.push({ y, h, src: `data:image/png;base64,${data}` });
       if (y === 0) put.run({ input: { key, page: { ...page, tiles: [...tiles] } } });
     }
@@ -217,13 +128,11 @@ const paint = operation({
     const { key, srcdoc, width, scale } = input;
     const tab = await engine.take();
     try {
-      await tab.page.setContent(srcdoc, { waitUntil: "commit" });
+      await tab.show(srcdoc);
       const images = await capture.run({ input: { key, scale, width, tab } });
       if (images === 0) return "plain" as const;
 
-      await tab.page
-        .waitForLoadState("load", { timeout: slowest })
-        .catch((error: Error) => void error);
+      await tab.loaded(slowest);
       await capture.run({ input: { key, scale, width, tab } });
       return "pictures" as const;
     } finally {
@@ -239,7 +148,7 @@ const pageKey = operation({
     `${input.id} ${input.width} ${input.scale} ${Bun.hash(input.srcdoc).toString(36)}`,
 });
 
-const drawPage = operation({
+export const drawPage = operation({
   label: "pages.draw",
   input: drawInput,
   depends: { engine, paint, drawn: drawn.atScope.controller },
@@ -259,9 +168,9 @@ const drawPage = operation({
   },
 });
 
-const failed = data<string>({ label: "pages.failed", initial: "" });
+export const failed = data<string>({ label: "pages.failed", initial: "" });
 
-const drawAhead = operation({
+export const drawAhead = operation({
   label: "pages.ahead",
   input: z.object({ id: z.string() }),
   depends: { order, room, scale, brief: mailApi["mail.brief"], pageKey, drawPage },
@@ -279,7 +188,7 @@ const drawAhead = operation({
   },
 });
 
-const drawShown = operation({
+export const drawShown = operation({
   label: "pages.drawShown",
   input: z.object({ id: z.string(), srcdoc: z.string(), width: z.number(), scale: z.number() }),
   depends: {
@@ -319,7 +228,7 @@ export const shownPage = resource({
   },
 });
 
-const ready = operation({
+export const ready = operation({
   label: "pages.ready",
   depends: { engine },
   run: async ({ engine }) => engine.give(await engine.take()),
@@ -327,7 +236,7 @@ const ready = operation({
 
 export const pages = capsule({
   label: "pages",
-  config: { browsers, tile, tallest, keep, slowest },
+  config: { browsers, openDrawer, tile, tallest, keep, slowest },
   exports: { drawn, room },
   hooks: {
     async start({ next, run, load, closing }) {

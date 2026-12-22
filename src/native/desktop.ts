@@ -1,7 +1,7 @@
 import { operation, tag } from "@tinkered/core";
 import { z } from "zod";
 
-const spawn = tag<(cmd: readonly string[], text?: string) => void>({
+export const spawn = tag<(cmd: readonly string[], text?: string) => void>({
   label: "desktop.spawn",
   default: (cmd, text) => {
     Bun.spawn([...cmd], {

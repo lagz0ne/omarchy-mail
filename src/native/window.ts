@@ -6,32 +6,54 @@ import { data, operation, tag } from "@tinkered/core";
 import geistBold from "./fonts/Geist-Bold.ttf" with { type: "file" };
 import geistRegular from "./fonts/Geist-Regular.ttf" with { type: "file" };
 import geistSemiBold from "./fonts/Geist-SemiBold.ttf" with { type: "file" };
-import { seer } from "./rows";
+import { type Seer, seer } from "./rows";
 
 export const screen = data<GpuixRenderer | null>({ label: "window.screen", initial: null });
 
-const fonts = tag<readonly string[]>({
+export const fonts = tag<readonly string[]>({
   label: "window.fonts",
   default: [geistRegular, geistSemiBold, geistBold],
 });
 
-const shape = tag<Parameters<GpuixRenderer["init"]>[0]>({
+type Shape = Parameters<GpuixRenderer["init"]>[0];
+
+const shape = tag<Shape>({
   label: "window.shape",
   default: { title: "Mail", appId: "omarchy-mail-native", width: 1180, height: 780 },
 });
 
-export const openWindow = operation({
-  label: "window.open",
-  depends: { fonts, shape, screen: screen.atScope.controller, seer: seer.atScope.controller },
-  run: ({ fonts, shape, screen, seer }) => {
+type Window = {
+  readonly renderer: GpuixRenderer | null;
+  readonly see: Seer;
+  readonly font: (bytes: Uint8Array) => void;
+};
+
+export const makeWindow = tag<(shape: Shape, onClosed: () => void) => Window>({
+  label: "window.make",
+  default: (shape, onTerminated) => {
     const renderer = createRenderer();
     renderer.init(shape);
     if (!(renderer instanceof GpuixRenderer)) throw new Error("No native window here");
 
-    for (const file of fonts) renderer.registerFont(readFileSync(file));
-    startFrameLoop(renderer, { onTerminated: () => process.kill(process.pid, "SIGTERM") });
+    startFrameLoop(renderer, { onTerminated });
+    return { renderer, see: renderer, font: (bytes) => renderer.registerFont(Buffer.from(bytes)) };
+  },
+});
+
+export const openWindow = operation({
+  label: "window.open",
+  depends: {
+    makeWindow,
+    fonts,
+    shape,
+    screen: screen.atScope.controller,
+    seer: seer.atScope.controller,
+  },
+  run: ({ makeWindow, fonts, shape, screen, seer }) => {
+    const { renderer, see, font } = makeWindow(shape, () => process.kill(process.pid, "SIGTERM"));
+    for (const file of fonts) font(readFileSync(file));
     screen.set(renderer);
-    seer.set(renderer);
+    seer.set(see);
     return renderer;
   },
 });

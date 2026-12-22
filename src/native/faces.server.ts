@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { hexOf } from "./look";
 
-const get = tag<(url: string) => Promise<Response>>({
+export const get = tag<(url: string) => Promise<Response>>({
   label: "faces.get",
   default: (url) => fetch(url),
 });

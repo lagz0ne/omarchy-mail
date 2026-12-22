@@ -250,16 +250,13 @@ net.shape exits{value} faults{} reads{} writes{} calls{} uses{}
 notify.announce exits{value} faults{} reads{} writes{} calls{} uses{}
 oauth.who exits{value} faults{} reads{} writes{} calls{} uses{}
 pages.ahead exits{value} faults{?} reads{native.order.get,native.scale.get,pages.room.get} writes{} calls{?,pages.draw,pages.key} uses{}
-pages.capture exits{value} faults{} reads{} writes{} calls{pages.measure,pages.put,pages.resize} uses{}
+pages.capture exits{value} faults{} reads{} writes{} calls{pages.put} uses{}
 pages.draw exits{value} faults{} reads{pages.drawn.get} writes{} calls{pages.paint} uses{pages.engine}
 pages.drawShown exits{value} faults{} reads{native.shown.get} writes{pages.failed.set} calls{pages.ahead,pages.draw,pages.key} uses{}
 pages.key exits{value} faults{} reads{} writes{} calls{} uses{}
-pages.launch exits{value} faults{} reads{} writes{} calls{} uses{}
-pages.measure exits{value} faults{} reads{} writes{} calls{} uses{}
 pages.paint exits{value} faults{} reads{} writes{} calls{pages.capture} uses{pages.engine}
 pages.put exits{value} faults{} reads{pages.drawn.get} writes{pages.drawn.set} calls{} uses{}
 pages.ready exits{value} faults{} reads{} writes{} calls{} uses{pages.engine}
-pages.resize exits{value} faults{} reads{} writes{} calls{} uses{}
 push.logins exits{value} faults{} reads{} writes{} calls{auth.token,store.accounts} uses{}
 push.news exits{value} faults{} reads{} writes{} calls{sync.queue} uses{}
 recipe.code exits{value} faults{} reads{} writes{} calls{recipe.pieceAfter,recipe.shapeRegex} uses{}
