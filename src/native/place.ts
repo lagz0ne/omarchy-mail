@@ -6,6 +6,7 @@ import { hopeAct, hopeMark, forget, hopes } from "@/mail/hope";
 import { hidePeek } from "@/mail/peek";
 import { arm, armed, draft, startDraft } from "@/ui";
 
+import { composeTo } from "./mailto";
 import { follow, lines, rows } from "./rows";
 
 export const screens = ["mail", "calendar", "settings"] as const;
@@ -131,8 +132,11 @@ export const openMail = operation({
 export const goTo = operation({
   label: "native.goTo",
   input: z.object({ path: z.string() }),
-  depends: { showBox, showScreen, openMail },
-  run: async ({ showBox, showScreen, openMail }, { input }) => {
+  depends: { showBox, showScreen, openMail, composeTo },
+  run: async ({ showBox, showScreen, openMail, composeTo }, { input }) => {
+    const link = /^\/compose\?mailto=(.+)$/.exec(input.path)?.[1];
+    if (link) return composeTo.run({ input: { url: decodeURIComponent(link) } });
+
     const [head = "", ...rest] = input.path
       .replace(/^https?:\/\/[^/]+/, "")
       .split(/[?#]/, 1)

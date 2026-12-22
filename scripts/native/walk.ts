@@ -11,7 +11,7 @@ const port = String(20_000 + (process.pid % 20_000));
 const mailUrl = `http://127.0.0.1:${port}`;
 
 const demo = Bun.spawn(["bun", "demo/serve.ts"], {
-  cwd: new URL("../..", import.meta.url).pathname,
+  cwd: Bun.fileURLToPath(new URL("../..", import.meta.url)),
   env: { ...process.env, DEMO_PORT: port, DEMO_HOME: join(home, "data") },
   stdout: "ignore",
   stderr: "ignore",
@@ -142,7 +142,36 @@ const steps: Record<string, () => Promise<void>> = {
   },
 };
 
+const click = (link: string) =>
+  Bun.spawn(
+    process.env.MAIL_NATIVE_BIN
+      ? [process.env.MAIL_NATIVE_BIN, link]
+      : ["bun", "cmds/native.ts", link],
+    {
+      cwd: Bun.fileURLToPath(new URL("../..", import.meta.url)),
+      env: { ...process.env, MAIL_URL: mailUrl },
+      stdout: "ignore",
+      stderr: "ignore",
+    },
+  ).exited;
+
 const extras: Record<string, () => Promise<void>> = {
+  "an email link starts a draft, and never replaces one being written": async () => {
+    if ((await click("mailto:ada@example.org?subject=Hi%20there&body=One%0ATwo")) !== 0) {
+      throw new Error("the link was not handed over");
+    }
+
+    await until("draft", () => holds("draft", "ada@example.org") && holds("draft", "Hi there"));
+    await until("composer", there("draft-text"));
+
+    await click("mailto:bob@example.org");
+    await until("told", there("toast"));
+    if (!holds("draft", "ada@example.org")) throw new Error("the draft was replaced");
+
+    await id("dismiss").click();
+    await id("discard").click();
+    await until("closed", () => holds("draft", '"phase":"closed"'));
+  },
   "resting on a mail shows a peek, leaving hides it": async () => {
     await app.getByText("Photos from the weekend").hover();
     await until("peek", there("peek"));

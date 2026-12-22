@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+
 import { type App, connectStdio } from "@gpuix/react/automation";
 import { z } from "zod";
 
@@ -95,27 +97,21 @@ export type Driven = Awaited<ReturnType<typeof start>>;
 
 export const start = async (path: string, env: Record<string, string> = {}) => {
   const hub = openHub();
-  const child = Bun.spawn(
-    [
-      stage,
-      "sh",
-      "-c",
-      'echo "stage $WAYLAND_DISPLAY"; path=$0; cd "${MAIL_NATIVE_BIN:+/}." && exec ${MAIL_NATIVE_BIN:-bun cmds/native.ts} "$path"',
-      path,
-    ],
-    {
-      cwd: home,
-      env: {
-        ...process.env,
-        MAIL_URL: "http://127.0.0.1:6399",
-        MAIL_SCALE: "1",
-        ...env,
-        MAIL_INSPECT: hub.address,
-      },
-      stdout: "pipe",
-      stderr: "pipe",
+  const built = process.env.MAIL_NATIVE_BIN;
+  const plain = [...(built ? [built] : [process.execPath, "cmds/native.ts"]), path];
+  const staged = [stage, "sh", "-c", 'echo "stage $WAYLAND_DISPLAY"; exec "$@"', "sh", ...plain];
+  const child = Bun.spawn(process.platform === "linux" ? staged : plain, {
+    cwd: built ? tmpdir() : home,
+    env: {
+      ...process.env,
+      MAIL_URL: "http://127.0.0.1:6399",
+      MAIL_SCALE: "1",
+      ...env,
+      MAIL_INSPECT: hub.address,
     },
-  );
+    stdout: "pipe",
+    stderr: "pipe",
+  });
   const seat = { display: "" };
   const read = async (from: ReadableStream<Uint8Array>) => {
     const decoder = new TextDecoder();
@@ -135,7 +131,7 @@ export const start = async (path: string, env: Record<string, string> = {}) => {
     await child.exited;
     await hub.stop();
   };
-  const late = Bun.sleep(12_000).then(() => {
+  const late = Bun.sleep(Number(process.env.MAIL_DRIVE_MS ?? 12_000)).then(() => {
     throw new Error(`The app never dialed in:\n${hub.lines.slice(-12).join("\n")}`);
   });
   await Promise.race([hub.met, late]).catch(async (error: unknown) => {

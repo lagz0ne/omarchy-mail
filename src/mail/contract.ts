@@ -443,6 +443,10 @@ export const mailApi = rpc({
     input: z.object({}),
     output: z.object({ accounts: z.number() }),
   },
+  "app.show": {
+    input: z.object({ to: z.string().startsWith("/").max(100_000) }),
+    output: z.object({ shown: z.string(), window: z.enum(["focused", "opened"]) }),
+  },
   "app.background": {
     input: z.object({ on: z.boolean() }),
     output: z.object({ on: z.boolean() }),

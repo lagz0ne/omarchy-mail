@@ -5,6 +5,7 @@ import { memory } from "@tinkered/core/testing";
 import { mail } from "@/mail";
 import { spawn } from "@/native/desktop";
 import { get } from "@/native/faces.server";
+import { finds, platform } from "@/native/host";
 import { press } from "@/native/keys";
 import { pages } from "@/native/pages";
 import { goTo, order, place, places } from "@/native/place";
@@ -36,6 +37,8 @@ export async function open(images = 0, more: Bindings = []) {
   const app = await createScope({
     tags: [
       ...more,
+      platform("linux"),
+      finds(() => true),
       spawn((cmd) => void ran.push([...cmd])),
       get(async (url) =>
         url.includes("none")

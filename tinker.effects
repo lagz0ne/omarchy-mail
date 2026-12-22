@@ -6,6 +6,7 @@ app.ensureServer value writes{}
 app.focus value writes{}
 app.hasNative value writes{}
 app.open value writes{}
+app.show.do value writes{mail.goto}
 app.waitUp value writes{}
 app.window value writes{}
 auth.begin value writes{auth.pending}
@@ -18,6 +19,9 @@ auth.forget value writes{auth.access}
 auth.refreshBy value writes{}
 auth.token value writes{auth.access}
 auth.token value writes{}
+backend.comesUp value writes{}
+backend.handOver value writes{mail.goto}
+backend.wake value writes{}
 calendar.answerBy value writes{}
 calendar.by value writes{}
 calendar.events.load value writes{}
@@ -43,6 +47,7 @@ compose.send value writes{}
 compose.words value writes{}
 desktop.copy value writes{}
 desktop.open value writes{}
+desktop.warn value writes{}
 draft.block value writes{}
 draft.html value writes{}
 draft.inline value writes{}
@@ -109,6 +114,8 @@ google.raw value writes{}
 google.raws value writes{}
 google.refresh value writes{}
 google.send value writes{}
+host.chromiums value writes{}
+host.folder value writes{}
 image.trust.do trusted writes{}
 image.trust.do untrusted writes{}
 imap.act value writes{}
@@ -241,6 +248,12 @@ mail.sync.do value writes{mail.syncing}
 mail.sync.do value writes{}
 mail.thread value writes{}
 mail.threadPage value writes{}
+mailto.account value writes{}
+mailto.gather value writes{}
+mailto.header value writes{}
+mailto.parts value writes{}
+mailto.plain value writes{}
+mailto.read value writes{}
 mcp.accounts value writes{}
 mcp.act value writes{}
 mcp.answer value writes{mail.goto}
@@ -308,6 +321,9 @@ native.back value writes{native.place,native.shown,ui.armed}
 native.back value writes{ui.wide}
 native.boundsOf value writes{}
 native.chord value writes{native.lines,native.order,native.place,native.shown,ui.armed}
+native.composeTo value writes{draft.caret,ui.draft}
+native.composeTo value writes{mail.hopes}
+native.composeTo value writes{ui.draft}
 native.copyRecipes value writes{}
 native.dragGroup value writes{native.groupPull,native.lines,ui.groupOrder,ui.grouping}
 native.dragGroup value writes{}
@@ -326,8 +342,10 @@ native.enterRow value writes{}
 native.flipPicking value writes{mail.recipe.picking}
 native.flipTrust value writes{native.place,native.shown}
 native.follow value writes{}
+native.goTo value writes{draft.caret,ui.draft}
 native.goTo value writes{native.place,native.shown,ui.armed}
 native.goTo value writes{native.place,native.shown}
+native.goTo value writes{ui.draft}
 native.grabGroup value writes{native.groupPull,ui.groupDrag}
 native.importRecipes value writes{native.pasted}
 native.importRecipes value writes{}

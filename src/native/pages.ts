@@ -4,6 +4,7 @@ import { z } from "zod";
 import { mailApi } from "@/mail/contract";
 
 import { type Code, type Drawer, type Link, openDrawer, type Tab } from "./drawer.server";
+import { host } from "./host";
 import { order, shown } from "./place";
 import { scale } from "./scale";
 
@@ -15,18 +16,6 @@ export type Page = {
   readonly links: readonly Link[];
   readonly codes: readonly Code[];
 };
-
-const browsers = tag<readonly string[]>({
-  label: "pages.browsers",
-  default: [
-    "chromium",
-    "google-chrome-stable",
-    "microsoft-edge-stable",
-    "brave",
-    "google-chrome",
-    "chromium-browser",
-  ],
-});
 
 const tile = tag<number>({ label: "pages.tile", default: 800 });
 
@@ -42,8 +31,8 @@ export const room = data<number>({ label: "pages.room", initial: 0 });
 
 const engine = resource({
   label: "pages.engine",
-  depends: { browsers, openDrawer },
-  factory: ({ browsers, openDrawer }, { defer }) => {
+  depends: { host, openDrawer },
+  factory: ({ host, openDrawer }, { defer }) => {
     const free: Tab[] = [];
     const held: { drawer: Promise<Drawer> | null } = { drawer: null };
     defer(async () => {
@@ -56,7 +45,7 @@ const engine = resource({
         const ready = free.pop();
         if (ready) return ready;
 
-        held.drawer ??= openDrawer(browsers).then((drawer) => {
+        held.drawer ??= openDrawer(host.browsers).then((drawer) => {
           drawer.onGone(() => {
             held.drawer = null;
             free.length = 0;
@@ -238,7 +227,7 @@ export const ready = operation({
 
 export const pages = capsule({
   label: "pages",
-  config: { browsers, openDrawer, tile, tallest, keep, slowest },
+  config: { openDrawer, tile, tallest, keep, slowest },
   exports: { drawn, room },
   hooks: {
     async start({ next, run, load, closing }) {

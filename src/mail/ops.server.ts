@@ -1,9 +1,11 @@
 import { operation, tag } from "@tinkered/core";
 import { z } from "zod";
 
+import { focusWindow, openWindow } from "@/app/launcher.server";
+
 import { accessToken, forgetTokens } from "./auth.server";
 import { answerBy, loadCalendarStates, loadEvents } from "./calendar.server";
-import { mailAction, mailApi, mailBoard, provider } from "./contract";
+import { goto, mailAction, mailApi, mailBoard, provider } from "./contract";
 import { inviteOf } from "./invite.server";
 import { loadBox } from "./meaning.server";
 import {
@@ -685,7 +687,22 @@ export const answerInvite = operation({
   },
 });
 
+const showApp = operation({
+  label: "app.show.do",
+  input: mailApi["app.show"].input,
+  depends: { goto: goto.controller, focusWindow, openWindow },
+  run: async ({ goto, focusWindow, openWindow }, { input, clock }) => {
+    goto.set({ to: input.to, at: clock.currentTimeMillis() });
+    const focused = await focusWindow.run();
+    if (focused === "focused") return { shown: input.to, window: focused };
+
+    openWindow.run();
+    return { shown: input.to, window: "opened" as const };
+  },
+});
+
 export const mailOps = {
+  "app.show": showApp,
   "mail.open": openMessage,
   "mail.brief": briefMessage,
   "mail.mark": markMessage,

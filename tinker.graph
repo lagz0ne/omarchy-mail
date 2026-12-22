@@ -5,6 +5,7 @@ app.ensureServer exits{value} faults{} reads{} writes{} calls{app.waitUp} uses{}
 app.focus exits{value} faults{} reads{} writes{} calls{app.hasNative} uses{}
 app.hasNative exits{value} faults{} reads{} writes{} calls{} uses{}
 app.open exits{value} faults{} reads{} writes{} calls{app.ensureServer,app.focus,app.window} uses{}
+app.show.do exits{value} faults{} reads{} writes{mail.goto.set} calls{app.focus,app.window} uses{}
 app.waitUp exits{value} faults{} reads{} writes{} calls{} uses{}
 app.window exits{value} faults{} reads{} writes{} calls{app.hasNative} uses{}
 auth.begin exits{value} faults{} reads{} writes{auth.pending.set} calls{auth.challenge,gmail.authUrl,google.authUrl,microsoft.authUrl} uses{}
@@ -14,6 +15,9 @@ auth.finish exits{signed,unknown} faults{} reads{?,auth.pending.of} writes{?,aut
 auth.forget exits{value} faults{} reads{?} writes{?,auth.access.delete} calls{} uses{}
 auth.refreshBy exits{value} faults{} reads{} writes{} calls{gmail.refresh,google.refresh,microsoft.refresh} uses{}
 auth.token exits{value} faults{} reads{?,auth.access.of} writes{?,auth.access.set} calls{auth.refreshBy} uses{}
+backend.comesUp exits{value} faults{} reads{} writes{} calls{} uses{}
+backend.handOver exits{value} faults{?} reads{} writes{} calls{?} uses{}
+backend.wake exits{value} faults{} reads{} writes{} calls{backend.comesUp} uses{native.host}
 calendar.answerBy exits{value} faults{} reads{} writes{} calls{calendar.google.answer,calendar.graph.answer} uses{}
 calendar.by exits{value} faults{} reads{} writes{} calls{calendar.google,calendar.graph} uses{}
 calendar.events.load exits{value} faults{} reads{} writes{} calls{} uses{}
@@ -34,8 +38,9 @@ code.copy.do exits{copied,unavailable} faults{} reads{} writes{} calls{} uses{}
 compose.addresses exits{value} faults{} reads{} writes{} calls{} uses{}
 compose.send exits{value} faults{?} reads{} writes{} calls{?,compose.addresses,compose.words,ui.beginSend,ui.endSend} uses{}
 compose.words exits{value} faults{} reads{} writes{} calls{} uses{}
-desktop.copy exits{value} faults{} reads{} writes{} calls{} uses{}
-desktop.open exits{value} faults{} reads{} writes{} calls{} uses{}
+desktop.copy exits{value} faults{} reads{} writes{} calls{} uses{native.host}
+desktop.open exits{value} faults{} reads{} writes{} calls{} uses{native.host}
+desktop.warn exits{value} faults{} reads{} writes{} calls{} uses{native.host}
 draft.block exits{value} faults{} reads{} writes{} calls{draft.inline} uses{}
 draft.html exits{value} faults{} reads{} writes{} calls{draft.block} uses{}
 draft.inline exits{value} faults{} reads{} writes{} calls{} uses{}
@@ -91,6 +96,8 @@ google.raw exits{value} faults{} reads{} writes{} calls{net.json} uses{}
 google.raws exits{value} faults{} reads{} writes{} calls{google.raw} uses{}
 google.refresh exits{value} faults{} reads{} writes{} calls{google.client,net.json} uses{}
 google.send exits{value} faults{} reads{} writes{} calls{net.json} uses{}
+host.chromiums exits{value} faults{} reads{} writes{} calls{} uses{}
+host.folder exits{value} faults{} reads{} writes{} calls{} uses{}
 image.trust.do exits{trusted,untrusted} faults{?} reads{} writes{} calls{?,store.trust} uses{}
 imap.act exits{value} faults{} reads{} writes{} calls{imap.login,imap.places} uses{}
 imap.counts exits{value} faults{} reads{} writes{} calls{imap.login,net.shape} uses{}
@@ -180,6 +187,12 @@ mail.splitId exits{value} faults{} reads{} writes{} calls{} uses{}
 mail.sync.do exits{value} faults{} reads{} writes{} calls{sync.all} uses{}
 mail.thread exits{value} faults{} reads{} writes{} calls{mail.threadPage,store.raw.read,store.thread} uses{}
 mail.threadPage exits{value} faults{} reads{} writes{} calls{render.brief,render.message,store.trusted.is} uses{}
+mailto.account exits{value} faults{} reads{?} writes{} calls{} uses{native.accounts}
+mailto.gather exits{value} faults{} reads{} writes{} calls{} uses{}
+mailto.header exits{value} faults{} reads{} writes{} calls{mailto.gather} uses{}
+mailto.parts exits{value} faults{} reads{} writes{} calls{mailto.plain} uses{}
+mailto.plain exits{value} faults{} reads{} writes{} calls{} uses{}
+mailto.read exits{value} faults{} reads{} writes{} calls{mailto.gather,mailto.header,mailto.parts} uses{}
 mcp.accounts exits{value} faults{} reads{} writes{} calls{store.accounts} uses{}
 mcp.act exits{value} faults{} reads{} writes{} calls{mail.actMany} uses{}
 mcp.answer exits{value} faults{} reads{} writes{} calls{mcp.initialize,mcp.tools.answer,mcp.tools.list} uses{}
@@ -226,6 +239,7 @@ native.armBriefly exits{value} faults{} reads{ui.armed.get} writes{} calls{ui.ar
 native.back exits{value} faults{} reads{mail.linkMenu.get,native.place.get,ui.wide.get} writes{} calls{mail.linkMenu.hide,native.showBox,ui.toggleWide} uses{}
 native.boundsOf exits{value} faults{} reads{native.seer.get} writes{} calls{} uses{}
 native.chord exits{value} faults{} reads{} writes{} calls{native.showNth,ui.openPalette,ui.toggleRail} uses{}
+native.composeTo exits{value} faults{} reads{ui.draft.get} writes{} calls{draft.write,mail.hope.tell,mailto.account,mailto.read,ui.closeDraft,ui.startDraft} uses{}
 native.copyRecipes exits{value} faults{} reads{?} writes{} calls{desktop.copy} uses{}
 native.dragGroup exits{value} faults{} reads{native.groupPull.get,ui.groupOrder.get} writes{native.groupPull.set} calls{ui.moveGroup} uses{}
 native.drawPeek exits{value} faults{} reads{mail.peek.get,native.scale.get,pages.room.get} writes{} calls{pages.draw,pages.key} uses{}
@@ -238,7 +252,7 @@ native.enterRow exits{value} faults{} reads{mail.peek.get} writes{} calls{mail.p
 native.flipPicking exits{value} faults{} reads{mail.recipe.picking.get,native.shown.get} writes{} calls{mail.recipe.pick.start,mail.recipe.pick.stop} uses{}
 native.flipTrust exits{value} faults{?} reads{native.place.get,native.shown.get} writes{} calls{?,native.openMail} uses{}
 native.follow exits{value} faults{} reads{native.lines.get} writes{} calls{native.boundsOf,native.scrollTo} uses{native.seats}
-native.goTo exits{value} faults{} reads{} writes{} calls{native.openMail,native.showBox,native.showScreen} uses{}
+native.goTo exits{value} faults{} reads{} writes{} calls{native.composeTo,native.openMail,native.showBox,native.showScreen} uses{}
 native.grabGroup exits{value} faults{} reads{} writes{native.groupPull.set} calls{ui.holdGroup} uses{}
 native.importRecipes exits{value} faults{?} reads{native.pasted.get} writes{native.pasted.set} calls{?} uses{}
 native.landOn exits{value} faults{} reads{} writes{} calls{} uses{}
@@ -254,7 +268,7 @@ native.press exits{value} faults{} reads{ui.paletteOpen.get} writes{} calls{mail
 native.pressG exits{value} faults{} reads{native.lastG.get} writes{native.lastG.set} calls{native.step} uses{}
 native.pressMail exits{value} faults{} reads{} writes{} calls{native.act,native.answer,native.stepThread} uses{}
 native.pressPlain exits{value} faults{?} reads{} writes{} calls{?,native.pressMail,native.step} uses{}
-native.readScale exits{value} faults{} reads{native.scale.get} writes{native.scale.set} calls{} uses{}
+native.readScale exits{value} faults{} reads{native.scale.get} writes{native.scale.set} calls{} uses{native.host}
 native.receive exits{value} faults{} reads{native.place.get} writes{native.shown.set} calls{} uses{}
 native.saveRecipe exits{value} faults{} reads{?} writes{} calls{mail.recipe.saveDraft} uses{native.recipeFields}
 native.scrollTo exits{value} faults{} reads{native.seer.get} writes{} calls{native.landOn,native.sideOf} uses{}
@@ -484,7 +498,7 @@ theme.sheet.load exits{value} faults{} reads{} writes{} calls{theme.fileOf,theme
 theme.swatch exits{value} faults{} reads{} writes{} calls{theme.colors,theme.shape,theme.sheet} uses{}
 theme.toml exits{value} faults{} reads{} writes{} calls{} uses{}
 typefaces.addresses exits{value} faults{} reads{} writes{} calls{} uses{}
-typefaces.file exits{value} faults{} reads{} writes{} calls{} uses{}
+typefaces.file exits{value} faults{} reads{} writes{} calls{} uses{native.host}
 typefaces.load exits{value} faults{} reads{native.families.get,typefaces.register.get,typefaces.states.get} writes{native.families.set,typefaces.states.set} calls{typefaces.addresses,typefaces.file,typefaces.ownName} uses{typefaces.asked}
 typefaces.ownName exits{value} faults{} reads{} writes{} calls{} uses{}
 ui.arm exits{value} faults{} reads{} writes{ui.armed.set} calls{} uses{}

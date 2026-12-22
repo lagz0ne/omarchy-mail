@@ -41,18 +41,21 @@ export const makeWindow = tag<(shape: Shape, onClosed: () => void) => Window>({
   },
 });
 
+export const life = tag<AbortController>({ label: "window.life" });
+
 export const openWindow = operation({
   label: "window.open",
   depends: {
     makeWindow,
+    life: life.optional,
     fonts,
     shape,
     screen: screen.atScope.controller,
     seer: seer.atScope.controller,
     register: register.atScope.controller,
   },
-  run: ({ makeWindow, fonts, shape, screen, seer, register }) => {
-    const { renderer, see, font } = makeWindow(shape, () => process.kill(process.pid, "SIGTERM"));
+  run: ({ makeWindow, life, fonts, shape, screen, seer, register }) => {
+    const { renderer, see, font } = makeWindow(shape, () => life.present && life.value.abort());
     for (const file of fonts) font(readFileSync(file));
 
     screen.set(renderer);

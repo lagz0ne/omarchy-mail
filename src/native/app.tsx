@@ -10,15 +10,17 @@ import { warm } from "@/mail/warm";
 import { theme } from "@/theme";
 import { ui } from "@/ui";
 
+import { wakeServer } from "./backend.server";
 import { CalendarPage } from "./calendar";
 import { NewMail } from "./compose";
 import { RecipeEditor } from "./finds";
+import { host } from "./host";
 import { commits, inspector } from "./inspector.server";
 import { press } from "./keys";
 import { Box, Notice } from "./list";
 import { looks } from "./look";
 import { memory } from "./memory";
-import { origin } from "./origin";
+import { origin, shared } from "./origin";
 import { pages } from "./pages";
 import { Palette } from "./palette";
 import { dragPane, dropPane, grabPane, held } from "./panes";
@@ -29,14 +31,21 @@ import { LinkMenu, Reader } from "./reader";
 import { readScale } from "./scale";
 import { SettingsPage } from "./settings";
 import { chosenTypeface } from "./typefaces.server";
-import { openWindow } from "./window";
+import { life, openWindow } from "./window";
 
 const stop = new AbortController();
 
-const disk = createScope().resolve(memory);
+const early = createScope();
+
+const disk = early.resolve(memory);
+
+const { mainKey } = early.resolve(host);
+
+if (!process.env.MAIL_URL) await early.run(wakeServer, { input: { origin, shared } });
 
 const app = createScope({
   signal: stop.signal,
+  tags: [life(stop)],
   capsules: [
     ws.client({ url: `${origin.replace(/^http/, "ws")}/rpc` }),
     mail.board({ read: ws.client, refetchInterval: { messages: 60_000 } }),
@@ -52,6 +61,10 @@ const app = createScope({
 });
 
 const live = await app.ready;
+
+stop.signal.addEventListener("abort", () => {
+  void live.closed.finally(() => process.exit(0));
+});
 
 await live.settle(readScale, { input: { fixed: Number(process.env.MAIL_SCALE ?? 0) } });
 
@@ -135,7 +148,7 @@ render(
     renderer: renderer ?? undefined,
     keyboardFocusDim: false,
     onKeyDown: (event) => {
-      const { ctrl = false, alt = false } = event.modifiers ?? {};
+      const { [mainKey]: ctrl = false, alt = false } = event.modifiers ?? {};
       void live.settle(press, {
         input: { key: event.key ?? "", char: event.keyChar ?? "", ctrl, alt },
       });
@@ -147,9 +160,4 @@ const path = process.argv[2];
 
 if (path?.startsWith("/")) void live.settle(goTo, { input: { path } });
 
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.on(signal, () => {
-    stop.abort();
-    void live.closed.finally(() => process.exit(0));
-  });
-}
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => stop.abort());

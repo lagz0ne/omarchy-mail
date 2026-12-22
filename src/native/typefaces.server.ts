@@ -1,8 +1,11 @@
+import { join } from "node:path";
+
 import { data, operation, resource, tag } from "@tinkered/core";
 import { z } from "zod";
 
 import { themeBoard } from "@/theme/contract";
 
+import { host } from "./host";
 import { families } from "./look";
 
 export const reach = tag<(url: string) => Promise<Response>>({
@@ -20,10 +23,7 @@ const subsets = tag<string>({
   default: "latin,latin-ext,vietnamese,cyrillic,greek",
 });
 
-export const cache = tag<string>({
-  label: "typefaces.cache",
-  default: `${process.env.XDG_CACHE_HOME ?? `${process.env.HOME}/.cache`}/omarchy-mail/typefaces`,
-});
+export const cache = tag<string | null>({ label: "typefaces.cache", default: null });
 
 const bundled = tag<readonly string[]>({
   label: "typefaces.bundled",
@@ -43,9 +43,10 @@ const states = data<Readonly<Record<string, State>>>({ label: "typefaces.states"
 const file = operation({
   label: "typefaces.file",
   input: z.object({ url: z.string() }),
-  depends: { reach, cache },
-  run: async ({ reach, cache }, { input: { url } }) => {
-    const kept = Bun.file(`${cache}/${Bun.hash(url).toString(36)}.ttf`);
+  depends: { reach, cache, host },
+  run: async ({ reach, cache, host }, { input: { url } }) => {
+    const folder = cache ?? join(host.cache, "typefaces");
+    const kept = Bun.file(join(folder, `${Bun.hash(url).toString(36)}.ttf`));
     if (await kept.exists()) return kept.bytes();
 
     const res = await reach(url);

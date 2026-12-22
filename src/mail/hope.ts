@@ -60,7 +60,7 @@ export const forget = operation({
   },
 });
 
-const tell = operation({
+export const tell = operation({
   label: "mail.hope.tell",
   input: z.object({ text: z.string() }),
   depends: { kept: hopes.atScope.controller },
