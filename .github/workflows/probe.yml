@@ -47,7 +47,12 @@ jobs:
           wpr -stop "$env:RUNNER_TEMP\app.etl" | Out-Null
           Get-Item "$env:RUNNER_TEMP\app.etl" | ForEach-Object { "trace: $($_.Length)" }
           if ($xperf) {
-            & $xperf.FullName -i "$env:RUNNER_TEMP\app.etl" -o "$env:RUNNER_TEMP\modules.txt" -a profile -detail
-            "lines: $((Get-Content "$env:RUNNER_TEMP\modules.txt").Count)"
-            Get-Content "$env:RUNNER_TEMP\modules.txt" | Select-Object -Skip 1 | Where-Object { $_ -match "," } | Sort-Object { [int64](($_ -split ",")[1]) } -Descending | Select-Object -First 45 | ForEach-Object { "heavy $_" }
+            & $xperf.FullName -i "$env:RUNNER_TEMP\app.etl" -o "$env:RUNNER_TEMP\samples.txt" -a dumper -provider "{ce1dbfb4-137e-4da6-87b0-3f59aa102cbc}"
+            Get-Content "$env:RUNNER_TEMP\samples.txt" -TotalCount 400 | Select-String "SampledProfile" | Select-Object -First 4 | ForEach-Object { "sample $_" }
+            cmd /c "bun scripts\native\threads.ts < $env:RUNNER_TEMP\samples.txt"
           }
+      - name: The same app in a small window
+        shell: bash
+        run: |
+          sed -i 's/width: 1180, height: 780/width: 700, height: 440/' src/native/window.ts
+          bun scripts/native/slow.ts "small window"
