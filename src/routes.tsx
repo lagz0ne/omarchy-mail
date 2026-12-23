@@ -1,15 +1,15 @@
 import { createRootRouteWithContext, createRoute, Outlet, redirect } from "@tanstack/react-router";
 import type { Scope } from "@tinkered/core";
-import { useData } from "@tinkered/react";
-import { z } from "zod";
+import { useData, useResource } from "@tinkered/react";
+import { z } from "zod/mini";
 
 import { mail } from "@/mail";
-import { parts, Settings, tabs } from "@/mail/accounts";
-import { CalendarPage } from "@/mail/calendar";
 import { Box, Idle, Rail } from "@/mail/inbox";
+import { calendarModule, settingsModule } from "@/mail/pages";
 import { Palette } from "@/mail/palette";
 import { NewMail, OpenFailed, Reader } from "@/mail/reader";
 import { LinkMenu, RecipeEditor } from "@/mail/route";
+import { parts, tabs } from "@/mail/tabs";
 import { ThemeStyle } from "@/theme/theme-style";
 import { ui } from "@/ui";
 import { PaneSizes } from "@/ui/panes";
@@ -57,7 +57,7 @@ const idle = createRoute({ getParentRoute: () => box, path: "/", component: Idle
 const message = createRoute({
   getParentRoute: () => box,
   path: "$id",
-  validateSearch: z.object({ images: z.boolean().optional() }),
+  validateSearch: z.object({ images: z.optional(z.boolean()) }),
   loaderDeps: ({ search }) => ({ images: search.images === true }),
   loader: ({ context, params, deps, abortController }) =>
     context.scope.run(mail.api["mail.open"], {
@@ -77,7 +77,11 @@ const message = createRoute({
 const calendar = createRoute({
   getParentRoute: () => root,
   path: "/calendar",
-  component: CalendarPage,
+  loader: ({ context }) => context.scope.resolve(calendarModule),
+  component: () => {
+    const { CalendarPage } = useResource(calendarModule);
+    return <CalendarPage />;
+  },
 });
 
 const accounts = createRoute({
@@ -110,21 +114,25 @@ const settings = createRoute({
       throw redirect({ to: "/settings/$tab/$part", params: { tab: "appearance", part: "theme" } });
     }
   },
+  loader: ({ context }) => context.scope.resolve(settingsModule),
   component: () => {
+    const { Settings } = useResource(settingsModule);
     const { tab } = settings.useParams();
-    return <Settings tab={z.enum(tabs).catch("accounts").parse(tab)} part="theme" />;
+    return <Settings tab={z.catch(z.enum(tabs), "accounts").parse(tab)} part="theme" />;
   },
 });
 
 const settingsPart = createRoute({
   getParentRoute: () => root,
   path: "/settings/$tab/$part",
+  loader: ({ context }) => context.scope.resolve(settingsModule),
   component: () => {
+    const { Settings } = useResource(settingsModule);
     const { tab, part } = settingsPart.useParams();
     return (
       <Settings
-        tab={z.enum(tabs).catch("accounts").parse(tab)}
-        part={z.enum(parts).catch("theme").parse(part)}
+        tab={z.catch(z.enum(tabs), "accounts").parse(tab)}
+        part={z.catch(z.enum(parts), "theme").parse(part)}
       />
     );
   },

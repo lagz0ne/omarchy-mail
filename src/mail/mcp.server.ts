@@ -1,5 +1,5 @@
 import { operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { routes } from "~/components/requests/index.server";
 
@@ -53,33 +53,45 @@ const guide = tag<string>({
   ].join("\n"),
 });
 
-const limit = z.number().int().min(1).max(200).default(50).describe("How many, newest first");
+const limit = z
+  ._default(z.int().check(z.minimum(1), z.maximum(200)), 50)
+  .check(z.describe("How many, newest first"));
 
 const when = z
   .string()
-  .describe("'7d' / '24h' / '30m' ago, a local date '2026-11-23', or an ISO time");
+  .check(z.describe("'7d' / '24h' / '30m' ago, a local date '2026-11-23', or an ISO time"));
 
 const range = {
-  since: when
-    .optional()
-    .describe(
-      "From this time on: '7d' / '24h' / '30m' ago, a local date '2026-11-23', or an ISO time",
+  since: z
+    .optional(when)
+    .check(
+      z.describe(
+        "From this time on: '7d' / '24h' / '30m' ago, a local date '2026-11-23', or an ISO time",
+      ),
     ),
-  until: when
-    .optional()
-    .describe(
-      "Before this time, in the same forms as since; pass 'next' from an answer for older mail",
+  until: z
+    .optional(when)
+    .check(
+      z.describe(
+        "Before this time, in the same forms as since; pass 'next' from an answer for older mail",
+      ),
     ),
-  from: z.string().optional().describe("Part of the sender's name or address"),
+  from: z.optional(z.string()).check(z.describe("Part of the sender's name or address")),
 };
 
-const mailId = z.string().min(1).describe("Mail id from list_mail or search_mail");
+const mailId = z
+  .string()
+  .check(z.minLength(1), z.describe("Mail id from list_mail or search_mail"));
 
 const mailIds = z
-  .array(z.string().min(1))
-  .min(1)
-  .max(500)
-  .describe("Mail ids from list_mail or search_mail; pass every mail at once, not one call each");
+  .array(z.string().check(z.minLength(1)))
+  .check(
+    z.minLength(1),
+    z.maxLength(500),
+    z.describe(
+      "Mail ids from list_mail or search_mail; pass every mail at once, not one call each",
+    ),
+  );
 
 const tools = {
   calendar: {
@@ -88,11 +100,12 @@ const tools = {
       "Events from the accounts' calendars (Google, Outlook), soonest first: local start and end, title, place, call link, calendar, account, and my answer (yes/no/maybe/waiting; empty when I organise it). Kept for the past week and the next 60 days. Accounts whose calendar is not connected are listed under 'notConnected'.",
     input: z.object({
       from: z
-        .string()
-        .optional()
-        .describe("A local date '2026-12-11' or an ISO time; leave out for now"),
-      days: z.number().int().min(1).max(60).default(7).describe("How many days from 'from'"),
-      account: z.string().optional().describe("Account id; leave out for every account"),
+        .optional(z.string())
+        .check(z.describe("A local date '2026-12-11' or an ISO time; leave out for now")),
+      days: z
+        ._default(z.int().check(z.minimum(1), z.maximum(60)), 7)
+        .check(z.describe("How many days from 'from'")),
+      account: z.optional(z.string()).check(z.describe("Account id; leave out for every account")),
     }),
     read: true,
   },
@@ -106,7 +119,7 @@ const tools = {
     title: "Mail folders",
     description: "Folders (Gmail labels, Outlook folders) with the box id to list each one.",
     input: z.object({
-      account: z.string().optional().describe("Account id; leave out for every account"),
+      account: z.optional(z.string()).check(z.describe("Account id; leave out for every account")),
     }),
     read: true,
   },
@@ -116,13 +129,14 @@ const tools = {
       "Counts for a period in one small answer: total, unread, per account, and the top senders with how many each sent and their latest subject. Start here to summarise a day or a week.",
     input: z.object({
       box: z
-        .string()
-        .default("all")
-        .describe("'all' (every inbox), an account id, or a folder box id"),
+        ._default(z.string(), "all")
+        .check(z.describe("'all' (every inbox), an account id, or a folder box id")),
       ...range,
-      unread: z.boolean().optional().describe("true: only unread mail"),
-      query: z.string().optional().describe("Only mail matching these words"),
-      senders: z.number().int().min(1).max(200).default(40).describe("How many top senders"),
+      unread: z.optional(z.boolean()).check(z.describe("true: only unread mail")),
+      query: z.optional(z.string()).check(z.describe("Only mail matching these words")),
+      senders: z
+        ._default(z.int().check(z.minimum(1), z.maximum(200)), 40)
+        .check(z.describe("How many top senders")),
     }),
     read: true,
   },
@@ -132,14 +146,13 @@ const tools = {
       "Mail in a box, newest first, one short line each: id, local time, sender, subject, a short snippet, and unread/starred/attachments when set. Filter by since/until, sender, unread or words; an answer with 'next' has older mail (pass it as until). A folder other than the inbox is refreshed in the background when listed.",
     input: z.object({
       box: z
-        .string()
-        .default("all")
-        .describe("'all' (every inbox), an account id, or a folder box id"),
+        ._default(z.string(), "all")
+        .check(z.describe("'all' (every inbox), an account id, or a folder box id")),
       ...range,
-      unread: z.boolean().optional().describe("true: only unread mail"),
-      query: z.string().optional().describe("Only mail matching these words"),
+      unread: z.optional(z.boolean()).check(z.describe("true: only unread mail")),
+      query: z.optional(z.string()).check(z.describe("Only mail matching these words")),
       limit,
-      snippets: z.boolean().default(true).describe("false: leave snippets out"),
+      snippets: z._default(z.boolean(), true).check(z.describe("false: leave snippets out")),
     }),
     read: true,
   },
@@ -148,10 +161,10 @@ const tools = {
     description:
       "Full-text search over every account and folder (sender, subject, text), plus each mail server's own search for older mail not kept locally. Accents are ignored locally; Gmail search operators (from:, has:attachment, before:) also work on Gmail accounts. When the answer has searchingServers: true, the servers are still being searched: call again in a few seconds for their results. Takes the same since/until/from filters and 'next' paging as list_mail.",
     input: z.object({
-      query: z.string().min(1).describe("Words to find"),
+      query: z.string().check(z.minLength(1), z.describe("Words to find")),
       ...range,
       limit,
-      snippets: z.boolean().default(true).describe("false: leave snippets out"),
+      snippets: z._default(z.boolean(), true).check(z.describe("false: leave snippets out")),
     }),
     read: true,
   },
@@ -160,9 +173,13 @@ const tools = {
     description:
       "Finds mail by meaning, not exact words: the closest passages to a question or description, best first, across accounts and languages (English, Vietnamese, …). Each hit carries the matching passage, so many questions can be answered from it; read_mail gives the whole mail. Each mail stands for its conversation (one hit per thread). 'weak: true' marks a hit that is only loosely related. Only mail whose text is kept locally is indexed; 'indexed' says how much that is.",
     input: z.object({
-      query: z.string().min(1).describe("A question or description in plain words"),
-      limit: z.number().int().min(1).max(30).default(10).describe("How many mails"),
-      account: z.string().optional().describe("Only this account id"),
+      query: z
+        .string()
+        .check(z.minLength(1), z.describe("A question or description in plain words")),
+      limit: z
+        ._default(z.int().check(z.minimum(1), z.maximum(30)), 10)
+        .check(z.describe("How many mails")),
+      account: z.optional(z.string()).check(z.describe("Only this account id")),
     }),
     read: true,
   },
@@ -171,15 +188,15 @@ const tools = {
     description:
       "Up to 20 mail in full, in one call: headers, plain text, attachments (with a local download URL) and the rest of each thread.",
     input: z.object({
-      ids: z.array(mailId).min(1).max(20).describe("Mail ids; read several in one call"),
+      ids: z
+        .array(mailId)
+        .check(z.minLength(1), z.maxLength(20), z.describe("Mail ids; read several in one call")),
       max_chars: z
-        .number()
-        .int()
-        .min(200)
-        .max(60_000)
-        .default(6_000)
-        .describe("Text kept per mail"),
-      thread: z.boolean().default(true).describe("false: leave the rest of the thread out"),
+        ._default(z.int().check(z.minimum(200), z.maximum(60_000)), 6_000)
+        .check(z.describe("Text kept per mail")),
+      thread: z
+        ._default(z.boolean(), true)
+        .check(z.describe("false: leave the rest of the thread out")),
     }),
     read: true,
   },
@@ -187,7 +204,10 @@ const tools = {
     title: "Mark mail",
     description:
       "Mark mail read or unread, here at once. The provider is told in one batched request per account, on the sync queue.",
-    input: z.object({ ids: mailIds, unread: z.boolean().describe("true: unread, false: read") }),
+    input: z.object({
+      ids: mailIds,
+      unread: z.boolean().check(z.describe("true: unread, false: read")),
+    }),
     read: false,
   },
   act_on_mail: {
@@ -196,9 +216,9 @@ const tools = {
       "Archive, trash, mark spam, move back to the inbox, star, unstar, or move to a folder. Gmail gets one batched request per account (up to 1000 mail each); Outlook gets one IMAP command per folder. Answers which ids were done, unsupported, gone or failed.",
     input: z.object({
       ids: mailIds,
-      box: z.string().default("all").describe("The box the mail is listed in"),
+      box: z._default(z.string(), "all").check(z.describe("The box the mail is listed in")),
       action: mailAction,
-      to: z.string().optional().describe("Folder id, for move"),
+      to: z.optional(z.string()).check(z.describe("Folder id, for move")),
     }),
     read: false,
   },
@@ -207,14 +227,15 @@ const tools = {
     description:
       "Bring the user's Mail window to the front (opening it if needed) and show one mail, a box, or a search there. Use it when the user should look at something themselves.",
     input: z.object({
-      id: mailId.optional().describe("A mail to open"),
+      id: z.optional(mailId).check(z.describe("A mail to open")),
       box: z
-        .string()
-        .optional()
-        .describe(
-          "A box to show ('all', an account id, or a folder box id); with id, the box the mail is listed in",
+        .optional(z.string())
+        .check(
+          z.describe(
+            "A box to show ('all', an account id, or a folder box id); with id, the box the mail is listed in",
+          ),
         ),
-      query: z.string().optional().describe("Words to search for and show"),
+      query: z.optional(z.string()).check(z.describe("Words to search for and show")),
     }),
     read: false,
   },
@@ -230,15 +251,15 @@ const tools = {
 const catalog = tag<typeof tools>({ label: "mcp.tools", default: tools });
 
 const askCall = z.discriminatedUnion("name", [
-  z.object({ name: z.literal("accounts"), arguments: tools.accounts.input.default({}) }),
-  z.object({ name: z.literal("folders"), arguments: tools.folders.input.default({}) }),
+  z.object({ name: z.literal("accounts"), arguments: z._default(tools.accounts.input, {}) }),
+  z.object({ name: z.literal("folders"), arguments: z._default(tools.folders.input, {}) }),
   z.object({
     name: z.literal("overview"),
-    arguments: tools.overview.input.default({ box: "all", senders: 40 }),
+    arguments: z._default(tools.overview.input, { box: "all", senders: 40 }),
   }),
   z.object({
     name: z.literal("list_mail"),
-    arguments: tools.list_mail.input.default({ box: "all", limit: 50, snippets: true }),
+    arguments: z._default(tools.list_mail.input, { box: "all", limit: 50, snippets: true }),
   }),
   z.object({ name: z.literal("search_mail"), arguments: tools.search_mail.input }),
   z.object({
@@ -250,14 +271,14 @@ const askCall = z.discriminatedUnion("name", [
 
 const calendarCall = z.object({
   name: z.literal("calendar"),
-  arguments: tools.calendar.input.default({ days: 7 }),
+  arguments: z._default(tools.calendar.input, { days: 7 }),
 });
 
 const changeCall = z.discriminatedUnion("name", [
   z.object({ name: z.literal("mark_mail"), arguments: tools.mark_mail.input }),
   z.object({ name: z.literal("act_on_mail"), arguments: tools.act_on_mail.input }),
-  z.object({ name: z.literal("sync_mail"), arguments: tools.sync_mail.input.default({}) }),
-  z.object({ name: z.literal("show_in_app"), arguments: tools.show_in_app.input.default({}) }),
+  z.object({ name: z.literal("sync_mail"), arguments: z._default(tools.sync_mail.input, {}) }),
+  z.object({ name: z.literal("show_in_app"), arguments: z._default(tools.show_in_app.input, {}) }),
 ]);
 
 const listTools = operation({
@@ -343,7 +364,7 @@ const zone = operation({
 
 const timeOf = operation({
   label: "mcp.time",
-  input: z.string().optional(),
+  input: z.optional(z.string()),
   run: (_, { input, clock }) => {
     if (input === undefined) return undefined;
 
@@ -364,12 +385,12 @@ const timeOf = operation({
 const filterOf = operation({
   label: "mcp.filter",
   input: z.object({
-    box: z.string().nullable(),
-    since: z.string().optional(),
-    until: z.string().optional(),
-    from: z.string().optional(),
-    unread: z.boolean().optional(),
-    query: z.string().optional(),
+    box: z.nullable(z.string()),
+    since: z.optional(z.string()),
+    until: z.optional(z.string()),
+    from: z.optional(z.string()),
+    unread: z.optional(z.boolean()),
+    query: z.optional(z.string()),
   }),
   depends: { timeOf, boxOf },
   run: ({ timeOf, boxOf }, { input }) => {
@@ -875,9 +896,9 @@ const initialize = operation({
 
 const message = z.object({
   jsonrpc: z.literal("2.0"),
-  id: z.union([z.string(), z.number()]).optional(),
-  method: z.string().optional(),
-  params: z.record(z.string(), z.unknown()).optional(),
+  id: z.optional(z.union([z.string(), z.number()])),
+  method: z.optional(z.string()),
+  params: z.optional(z.record(z.string(), z.unknown())),
 });
 
 const methods = z.enum(["initialize", "ping", "tools/list", "tools/call"]);

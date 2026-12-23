@@ -1,19 +1,22 @@
 import { capsule, data, operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 export type Memory = {
   readonly getItem: (key: string) => string | null;
   readonly setItem: (key: string, value: string) => void;
 };
 
-const jsonOf = z.string().transform((text, ctx): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    ctx.addIssue({ code: "custom", message: "not JSON" });
-    return z.NEVER;
-  }
-});
+const jsonOf = z.pipe(
+  z.string(),
+  z.transform((text, ctx): unknown => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      ctx.issues.push({ code: "custom", message: "not JSON", input: text });
+      return z.NEVER;
+    }
+  }),
+);
 
 const memory = tag<Memory | null>({ label: "ui.memory", default: null });
 
@@ -48,36 +51,47 @@ export const dateSteps = ["day", "week", "month"] as const;
 export type DateStep = (typeof dateSteps)[number];
 
 export const arrangementShape = z.object({
-  order: z
-    .array(z.enum(groupItems))
-    .length(groupItems.length)
-    .refine((order) => new Set(order).size === order.length, "an item appears twice"),
+  order: z.array(z.enum(groupItems)).check(
+    z.length(groupItems.length),
+    z.refine((order) => new Set(order).size === order.length, "an item appears twice"),
+  ),
   step: z.enum(dateSteps),
 });
 
 export type Arrangement = z.infer<typeof arrangementShape>;
 
-export const levelsOf = arrangementShape.transform(({ order, step }): Grouping =>
-  order
-    .slice(0, order.indexOf("none"))
-    .map((item): GroupLevel => (item === "date" ? step : "sender")),
+export const levelsOf = z.pipe(
+  arrangementShape,
+  z.transform(({ order, step }): Grouping =>
+    order
+      .slice(0, order.indexOf("none"))
+      .map((item): GroupLevel => (item === "date" ? step : "sender")),
+  ),
 );
 
-const fromLevels = z
-  .array(levelShape)
-  .refine((by) => new Set(by).size === by.length, "a level appears twice")
-  .refine((by) => by.filter((level) => dateLevels.includes(level)).length <= 1, "two date levels")
-  .transform((by): Arrangement => {
+const fromLevels = z.pipe(
+  z.array(levelShape).check(
+    z.refine((by) => new Set(by).size === by.length, "a level appears twice"),
+    z.refine(
+      (by) => by.filter((level) => dateLevels.includes(level)).length <= 1,
+      "two date levels",
+    ),
+  ),
+  z.transform((by): Arrangement => {
     const on = by.map((level): GroupItem => (level === "sender" ? "sender" : "date"));
     const off = groupItems.filter((item) => item !== "none" && !on.includes(item));
     const step = dateSteps.find((one) => by.includes(one)) ?? "day";
     return { order: [...on, "none", ...off], step };
-  });
+  }),
+);
 
 const keptGrouping = z.union([
-  jsonOf.pipe(arrangementShape),
-  jsonOf.pipe(fromLevels),
-  z.enum(groupings).transform((by) => fromLevels.parse(by === "off" ? [] : [by])),
+  z.pipe(jsonOf, arrangementShape),
+  z.pipe(jsonOf, fromLevels),
+  z.pipe(
+    z.enum(groupings),
+    z.transform((by) => fromLevels.parse(by === "off" ? [] : [by])),
+  ),
 ]);
 
 const firstArrangement: Arrangement = { order: ["date", "none", "sender"], step: "day" };
@@ -117,10 +131,10 @@ export const look = data<{
 export const tryLook = operation({
   label: "ui.tryLook",
   input: z.object({
-    theme: z.string().optional(),
-    font: z.string().optional(),
-    group: z.string().optional(),
-    stack: z.string().optional(),
+    theme: z.optional(z.string()),
+    font: z.optional(z.string()),
+    group: z.optional(z.string()),
+    stack: z.optional(z.string()),
   }),
   depends: { seen: look.atScope.controller },
   run: ({ seen }, { input }) => {
@@ -150,7 +164,7 @@ export const setGrouping = operation({
 
 export const moveGroup = operation({
   label: "ui.moveGroup",
-  input: z.object({ item: z.enum(groupItems), to: z.number().int() }),
+  input: z.object({ item: z.enum(groupItems), to: z.int() }),
   depends: { order: groupOrder.atScope.controller, setGrouping },
   run: ({ order, setGrouping }, { input }) => {
     const now = order.get();
@@ -278,7 +292,7 @@ const prefixes = tag<Readonly<Record<Draft["mode"], { add: string; has: RegExp }
 
 export const startDraft = operation({
   label: "ui.startDraft",
-  input: draftShape.pick({
+  input: z.pick(draftShape, {
     mode: true,
     account: true,
     reply: true,
@@ -311,9 +325,17 @@ export const startDraft = operation({
 
 export const editDraft = operation({
   label: "ui.editDraft",
-  input: draftShape
-    .pick({ account: true, to: true, cc: true, subject: true, html: true, text: true, quote: true })
-    .partial(),
+  input: z.partial(
+    z.pick(draftShape, {
+      account: true,
+      to: true,
+      cc: true,
+      subject: true,
+      html: true,
+      text: true,
+      quote: true,
+    }),
+  ),
   depends: { kept: draft.atScope.controller },
   run: ({ kept }, { input }) => {
     const was = kept.get();
@@ -436,7 +458,7 @@ export const saveLayout = operation({
   },
 });
 
-const idList = jsonOf.pipe(z.array(z.string())).catch([]);
+const idList = z.catch(z.pipe(jsonOf, z.array(z.string())), []);
 
 export const toggleAccount = operation({
   label: "ui.toggleAccount",
@@ -572,8 +594,7 @@ export const ui = capsule({
     async start({ config, next, load }) {
       await next();
       const kept = z
-        .enum(["open", "closed"])
-        .catch("open")
+        .catch(z.enum(["open", "closed"]), "open")
         .parse(config.memory?.getItem(config.railKey));
       load(railOpen, { role: "state", explain: "The sidebar, open or closed" }).set(
         kept === "open",
@@ -589,8 +610,8 @@ export const ui = capsule({
         order,
       );
 
-      const arranged = keptGrouping
-        .catch(firstArrangement)
+      const arranged = z
+        .catch(keptGrouping, firstArrangement)
         .parse(config.memory?.getItem(config.groupKey));
       load(groupOrder, { role: "state", explain: "The grouping rows, in their order" }).set(
         arranged,
@@ -603,7 +624,7 @@ export const ui = capsule({
         config.memory?.getItem(config.stackKey) !== "off",
       );
 
-      const sizes = jsonOf.pipe(layoutShape).safeParse(config.memory?.getItem(config.layoutKey));
+      const sizes = z.pipe(jsonOf, layoutShape).safeParse(config.memory?.getItem(config.layoutKey));
       if (sizes.success) {
         load(layout, { role: "state", explain: "The pane widths" }).set(sizes.data);
       }

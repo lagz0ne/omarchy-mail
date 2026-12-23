@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { serve, ws } from "@tinkered/bun";
 import { createScope } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { defineMain } from "~/base/main";
 import { observeServerPanics } from "~/base/panics.server";
@@ -35,41 +35,51 @@ import { themeLoads, themeOps, themeServer, themeSheetRoute } from "@/theme/them
 
 import { pages } from "./pages";
 
-const set = z
-  .string()
-  .optional()
-  .transform((v) => v || undefined);
+const set = z.pipe(
+  z.optional(z.string()),
+  z.transform((v) => v || undefined),
+);
 
-const ms = set.transform((v) => (v === undefined ? undefined : Number(v)));
+const ms = z.pipe(
+  set,
+  z.transform((v) => (v === undefined ? undefined : Number(v))),
+);
 
-const mailEnv = z
-  .object({
-    PORT: set,
-    HOME: set,
-    USERPROFILE: set,
-    PUBLIC_ORIGIN: set,
-    XDG_DATA_HOME: set,
-    XDG_STATE_HOME: set,
-    MAIL_HOME: set,
-    THEME_FILE: set,
-    GOOGLE_CLIENT_ID: set,
-    GOOGLE_CLIENT_SECRET: set,
-    MICROSOFT_CLIENT_ID: set,
-    MAIL_SYNC_MS: set,
-    MAIL_QUICK_MS: ms,
-    MAIL_SHELL: set.transform((by) => (by === undefined ? null : { by, pid: process.pid })),
-  })
-  .transform((e) => ({
-    ...e,
-    HOME: e.HOME ?? e.USERPROFILE ?? "/tmp",
-    PORT: Number(e.PORT ?? "6245"),
-  }))
-  .transform((e) => ({
-    ...e,
-    XDG_DATA_HOME: e.XDG_DATA_HOME ?? join(e.HOME, ".local/share"),
-    XDG_STATE_HOME: e.XDG_STATE_HOME ?? join(e.HOME, ".local/state"),
-  }))
-  .transform((e) => ({
+const mailEnv = z.pipe(
+  z.pipe(
+    z.pipe(
+      z.object({
+        PORT: set,
+        HOME: set,
+        USERPROFILE: set,
+        PUBLIC_ORIGIN: set,
+        XDG_DATA_HOME: set,
+        XDG_STATE_HOME: set,
+        MAIL_HOME: set,
+        THEME_FILE: set,
+        GOOGLE_CLIENT_ID: set,
+        GOOGLE_CLIENT_SECRET: set,
+        MICROSOFT_CLIENT_ID: set,
+        MAIL_SYNC_MS: set,
+        MAIL_QUICK_MS: ms,
+        MAIL_SHELL: z.pipe(
+          set,
+          z.transform((by) => (by === undefined ? null : { by, pid: process.pid })),
+        ),
+      }),
+      z.transform((e) => ({
+        ...e,
+        HOME: e.HOME ?? e.USERPROFILE ?? "/tmp",
+        PORT: Number(e.PORT ?? "6245"),
+      })),
+    ),
+    z.transform((e) => ({
+      ...e,
+      XDG_DATA_HOME: e.XDG_DATA_HOME ?? join(e.HOME, ".local/share"),
+      XDG_STATE_HOME: e.XDG_STATE_HOME ?? join(e.HOME, ".local/state"),
+    })),
+  ),
+  z.transform((e) => ({
     port: e.PORT,
     home: e.HOME,
     origin: e.PUBLIC_ORIGIN ?? `http://127.0.0.1:${e.PORT}`,
@@ -87,26 +97,35 @@ const mailEnv = z
     syncEvery: e.MAIL_SYNC_MS === undefined ? undefined : Number(e.MAIL_SYNC_MS),
     quickEvery: e.MAIL_QUICK_MS,
     shell: e.MAIL_SHELL,
-  }));
+  })),
+);
 
-const url = set.transform((v) => (v === undefined ? undefined : new URL(v)));
-const count = set.transform((v) => (v === undefined ? undefined : Number(v)));
+const url = z.pipe(
+  set,
+  z.transform((v) => (v === undefined ? undefined : new URL(v))),
+);
 
-const telemetryEnv = z
-  .object({
+const count = z.pipe(
+  set,
+  z.transform((v) => (v === undefined ? undefined : Number(v))),
+);
+
+const telemetryEnv = z.pipe(
+  z.object({
     OTEL_SERVICE_NAME: set,
     VICTORIA_TRACES_URL: url,
     VICTORIA_LOGS_URL: url,
     LOG_LEVEL: count,
     SPAN_HISTORY: count,
-  })
-  .transform((e) => ({
+  }),
+  z.transform((e) => ({
     service: e.OTEL_SERVICE_NAME ?? "omarchy-mail",
     tracesUrl: e.VICTORIA_TRACES_URL,
     logsUrl: e.VICTORIA_LOGS_URL,
     level: e.LOG_LEVEL,
     history: e.SPAN_HISTORY,
-  }));
+  })),
+);
 
 export default defineMain(async ({ env, args, signal, stdout, stderr, exit }) => {
   if (args.some((arg) => arg !== "serve")) {

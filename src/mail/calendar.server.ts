@@ -1,5 +1,5 @@
 import { operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { type CalendarStateRow, calendarState, type EventRow, provider } from "./contract";
 import { sendJson } from "./net.server";
@@ -63,7 +63,7 @@ export type PulledEvent = z.infer<typeof pulledEvent>;
 
 export const loadEvents = operation({
   label: "calendar.events.load",
-  input: z.object({ account: z.string().optional() }),
+  input: z.object({ account: z.optional(z.string()) }),
   depends: { db: store },
   run: ({ db }, { input }): EventRow[] =>
     z
@@ -84,7 +84,7 @@ export const loadEvents = operation({
 
 export const loadCalendarStates = operation({
   label: "calendar.states.load",
-  input: z.object({ account: z.string().optional() }),
+  input: z.object({ account: z.optional(z.string()) }),
   depends: { db: store },
   run: ({ db }, { input }): CalendarStateRow[] =>
     z
@@ -150,53 +150,56 @@ export const keepEvents = operation({
 });
 
 const googleList = z.object({
-  items: z
-    .array(
+  items: z.catch(
+    z.array(
       z.object({
         id: z.string(),
-        summary: z.string().catch(""),
-        summaryOverride: z.string().optional().catch(undefined),
-        backgroundColor: z.string().catch(""),
-        selected: z.boolean().optional().catch(undefined),
-        primary: z.boolean().optional().catch(undefined),
-        hidden: z.boolean().optional().catch(undefined),
+        summary: z.catch(z.string(), ""),
+        summaryOverride: z.catch(z.optional(z.string()), undefined),
+        backgroundColor: z.catch(z.string(), ""),
+        selected: z.catch(z.optional(z.boolean()), undefined),
+        primary: z.catch(z.optional(z.boolean()), undefined),
+        hidden: z.catch(z.optional(z.boolean()), undefined),
       }),
-    )
-    .catch([]),
+    ),
+    [],
+  ),
 });
 
-const googleWhen = z.object({ dateTime: z.string().optional(), date: z.string().optional() });
+const googleWhen = z.object({ dateTime: z.optional(z.string()), date: z.optional(z.string()) });
 
 const googleEvent = z.object({
   id: z.string(),
-  iCalUID: z.string().catch(""),
-  status: z.string().catch(""),
-  summary: z.string().catch(""),
-  location: z.string().catch(""),
-  hangoutLink: z.string().catch(""),
+  iCalUID: z.catch(z.string(), ""),
+  status: z.catch(z.string(), ""),
+  summary: z.catch(z.string(), ""),
+  location: z.catch(z.string(), ""),
+  hangoutLink: z.catch(z.string(), ""),
   start: googleWhen,
-  end: googleWhen.catch({}),
-  recurringEventId: z.string().optional().catch(undefined),
-  organizer: z.object({ email: z.string().catch(""), self: z.boolean().catch(false) }).catch({
-    email: "",
-    self: false,
-  }),
-  attendees: z
-    .array(
-      z
-        .object({
-          email: z.string().optional(),
-          self: z.boolean().optional(),
-          responseStatus: z.string().optional(),
-        })
-        .passthrough(),
-    )
-    .catch([]),
+  end: z.catch(googleWhen, {}),
+  recurringEventId: z.catch(z.optional(z.string()), undefined),
+  organizer: z.catch(
+    z.looseObject({ email: z.catch(z.string(), ""), self: z.catch(z.boolean(), false) }),
+    {
+      email: "",
+      self: false,
+    },
+  ),
+  attendees: z.catch(
+    z.array(
+      z.object({
+        email: z.optional(z.string()),
+        self: z.optional(z.boolean()),
+        responseStatus: z.optional(z.string()),
+      }),
+    ),
+    [],
+  ),
 });
 
 const googleEvents = z.object({
-  items: z.array(googleEvent).catch([]),
-  nextPageToken: z.string().optional(),
+  items: z.catch(z.array(googleEvent), []),
+  nextPageToken: z.optional(z.string()),
 });
 
 const replies = tag<Readonly<Record<string, "yes" | "no" | "maybe" | "waiting">>>({
@@ -335,43 +338,41 @@ export const googleCalendar = operation({
 });
 
 const graphCalendars = z.object({
-  value: z
-    .array(
+  value: z.catch(
+    z.array(
       z.object({
         id: z.string(),
-        name: z.string().catch(""),
-        hexColor: z.string().catch(""),
+        name: z.catch(z.string(), ""),
+        hexColor: z.catch(z.string(), ""),
       }),
-    )
-    .catch([]),
+    ),
+    [],
+  ),
 });
 
 const graphWhen = z.object({ dateTime: z.string() });
 
 const graphEvent = z.object({
   id: z.string(),
-  iCalUId: z.string().catch(""),
-  subject: z.string().catch(""),
-  isCancelled: z.boolean().catch(false),
-  isAllDay: z.boolean().catch(false),
-  isOrganizer: z.boolean().catch(false),
-  type: z.string().catch(""),
+  iCalUId: z.catch(z.string(), ""),
+  subject: z.catch(z.string(), ""),
+  isCancelled: z.catch(z.boolean(), false),
+  isAllDay: z.catch(z.boolean(), false),
+  isOrganizer: z.catch(z.boolean(), false),
+  type: z.catch(z.string(), ""),
   start: graphWhen,
   end: graphWhen,
-  location: z.object({ displayName: z.string().catch("") }).catch({ displayName: "" }),
-  onlineMeeting: z
-    .object({ joinUrl: z.string().catch("") })
-    .nullable()
-    .catch(null),
-  responseStatus: z.object({ response: z.string().catch("") }).catch({ response: "" }),
-  organizer: z
-    .object({ emailAddress: z.object({ address: z.string().catch("") }) })
-    .catch({ emailAddress: { address: "" } }),
+  location: z.catch(z.object({ displayName: z.catch(z.string(), "") }), { displayName: "" }),
+  onlineMeeting: z.catch(z.nullable(z.object({ joinUrl: z.catch(z.string(), "") })), null),
+  responseStatus: z.catch(z.object({ response: z.catch(z.string(), "") }), { response: "" }),
+  organizer: z.catch(z.object({ emailAddress: z.object({ address: z.catch(z.string(), "") }) }), {
+    emailAddress: { address: "" },
+  }),
 });
 
 const graphEvents = z.object({
-  value: z.array(graphEvent).catch([]),
-  "@odata.nextLink": z.string().optional(),
+  value: z.catch(z.array(graphEvent), []),
+  "@odata.nextLink": z.optional(z.string()),
 });
 
 const graphItem = operation({
@@ -476,17 +477,18 @@ export const calendarBy = operation({
 });
 
 const googleFound = z.object({
-  items: z
-    .array(
+  items: z.catch(
+    z.array(
       z.object({
         id: z.string(),
-        attendees: z.array(z.object({ self: z.boolean().optional() }).passthrough()).catch([]),
+        attendees: z.catch(z.array(z.looseObject({ self: z.optional(z.boolean()) })), []),
       }),
-    )
-    .catch([]),
+    ),
+    [],
+  ),
 });
 
-const graphFound = z.object({ value: z.array(z.object({ id: z.string() })).catch([]) });
+const graphFound = z.object({ value: z.catch(z.array(z.object({ id: z.string() })), []) });
 
 const sayings = tag<{
   readonly google: Readonly<Record<"yes" | "no" | "maybe", string>>;

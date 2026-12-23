@@ -1,5 +1,5 @@
 import { data, operation } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { mailApi, mailBoard } from "@/mail/contract";
 import { ruleForm } from "@/mail/rules";
@@ -16,10 +16,10 @@ export const ruleDraft = data({ label: "native.rule", initial: { ...blank, fault
 export const editRule = operation({
   label: "native.editRule",
   input: z.object({
-    kind: z.string().optional(),
-    who: z.string().optional(),
-    host: z.string().optional(),
-    target: z.string().optional(),
+    kind: z.optional(z.string()),
+    who: z.optional(z.string()),
+    host: z.optional(z.string()),
+    target: z.optional(z.string()),
   }),
   depends: { draft: ruleDraft.atScope.controller, menu: menu.atScope.controller },
   run: ({ draft, menu }, { input }) => {

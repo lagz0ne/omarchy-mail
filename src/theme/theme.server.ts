@@ -1,7 +1,7 @@
 import { readdir } from "node:fs/promises";
 
 import { capsule, namespace, operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { fontCss, type Swatch, themeApi, themeChoice, themeCss } from "./contract";
 import { chooseFont, loadFonts } from "./font.server";
@@ -10,27 +10,27 @@ const colorsFile = tag<string>({ label: "theme.file" });
 
 const every = tag<number>({ label: "theme.every", default: 1_500 });
 
-const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const hex = z.string().check(z.regex(/^#[0-9a-fA-F]{6}$/));
 
 const colors = z.object({
-  mode: z.enum(["dark", "light"]).default("dark"),
-  background: hex.default("#101315"),
-  dark_background: hex.default("#0c0e10"),
-  darker_background: hex.default("#080a0b"),
-  lighter_background: hex.default("#101315"),
-  foreground: hex.default("#cacccc"),
-  dark_foreground: hex.default("#4b4e55"),
-  bright_foreground: hex.default("#a5aeb4"),
-  muted: hex.default("#4b4e55"),
-  accent: hex.default("#798186"),
-  selection: hex.default("#343d41"),
-  bright_red: hex.default("#de6145"),
-  red: hex.default("#565d60"),
-  yellow: hex.default("#d9dbdc"),
-  green: hex.default("#9fa5a9"),
-  cyan: hex.default("#707070"),
-  blue: hex.default("#798186"),
-  magenta: hex.default("#aeaeae"),
+  mode: z._default(z.enum(["dark", "light"]), "dark"),
+  background: z._default(hex, "#101315"),
+  dark_background: z._default(hex, "#0c0e10"),
+  darker_background: z._default(hex, "#080a0b"),
+  lighter_background: z._default(hex, "#101315"),
+  foreground: z._default(hex, "#cacccc"),
+  dark_foreground: z._default(hex, "#4b4e55"),
+  bright_foreground: z._default(hex, "#a5aeb4"),
+  muted: z._default(hex, "#4b4e55"),
+  accent: z._default(hex, "#798186"),
+  selection: z._default(hex, "#343d41"),
+  bright_red: z._default(hex, "#de6145"),
+  red: z._default(hex, "#565d60"),
+  yellow: z._default(hex, "#d9dbdc"),
+  green: z._default(hex, "#9fa5a9"),
+  cyan: z._default(hex, "#707070"),
+  blue: z._default(hex, "#798186"),
+  magenta: z._default(hex, "#aeaeae"),
 });
 
 const tomlOf = operation({
@@ -65,7 +65,7 @@ const rounding = tag<{ readonly radius: number; readonly power: number }>({
   default: { radius: 0, power: 2 },
 });
 
-const setting = z.coerce.number().min(0).max(64);
+const setting = z.coerce.number().check(z.minimum(0), z.maximum(64));
 
 export const shapeOf = operation({
   label: "theme.shape",
@@ -114,7 +114,7 @@ const bundled = tag<Readonly<Record<string, { readonly colors: string; readonly 
 
 const fileOf = operation({
   label: "theme.fileOf",
-  input: z.object({ name: z.string().regex(/^[\w.-]+$/) }),
+  input: z.object({ name: z.string().check(z.regex(/^[\w.-]+$/)) }),
   depends: { themeDirs, bundled },
   run: async ({ themeDirs, bundled }, { input }) => {
     for (const dir of themeDirs) {
@@ -277,10 +277,7 @@ export const themeServer = capsule({
             .catch(() => "")
         : "";
       const name = z
-        .string()
-        .trim()
-        .regex(/^[\w.-]+$/)
-        .catch("desktop")
+        .catch(z.string().check(z.trim(), z.regex(/^[\w.-]+$/)), "desktop")
         .parse(saved);
       load(themeChoice, { role: "state", explain: "The theme picked in the app" }).set(name);
       const worker = { role: "worker", explain: "Reads the theme file when it changes" } as const;

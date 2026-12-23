@@ -1,5 +1,5 @@
 import { data, operation, resource, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { type FolderRow, mailBoard, type Row } from "@/mail/contract";
 import { hidePeek } from "@/mail/peek";
@@ -208,7 +208,7 @@ const rowGuess = tag<number>({ label: "native.rowGuess", default: 74 });
 
 const paneGuess = tag<number>({ label: "native.paneGuess", default: 600 });
 
-const bounds = z.object({ y: z.number(), height: z.number() }).nullable();
+const bounds = z.nullable(z.object({ y: z.number(), height: z.number() }));
 
 export const sideOf = operation({
   label: "native.sideOf",
@@ -225,7 +225,7 @@ export const sideOf = operation({
 export const landOn = operation({
   label: "native.landOn",
   input: z.object({
-    at: z.number().int(),
+    at: z.int(),
     top: z.number(),
     side: z.enum(["unseen", "above", "below"]),
     height: z.number(),
@@ -241,7 +241,7 @@ export const landOn = operation({
 
 export const boundsOf = operation({
   label: "native.boundsOf",
-  input: z.object({ id: z.number().optional() }),
+  input: z.object({ id: z.optional(z.number()) }),
   depends: { seer: seer.atScope.controller },
   run: ({ seer }, { input: { id } }) =>
     id === undefined ? null : (seer.get()?.getElementBounds(id) ?? null),
@@ -249,7 +249,7 @@ export const boundsOf = operation({
 
 const scrollTo = operation({
   label: "native.scrollTo",
-  input: z.object({ at: z.number().int(), list: z.number(), pane: bounds, row: bounds }),
+  input: z.object({ at: z.int(), list: z.number(), pane: bounds, row: bounds }),
   depends: { seer: seer.atScope.controller, paneGuess, sideOf, landOn },
   run: ({ seer, paneGuess, sideOf, landOn }, { input }) => {
     const { at, list, pane, row } = input;

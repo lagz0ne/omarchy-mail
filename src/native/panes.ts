@@ -1,5 +1,5 @@
 import { data, operation } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { layout, moveAccount, railOpen, saveLayout, saveOrder, toggleRail } from "@/ui";
 import { fold, limits } from "@/ui/drag";

@@ -1,5 +1,5 @@
 import { operation, resource } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { mailBoard } from "@/mail/contract";
 import { themeApi, themeBoard } from "@/theme/contract";
@@ -84,7 +84,7 @@ export const typeQuery = operation({
 
 export const movePick = operation({
   label: "native.movePick",
-  input: z.object({ by: z.number().int() }),
+  input: z.object({ by: z.int() }),
   depends: { picks: picks({}), at: paletteAt.atScope.controller },
   run: ({ picks, at }, { input }) => {
     const { items, chosen } = picks.get();
@@ -94,7 +94,7 @@ export const movePick = operation({
 
 export const pickItem = operation({
   label: "native.pickItem",
-  input: z.object({ at: z.number().int() }),
+  input: z.object({ at: z.int() }),
   depends: {
     picks: picks({}),
     openPalette,

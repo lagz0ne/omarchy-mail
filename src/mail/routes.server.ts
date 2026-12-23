@@ -1,5 +1,5 @@
 import { operation } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { focusWindow } from "@/app/launcher.server";
 
@@ -45,9 +45,9 @@ export const oauthStart = operation({
 export const oauthCallback = operation({
   label: "route.oauthCallback",
   input: z.object({
-    code: z.string().optional(),
-    state: z.string().optional(),
-    error: z.string().optional(),
+    code: z.optional(z.string()),
+    state: z.optional(z.string()),
+    error: z.optional(z.string()),
   }),
   depends: {
     finishSignIn,
@@ -121,9 +121,9 @@ export const appRoute = operation({
 export const rootRoute = operation({
   label: "route.root",
   input: z.object({
-    code: z.string().optional(),
-    state: z.string().optional(),
-    error: z.string().optional(),
+    code: z.optional(z.string()),
+    state: z.optional(z.string()),
+    error: z.optional(z.string()),
   }),
   depends: { oauthCallback, origin },
   run: async ({ oauthCallback, origin }, { input }) => {
@@ -177,7 +177,7 @@ export const cidRoute = operation({
 
 export const imageRoute = operation({
   label: "route.image",
-  input: z.object({ u: z.string().url(), s: z.string() }),
+  input: z.object({ u: z.url(), s: z.string() }),
   depends: { proxyLink, net, throttle },
   run: async ({ proxyLink, net, throttle }, { input }) => {
     const signed = new URL(proxyLink.run({ input: input.u })).searchParams.get("s");

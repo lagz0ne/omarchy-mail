@@ -1,5 +1,5 @@
 import { data, operation } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { mailApi, type Recipe, recipeShape } from "./contract";
 

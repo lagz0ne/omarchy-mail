@@ -2,13 +2,13 @@ import { exits } from "@tinkered/cli/test";
 import { createScope, operation } from "@tinkered/core";
 import { memory } from "@tinkered/core/testing";
 import { expect, test } from "vite-plus/test";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { mail } from "@/mail";
 import { goto } from "@/mail/contract";
 import { follower } from "@/mail/follow";
 
-const none = operation({ label: "test.none", input: z.object({}).passthrough(), run: () => [] });
+const none = operation({ label: "test.none", input: z.looseObject({}), run: () => [] });
 
 const ask = operation({
   label: "test.ask",

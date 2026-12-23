@@ -1,7 +1,7 @@
 import { exits } from "@tinkered/cli/test";
 import { createScope, type Tag } from "@tinkered/core";
 import { makeTestClock, memory } from "@tinkered/core/testing";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { routes } from "~/components/requests/index.server";
 
@@ -481,7 +481,7 @@ const fakes: Fake[] = [
     at("gmail.googleapis.com", `${gmail}/messages/send`),
     (world, _url, body) => {
       const sent = z
-        .object({ raw: z.string(), threadId: z.string().optional() })
+        .object({ raw: z.string(), threadId: z.optional(z.string()) })
         .parse(JSON.parse(body));
       world.sent.push({
         host: "gmail.googleapis.com",

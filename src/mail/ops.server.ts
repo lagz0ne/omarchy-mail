@@ -1,5 +1,5 @@
 import { operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { baseVersion as version } from "~/components/health/health";
 
@@ -336,7 +336,7 @@ const actGroup = operation({
     pids: z.array(z.string()),
     from: z.string(),
     action: mailAction,
-    to: z.string().optional(),
+    to: z.optional(z.string()),
   }),
   depends: { accessToken, actBy, placesOf, applyAct },
   run: async (deps, { input }) => {
@@ -359,7 +359,7 @@ export const actMany = operation({
     ids: z.array(z.string()),
     box: z.string(),
     action: mailAction,
-    to: z.string().optional(),
+    to: z.optional(z.string()),
   }),
   depends: { groupIds, boxOf, actGroup, invalidate: mailBoard.invalidate },
   run: async (deps, { input }) => {
@@ -458,9 +458,9 @@ export const setBackground = operation({
   },
 });
 
-const person = z.object({ name: z.string().default(""), address: z.string().default("") });
+const person = z.object({ name: z._default(z.string(), ""), address: z._default(z.string(), "") });
 
-const people = z.array(person).catch([]);
+const people = z.catch(z.array(person), []);
 
 export const replyOf = operation({
   label: "mail.replyOf",
@@ -477,7 +477,7 @@ export const replyOf = operation({
     const mail = await readMime.run({ input: { mime } });
     const id = mail.messageId ?? "";
     const before = (mail.references ?? "").split(/\s+/).filter(Boolean);
-    const from = person.catch({ name: "", address: found.from }).parse(mail.from);
+    const from = z.catch(person, { name: "", address: found.from }).parse(mail.from);
     return {
       account: owner.id,
       inReplyTo: id,

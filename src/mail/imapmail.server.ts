@@ -1,5 +1,5 @@
 import { operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { mailAction } from "./contract";
 import { imapClient } from "./imap.server";
@@ -19,44 +19,52 @@ const newest = tag<number>({ label: "imap.newest", default: 150 });
 const account = z.object({ provider: imapProvider, access: z.string(), user: z.string() });
 
 const imapFolders = z.array(
-  z
-    .object({
+  z.pipe(
+    z.object({
       path: z.string(),
-      name: z.string().default(""),
-      specialUse: z.string().optional(),
-      flags: z.instanceof(Set).default(new Set()),
-    })
-    .transform((f) => ({
+      name: z._default(z.string(), ""),
+      specialUse: z.optional(z.string()),
+      flags: z._default(z.instanceof(Set), new Set()),
+    }),
+    z.transform((f) => ({
       path: f.path,
       name: f.name || f.path,
       use: f.specialUse ?? "",
       selectable: !f.flags.has("\\Noselect"),
     })),
+  ),
 );
 
 const fetchedSources = z.array(
-  z
-    .object({ uid: z.number(), source: z.instanceof(Uint8Array).optional() })
-    .transform((m) => ({ uid: String(m.uid), mime: m.source ? new Uint8Array(m.source) : null })),
+  z.pipe(
+    z.object({ uid: z.number(), source: z.optional(z.instanceof(Uint8Array)) }),
+    z.transform((m) => ({ uid: String(m.uid), mime: m.source ? new Uint8Array(m.source) : null })),
+  ),
 );
 
 const fetched = z.object({
   uid: z.number(),
-  envelope: z
-    .object({
-      messageId: z.string().default(""),
-      subject: z.string().default(""),
-      date: z.coerce.date().optional(),
-      from: z
-        .array(z.object({ name: z.string().default(""), address: z.string().default("") }))
-        .default([])
-        .transform((list) => list[0] ?? { name: "", address: "" }),
-      to: z.array(z.object({ address: z.string().default("") })).default([]),
-      cc: z.array(z.object({ address: z.string().default("") })).default([]),
-    })
-    .default({ messageId: "", subject: "", from: { name: "", address: "" }, to: [], cc: [] }),
-  flags: z.instanceof(Set).default(new Set()),
-  bodyStructure: z.object({ type: z.string() }).optional(),
+  envelope: z._default(
+    z.object({
+      messageId: z._default(z.string(), ""),
+      subject: z._default(z.string(), ""),
+      date: z.optional(z.coerce.date()),
+      from: z.pipe(
+        z._default(
+          z.array(
+            z.object({ name: z._default(z.string(), ""), address: z._default(z.string(), "") }),
+          ),
+          [],
+        ),
+        z.transform((list) => list[0] ?? { name: "", address: "" }),
+      ),
+      to: z._default(z.array(z.object({ address: z._default(z.string(), "") })), []),
+      cc: z._default(z.array(z.object({ address: z._default(z.string(), "") })), []),
+    }),
+    { messageId: "", subject: "", from: { name: "", address: "" }, to: [], cc: [] },
+  ),
+  flags: z._default(z.instanceof(Set), new Set()),
+  bodyStructure: z.optional(z.object({ type: z.string() })),
 });
 
 const loginOf = operation({
@@ -120,13 +128,13 @@ export const imapFolderList = operation({
 });
 
 const imapStatus = z.object({
-  messages: z.number().default(0),
-  unseen: z.number().default(0),
+  messages: z._default(z.number(), 0),
+  unseen: z._default(z.number(), 0),
 });
 
 export const imapCounts = operation({
   label: "imap.counts",
-  input: account.extend({ ids: z.array(z.string()) }),
+  input: z.extend(account, { ids: z.array(z.string()) }),
   depends: { imap: imapClient, loginOf, throttle, checkShape },
   run: async ({ imap, loginOf, throttle, checkShape }, { input }) => {
     const login = loginOf.run({ input });
@@ -176,7 +184,7 @@ const metasOf = operation({
 
 export const imapPull = operation({
   label: "imap.pull",
-  input: account.extend({ folder: z.string() }),
+  input: z.extend(account, { folder: z.string() }),
   depends: { imap: imapClient, loginOf, throttle, newest, metasOf },
   run: async ({ imap, loginOf, throttle, newest, metasOf }, { input }) => {
     const login = loginOf.run({ input });
@@ -193,7 +201,7 @@ export const imapPull = operation({
 
 export const imapOlder = operation({
   label: "imap.older",
-  input: account.extend({ folder: z.string(), skip: z.number(), page: z.number() }),
+  input: z.extend(account, { folder: z.string(), skip: z.number(), page: z.number() }),
   depends: { imap: imapClient, loginOf, throttle, metasOf },
   run: async ({ imap, loginOf, throttle, metasOf }, { input }) => {
     const login = loginOf.run({ input });
@@ -215,7 +223,7 @@ const findLimit = tag<number>({ label: "imap.findLimit", default: 50 });
 
 export const imapFind = operation({
   label: "imap.find",
-  input: account.extend({ q: z.string(), places: z.record(z.string(), z.string()) }),
+  input: z.extend(account, { q: z.string(), places: z.record(z.string(), z.string()) }),
   depends: { imap: imapClient, loginOf, throttle, findIn, findLimit, metasOf },
   run: async (deps, { input }) => {
     const login = deps.loginOf.run({ input });
@@ -243,7 +251,7 @@ export const imapFind = operation({
 
 export const imapRaw = operation({
   label: "imap.raw",
-  input: account.extend({ pid: z.string() }),
+  input: z.extend(account, { pid: z.string() }),
   depends: { imap: imapClient, loginOf, throttle, placeOf, checkShape },
   run: async ({ imap, loginOf, throttle, placeOf, checkShape }, { input, raise }) => {
     const login = loginOf.run({ input });
@@ -263,7 +271,7 @@ export const imapRaw = operation({
 
 export const imapRaws = operation({
   label: "imap.raws",
-  input: account.extend({ pids: z.array(z.string()) }),
+  input: z.extend(account, { pids: z.array(z.string()) }),
   depends: { imap: imapClient, loginOf, throttle, placeOf, checkShape },
   run: async ({ imap, loginOf, throttle, placeOf, checkShape }, { input }) => {
     const login = loginOf.run({ input });
@@ -304,7 +312,7 @@ const placesBy = operation({
 
 export const imapMark = operation({
   label: "imap.mark",
-  input: account.extend({ pids: z.array(z.string()), unread: z.boolean() }),
+  input: z.extend(account, { pids: z.array(z.string()), unread: z.boolean() }),
   depends: { imap: imapClient, loginOf, throttle, placesBy },
   run: async ({ imap, loginOf, throttle, placesBy }, { input }) => {
     const login = loginOf.run({ input });
@@ -318,10 +326,10 @@ export const imapMark = operation({
 
 export const imapAct = operation({
   label: "imap.act",
-  input: account.extend({
+  input: z.extend(account, {
     pids: z.array(z.string()),
     action: mailAction,
-    to: z.string().optional(),
+    to: z.optional(z.string()),
     places: z.record(z.string(), z.string()),
   }),
   depends: { imap: imapClient, loginOf, throttle, placesBy },

@@ -1,5 +1,5 @@
 import { capsule, operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { type FontRow, fontChoice, fontCss, themeApi } from "./contract";
 
@@ -95,7 +95,7 @@ const fallback = tag<string>({
   default: '"Nimbus Sans", "Helvetica Neue", Helvetica, Arial, sans-serif',
 });
 
-const fileName = z.string().regex(/^[a-z0-9]+\.woff2$/);
+const fileName = z.string().check(z.regex(/^[a-z0-9]+\.woff2$/));
 
 export const loadFonts = operation({
   label: "font.list.load",
@@ -246,10 +246,7 @@ export const fontServer = capsule({
             .catch(() => "")
         : "";
       const name = z
-        .string()
-        .trim()
-        .regex(/^[\w-]+$/)
-        .catch("system")
+        .catch(z.string().check(z.trim(), z.regex(/^[\w-]+$/)), "system")
         .parse(saved || "system");
 
       load(fontChoice, { role: "state", explain: "The font picked in the app" }).set("system");

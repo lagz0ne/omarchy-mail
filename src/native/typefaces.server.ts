@@ -1,7 +1,7 @@
 import { join } from "node:path";
 
 import { data, operation, resource, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { themeBoard } from "@/theme/contract";
 

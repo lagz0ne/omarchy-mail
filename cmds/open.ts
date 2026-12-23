@@ -1,33 +1,37 @@
 import { basename, join } from "node:path";
 
 import { createScope } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { defineMain } from "~/base/main";
 
 import { launcher, openApp } from "@/app/launcher.server";
 import { browsers } from "@/mail/route.server";
 
-const set = z
-  .string()
-  .optional()
-  .transform((v) => v || undefined);
+const set = z.pipe(
+  z.optional(z.string()),
+  z.transform((v) => v || undefined),
+);
 
-const openEnv = z
-  .object({
-    HOME: set,
-    USERPROFILE: set,
-    XDG_DATA_HOME: set,
-    MAIL_HOME: set,
-    PORT: set,
-    PUBLIC_ORIGIN: set,
-  })
-  .transform((e) => ({ ...e, HOME: e.HOME ?? e.USERPROFILE ?? "/tmp" }))
-  .transform((e) => ({
-    ...e,
-    XDG_DATA_HOME: e.XDG_DATA_HOME ?? join(e.HOME, ".local/share"),
-  }))
-  .transform((e) => ({
+const openEnv = z.pipe(
+  z.pipe(
+    z.pipe(
+      z.object({
+        HOME: set,
+        USERPROFILE: set,
+        XDG_DATA_HOME: set,
+        MAIL_HOME: set,
+        PORT: set,
+        PUBLIC_ORIGIN: set,
+      }),
+      z.transform((e) => ({ ...e, HOME: e.HOME ?? e.USERPROFILE ?? "/tmp" })),
+    ),
+    z.transform((e) => ({
+      ...e,
+      XDG_DATA_HOME: e.XDG_DATA_HOME ?? join(e.HOME, ".local/share"),
+    })),
+  ),
+  z.transform((e) => ({
     home: e.HOME,
     origin: e.PUBLIC_ORIGIN ?? `http://127.0.0.1:${e.PORT ?? "6245"}`,
     profileDir: join(e.MAIL_HOME ?? join(e.XDG_DATA_HOME, "omarchy-mail"), "window"),
@@ -35,7 +39,8 @@ const openEnv = z
       process.platform === "linux" && e.MAIL_HOME === undefined && e.PORT === undefined
         ? "omarchy-mail"
         : null,
-  }));
+  })),
+);
 
 const compiled = !/^bun(\.exe)?$/.test(basename(process.execPath));
 

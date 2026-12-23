@@ -1,5 +1,5 @@
 import { operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import type { Row } from "./contract";
 import { embedder } from "./embed.server";
@@ -21,8 +21,8 @@ export const loadBox = operation({
   label: "meaning.box",
   input: z.object({
     box: z.string(),
-    order: z.enum(["-date"]).optional(),
-    limit: z.number().int().min(1).max(500).optional(),
+    order: z.optional(z.enum(["-date"])),
+    limit: z.optional(z.int().check(z.minimum(1), z.maximum(500))),
   }),
   depends: { loadMessages, queryVector, rankSearch, depthOf },
   run: async ({ loadMessages, queryVector, rankSearch, depthOf }, { input }): Promise<Row[]> => {
@@ -41,7 +41,11 @@ const passages = tag<number>({ label: "meaning.passages", default: 12 });
 
 export const nearestMail = operation({
   label: "meaning.nearest",
-  input: z.object({ q: z.string(), limit: z.number().optional(), account: z.string().optional() }),
+  input: z.object({
+    q: z.string(),
+    limit: z.optional(z.number()),
+    account: z.optional(z.string()),
+  }),
   depends: { embedder, queryVector, nearestChunks, vectorCoverage, passages },
   run: async (deps, { input }) => {
     const coverage = deps.vectorCoverage.run();

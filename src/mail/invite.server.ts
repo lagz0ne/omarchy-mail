@@ -1,17 +1,22 @@
 import { operation, tag } from "@tinkered/core";
 import ICAL from "ical.js";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { type Invite, answer } from "./contract";
 import { readMime } from "./render.server";
 
-const methods = z
-  .string()
-  .transform((m) => m.toLowerCase())
-  .pipe(z.enum(["request", "cancel", "reply"]))
-  .catch("request");
+const methods = z.catch(
+  z.pipe(
+    z.pipe(
+      z.string(),
+      z.transform((m) => m.toLowerCase()),
+    ),
+    z.enum(["request", "cancel", "reply"]),
+  ),
+  "request",
+);
 
-const text = z.string().catch("");
+const text = z.catch(z.string(), "");
 
 const answers = tag<Readonly<Record<string, z.infer<typeof answer>>>>({
   label: "invite.answers",
@@ -35,9 +40,9 @@ const callAt = tag<RegExp>({
 });
 
 const recurShape = z.object({
-  freq: z.string().catch(""),
-  interval: z.number().catch(1),
-  parts: z.object({ BYDAY: z.array(z.string()).catch([]) }).catch({ BYDAY: [] }),
+  freq: z.catch(z.string(), ""),
+  interval: z.catch(z.number(), 1),
+  parts: z.catch(z.object({ BYDAY: z.catch(z.array(z.string()), []) }), { BYDAY: [] }),
 });
 
 const repeatOf = operation({

@@ -1,5 +1,5 @@
 import { operation } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { meta } from "./store.server";
 
@@ -14,7 +14,7 @@ export const signedIn = z.object({
 export const refreshed = z.object({
   access: z.string(),
   expires: z.number(),
-  refresh: z.string().optional(),
+  refresh: z.optional(z.string()),
 });
 
 export const pulled = z.discriminatedUnion("kind", [
@@ -36,12 +36,12 @@ export const pulled = z.discriminatedUnion("kind", [
 
 export type Pulled = z.infer<typeof pulled>;
 
-export const pullInput = z.object({ access: z.string(), cursor: z.string().nullable() });
+export const pullInput = z.object({ access: z.string(), cursor: z.nullable(z.string()) });
 
 const claims = z.object({
-  email: z.string().optional(),
-  preferred_username: z.string().optional(),
-  name: z.string().optional(),
+  email: z.optional(z.string()),
+  preferred_username: z.optional(z.string()),
+  name: z.optional(z.string()),
 });
 
 export const whoFrom = operation({

@@ -1,5 +1,5 @@
 import { capsule, operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 const host = tag<Window>({ label: "inspect.window" });
 
