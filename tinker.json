@@ -27,5 +27,11 @@
       }
     }
   },
-  "tests": "bun run test"
+  "tests": "bun run test",
+  "budgets": {
+    "cmds/index.html": {
+      "limit": "200 KB",
+      "reason": "React, the router, Core and the mail pages draw the first screen; the editor loads with the first draft."
+    }
+  }
 }

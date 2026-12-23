@@ -1,634 +1,634 @@
-# tinker.graph 3
-account.remove.do exits{gone,removed} faults{?} reads{} writes{} calls{?,auth.forget,store.account.drop} uses{}
-app.background.do exits{value} faults{?} reads{} writes{} calls{?,store.pref.set} uses{}
-app.ensureServer exits{value} faults{} reads{} writes{} calls{app.waitUp} uses{}
-app.focus exits{value} faults{} reads{} writes{} calls{app.hasNative} uses{}
-app.hasNative exits{value} faults{} reads{} writes{} calls{} uses{}
-app.open exits{value} faults{} reads{} writes{} calls{app.ensureServer,app.focus,app.window} uses{}
-app.quit.do exits{value} faults{} reads{} writes{} calls{} uses{}
-app.show.do exits{value} faults{} reads{} writes{mail.goto.set} calls{app.focus,app.window} uses{}
-app.version.do exits{value} faults{} reads{} writes{} calls{} uses{}
-app.waitUp exits{value} faults{} reads{} writes{} calls{} uses{}
-app.window exits{value} faults{} reads{} writes{} calls{app.hasNative} uses{}
-auth.begin exits{value} faults{} reads{} writes{auth.pending.set} calls{auth.challenge,gmail.authUrl,google.authUrl,microsoft.authUrl} uses{}
-auth.challenge exits{value} faults{} reads{} writes{} calls{} uses{}
-auth.exchangeBy exits{value} faults{} reads{} writes{} calls{gmail.exchange,google.exchange,microsoft.exchange} uses{}
-auth.finish exits{signed,unknown} faults{} reads{?,auth.pending.of} writes{?,auth.access.set,auth.pending.delete} calls{auth.exchangeBy} uses{}
-auth.forget exits{value} faults{} reads{?} writes{?,auth.access.delete} calls{} uses{}
-auth.refreshBy exits{value} faults{} reads{} writes{} calls{gmail.refresh,google.refresh,microsoft.refresh} uses{}
-auth.token exits{value} faults{} reads{?,auth.access.of} writes{?,auth.access.set} calls{auth.refreshBy} uses{}
-backend.comesUp exits{value} faults{} reads{} writes{} calls{} uses{}
-backend.freshen exits{value} faults{?} reads{} writes{} calls{?,backend.wake} uses{native.host}
-backend.handOver exits{value} faults{?} reads{} writes{} calls{?} uses{}
-backend.wake exits{value} faults{} reads{} writes{} calls{backend.comesUp} uses{native.host}
-calendar.answerBy exits{value} faults{} reads{} writes{} calls{calendar.google.answer,calendar.graph.answer} uses{}
-calendar.by exits{value} faults{} reads{} writes{} calls{calendar.google,calendar.graph} uses{}
-calendar.events.load exits{value} faults{} reads{} writes{} calls{} uses{}
-calendar.google exits{value} faults{} reads{} writes{} calls{calendar.google.events,net.json} uses{}
-calendar.google.answer exits{value} faults{} reads{} writes{} calls{net.json} uses{}
-calendar.google.events exits{value} faults{} reads{} writes{} calls{calendar.google.page} uses{}
-calendar.google.item exits{value} faults{} reads{} writes{} calls{calendar.when} uses{}
-calendar.google.page exits{value} faults{} reads{} writes{} calls{calendar.google.item,net.json} uses{}
-calendar.graph exits{value} faults{} reads{} writes{} calls{calendar.graph.events,net.json} uses{}
-calendar.graph.answer exits{value} faults{} reads{} writes{} calls{net.json} uses{}
-calendar.graph.events exits{value} faults{} reads{} writes{} calls{calendar.graph.item,net.json} uses{}
-calendar.graph.item exits{value} faults{} reads{} writes{} calls{calendar.when} uses{}
-calendar.keep exits{value} faults{} reads{} writes{} calls{} uses{}
-calendar.note exits{value} faults{} reads{} writes{} calls{} uses{}
-calendar.states.load exits{value} faults{} reads{} writes{} calls{} uses{}
-calendar.when exits{value} faults{} reads{} writes{} calls{} uses{}
-code.copy.do exits{copied,unavailable} faults{} reads{} writes{} calls{} uses{}
-compose.addresses exits{value} faults{} reads{} writes{} calls{} uses{}
-compose.send exits{value} faults{?} reads{} writes{} calls{?,compose.addresses,compose.words,ui.beginSend,ui.endSend} uses{}
-compose.words exits{value} faults{} reads{} writes{} calls{} uses{}
-desktop.copy exits{value} faults{} reads{} writes{} calls{} uses{native.host}
-desktop.open exits{value} faults{} reads{} writes{} calls{} uses{native.host}
-desktop.warn exits{value} faults{} reads{} writes{} calls{} uses{native.host}
-draft.block exits{value} faults{} reads{} writes{} calls{draft.inline} uses{}
-draft.html exits{value} faults{} reads{} writes{} calls{draft.block} uses{}
-draft.inline exits{value} faults{} reads{} writes{} calls{} uses{}
-draft.post exits{value} faults{} reads{ui.draft.get} writes{} calls{compose.send} uses{}
-draft.prefix exits{value} faults{} reads{} writes{} calls{} uses{}
-draft.press exits{value} faults{} reads{} writes{} calls{draft.post,draft.style} uses{}
-draft.style exits{value} faults{} reads{draft.caret.get,ui.draft.get} writes{} calls{draft.prefix,draft.wrap,draft.write} uses{}
-draft.wordAt exits{value} faults{} reads{} writes{} calls{} uses{}
-draft.wrap exits{value} faults{} reads{} writes{} calls{draft.wordAt} uses{}
-draft.write exits{value} faults{} reads{ui.draft.get} writes{draft.caret.set} calls{draft.html,ui.editDraft} uses{}
-drawer.open exits{value} faults{} reads{} writes{} calls{drawer.reach,drawer.shoot,drawer.view,drawer.within} uses{}
-drawer.reach exits{value} faults{} reads{} writes{} calls{} uses{}
-drawer.shoot exits{value} faults{} reads{} writes{} calls{drawer.within} uses{}
-drawer.tryChrome exits{value} faults{} reads{} writes{} calls{} uses{}
-drawer.view exits{value} faults{} reads{} writes{} calls{drawer.tryChrome} uses{}
-drawer.within exits{value} faults{} reads{} writes{} calls{} uses{}
-face.attr exits{value} faults{} reads{} writes{} calls{} uses{}
-face.draw exits{value} faults{} reads{} writes{} calls{face.style} uses{}
-face.fetchIcon exits{value} faults{} reads{} writes{} calls{face.get,face.iconLinks,face.image} uses{}
-face.get exits{value} faults{} reads{} writes{} calls{} uses{}
-face.hash exits{value} faults{} reads{} writes{} calls{} uses{}
-face.icon exits{value} faults{} reads{} writes{} calls{face.fetchIcon} uses{}
-face.iconLinks exits{value} faults{} reads{} writes{} calls{face.link} uses{}
-face.image exits{value} faults{} reads{} writes{} calls{face.get} uses{}
-face.link exits{value} faults{} reads{} writes{} calls{face.attr,face.score} uses{}
-face.org exits{value} faults{} reads{} writes{} calls{} uses{}
-face.score exits{value} faults{} reads{} writes{} calls{} uses{}
-face.sites exits{value} faults{} reads{} writes{} calls{face.org} uses{}
-face.style exits{value} faults{} reads{} writes{} calls{face.hash,face.org} uses{}
-faces.load exits{value} faults{} reads{} writes{faces.kept.set} calls{look.hex} uses{}
-folder.show.do exits{fixed,gone,shown} faults{?} reads{} writes{} calls{?,store.folders.load,store.pref.set,sync.queue} uses{}
-font.choose.do exits{chosen,unknown,unreachable} faults{} reads{} writes{font.choice.set,font.css.set} calls{font.sheet} uses{}
-font.download exits{value} faults{} reads{} writes{} calls{} uses{}
-font.faceCss exits{value} faults{} reads{} writes{} calls{font.download,font.keepFiles} uses{}
-font.keepFiles exits{value} faults{} reads{} writes{} calls{font.download} uses{}
-font.list.load exits{value} faults{} reads{} writes{} calls{} uses{}
-font.sheet exits{value} faults{} reads{} writes{} calls{font.faceCss} uses{}
-gmail.authUrl exits{value} faults{} reads{} writes{} calls{gmail.redirect} uses{}
-gmail.exchange exits{value} faults{} reads{} writes{} calls{gmail.redirect,net.json,oauth.who} uses{}
-gmail.redirect exits{value} faults{} reads{} writes{} calls{} uses{}
-gmail.refresh exits{value} faults{} reads{} writes{} calls{net.json} uses{}
-google.act exits{value} faults{} reads{} writes{} calls{google.batchModify} uses{}
-google.authUrl exits{value} faults{} reads{} writes{} calls{google.client} uses{}
-google.batchModify exits{value} faults{} reads{} writes{} calls{net.json} uses{}
-google.client exits{value} faults{} reads{} writes{} calls{} uses{}
-google.counts exits{value} faults{} reads{} writes{} calls{net.json} uses{}
-google.delta exits{delta,reset} faults{} reads{} writes{} calls{google.metas,net.send,net.shape} uses{}
-google.exchange exits{value} faults{} reads{} writes{} calls{google.client,net.json} uses{}
-google.find exits{value} faults{} reads{} writes{} calls{google.metas,net.json} uses{}
-google.folderPull exits{value} faults{} reads{} writes{} calls{google.metas,net.json} uses{}
-google.folders exits{value} faults{} reads{} writes{} calls{net.json} uses{}
-google.full exits{full} faults{} reads{} writes{} calls{google.metas,net.json} uses{}
-google.mark exits{value} faults{} reads{} writes{} calls{google.batchModify} uses{}
-google.meta exits{value} faults{} reads{} writes{} calls{mail.splitFrom,net.send,net.shape,store.addresses} uses{}
-google.metas exits{value} faults{} reads{} writes{} calls{google.meta} uses{}
-google.older exits{value} faults{} reads{} writes{} calls{google.metas,net.json} uses{}
-google.pull exits{delta,full,reset} faults{} reads{} writes{} calls{google.delta,google.full} uses{}
-google.raw exits{value} faults{} reads{} writes{} calls{net.json} uses{}
-google.raws exits{value} faults{} reads{} writes{} calls{google.raw} uses{}
-google.refresh exits{value} faults{} reads{} writes{} calls{google.client,net.json} uses{}
-google.send exits{value} faults{} reads{} writes{} calls{net.json} uses{}
-host.chromiums exits{value} faults{} reads{} writes{} calls{} uses{}
-host.folder exits{value} faults{} reads{} writes{} calls{} uses{}
-image.trust.do exits{trusted,untrusted} faults{?} reads{} writes{} calls{?,store.trust} uses{}
-imap.act exits{value} faults{} reads{} writes{} calls{imap.login,imap.places} uses{}
-imap.counts exits{value} faults{} reads{} writes{} calls{imap.login,net.shape} uses{}
-imap.find exits{value} faults{} reads{} writes{} calls{imap.login,imap.metas} uses{}
-imap.folders exits{value} faults{} reads{} writes{} calls{imap.login,net.shape} uses{}
-imap.login exits{value} faults{} reads{} writes{} calls{} uses{}
-imap.mark exits{value} faults{} reads{} writes{} calls{imap.login,imap.places} uses{}
-imap.metas exits{value} faults{} reads{} writes{} calls{net.shape,store.addresses} uses{}
-imap.older exits{value} faults{} reads{} writes{} calls{imap.login,imap.metas} uses{}
-imap.place exits{value} faults{} reads{} writes{} calls{} uses{}
-imap.places exits{value} faults{} reads{} writes{} calls{imap.place} uses{}
-imap.pull exits{full} faults{} reads{} writes{} calls{imap.login,imap.metas} uses{}
-imap.raw exits{value} faults{} reads{} writes{} calls{imap.login,imap.place,net.shape} uses{}
-imap.raws exits{value} faults{} reads{} writes{} calls{imap.login,imap.place,net.shape} uses{}
-inspect.address exits{value} faults{} reads{} writes{} calls{} uses{}
-invite.answer.do exits{answered,gone,missing,needs} faults{} reads{} writes{} calls{auth.token,calendar.answerBy,mail.owner,sync.queue} uses{}
-invite.call exits{value} faults{} reads{} writes{} calls{} uses{}
-invite.of exits{value} faults{} reads{} writes{} calls{invite.parse,render.readMime} uses{}
-invite.parse exits{value} faults{} reads{} writes{} calls{invite.call,invite.people,invite.person,invite.repeat,invite.root} uses{}
-invite.people exits{value} faults{} reads{} writes{} calls{invite.person} uses{}
-invite.person exits{value} faults{} reads{} writes{} calls{} uses{}
-invite.repeat exits{value} faults{} reads{} writes{} calls{} uses{}
-invite.root exits{value} faults{} reads{} writes{} calls{} uses{}
-link.open.do exits{opened,refused} faults{} reads{} writes{} calls{link.remember,link.routed,link.sender,route.launch} uses{}
-link.remember exits{value} faults{?} reads{} writes{} calls{?,route.domainOf,route.put} uses{}
-link.routed exits{value} faults{} reads{} writes{} calls{route.launch,route.match,route.use} uses{}
-link.sender exits{value} faults{} reads{} writes{} calls{store.message.find} uses{}
-look.blend exits{value} faults{} reads{} writes{} calls{look.css} uses{}
-look.css exits{value} faults{} reads{} writes{} calls{look.mix} uses{}
-look.dress exits{value} faults{} reads{} writes{} calls{look.blend,look.drop,look.family,look.veil} uses{}
-look.drop exits{value} faults{} reads{} writes{} calls{look.css} uses{}
-look.family exits{value} faults{} reads{} writes{} calls{} uses{}
-look.hex exits{value} faults{} reads{} writes{} calls{} uses{}
-look.lab exits{value} faults{} reads{} writes{} calls{} uses{}
-look.mix exits{value} faults{} reads{} writes{} calls{look.lab} uses{}
-look.veil exits{value} faults{} reads{} writes{} calls{look.css} uses{}
-mail.act.do exits{done,gone,unsupported} faults{} reads{} writes{} calls{mail.actMany} uses{}
-mail.act.group exits{value} faults{} reads{} writes{} calls{auth.token,store.act,store.places,sync.actBy} uses{}
-mail.actAll.do exits{acted} faults{} reads{} writes{} calls{mail.actMany} uses{}
-mail.actMany exits{value} faults{?} reads{} writes{} calls{?,mail.act.group,mail.group,store.box} uses{}
-mail.askMore exits{value} faults{?} reads{} writes{} calls{?} uses{}
-mail.brief.do exits{brief,gone} faults{} reads{} writes{} calls{mail.owner,mail.source,render.brief,render.message,store.trusted.is} uses{}
-mail.compose exits{failed,gone,sent} faults{} reads{} writes{} calls{mail.deliver,mail.material,send.build,store.accounts,sync.queue} uses{}
-mail.deliver exits{value} faults{} reads{} writes{} calls{auth.token,send.by} uses{}
-mail.followLink exits{value} faults{?} reads{} writes{} calls{?} uses{}
-mail.group exits{value} faults{?} reads{} writes{} calls{?,mail.owner} uses{}
-mail.hope.act exits{value} faults{?} reads{} writes{} calls{?,mail.hope.forget,mail.hope.missed,mail.hope.set} uses{}
-mail.hope.answer exits{value} faults{?} reads{mail.said.get} writes{mail.said.set} calls{?,mail.hope.tell} uses{}
-mail.hope.dismiss exits{value} faults{} reads{mail.hopes.get} writes{mail.hopes.set} calls{} uses{}
-mail.hope.forget exits{value} faults{} reads{mail.hopes.get} writes{mail.hopes.set} calls{} uses{}
-mail.hope.mark exits{value} faults{?} reads{} writes{} calls{?,mail.hope.forget,mail.hope.set,mail.hope.tell} uses{}
-mail.hope.missed exits{value} faults{} reads{} writes{} calls{mail.hope.tell} uses{}
-mail.hope.set exits{value} faults{} reads{mail.hopes.get} writes{mail.hopes.set} calls{} uses{}
-mail.hope.tell exits{value} faults{} reads{mail.hopes.get} writes{mail.hopes.set} calls{} uses{}
-mail.keepSource exits{value} faults{} reads{} writes{} calls{render.textOf,route.arrive,store.body.index,store.chunks.keep,store.raw.keep} uses{}
-mail.linkAction exits{value} faults{} reads{} writes{} calls{mail.followLink,mail.linkMenu.show} uses{}
-mail.linkGesture exits{value} faults{} reads{mail.recipe.picking.get} writes{} calls{mail.linkAction,mail.recipe.pick} uses{}
-mail.linkMenu.choose exits{value} faults{?} reads{mail.linkMenu.get} writes{mail.linkMenu.set} calls{?} uses{}
-mail.linkMenu.hide exits{value} faults{} reads{mail.linkMenu.get} writes{mail.linkMenu.set} calls{} uses{}
-mail.linkMenu.show exits{value} faults{} reads{} writes{mail.linkMenu.set} calls{} uses{}
-mail.linkRemember.set exits{value} faults{} reads{} writes{mail.linkRemember.set} calls{} uses{}
-mail.mark.do exits{gone,marked} faults{} reads{} writes{} calls{mail.markMany} uses{}
-mail.markAll.do exits{marked} faults{} reads{} writes{} calls{mail.markMany} uses{}
-mail.markMany exits{value} faults{} reads{} writes{} calls{mail.group,mail.setUnread} uses{}
-mail.material exits{value} faults{} reads{} writes{} calls{mail.replyOf,send.quote} uses{}
-mail.more.do exits{end,gone,more} faults{?} reads{} writes{} calls{?,store.boxPlaces,store.depth,store.depth.set,store.older,sync.queue} uses{}
-mail.open.do exits{gone,message} faults{} reads{} writes{} calls{invite.of,mail.owner,mail.setUnread,mail.source,mail.thread,render.message,route.finds,store.addresses,store.alias,store.own,store.trusted.is} uses{}
-mail.owner exits{value} faults{} reads{} writes{} calls{mail.splitId,store.accounts,store.message.find} uses{}
-mail.peek.aim exits{value} faults{} reads{mail.peek.get} writes{mail.peek.set} calls{} uses{}
-mail.peek.hide exits{value} faults{} reads{mail.peek.get} writes{mail.peek.set} calls{} uses{}
-mail.peek.show exits{value} faults{?} reads{mail.peek.get} writes{mail.peek.set} calls{?} uses{}
-mail.pull.do exits{fresh,gone,queued} faults{} reads{} writes{} calls{store.accounts,store.box,store.box.touch,sync.findEverywhere,sync.queue} uses{}
-mail.recipe.close exits{value} faults{} reads{mail.recipe.draft.get} writes{mail.recipe.draft.set} calls{} uses{}
-mail.recipe.pick exits{value} faults{?} reads{} writes{mail.recipe.draft.set,mail.recipe.picking.set} calls{?,mail.recipe.refine} uses{}
-mail.recipe.pick.start exits{value} faults{} reads{} writes{mail.recipe.picking.set} calls{} uses{}
-mail.recipe.pick.stop exits{value} faults{} reads{mail.recipe.picking.get} writes{mail.recipe.picking.set} calls{} uses{}
-mail.recipe.pickSelection exits{value} faults{} reads{mail.recipe.picking.get} writes{} calls{mail.recipe.pick} uses{}
-mail.recipe.refine exits{value} faults{?} reads{mail.recipe.draft.get} writes{mail.recipe.draft.set} calls{?} uses{}
-mail.recipe.saveDraft exits{value} faults{?} reads{} writes{mail.recipe.draft.set} calls{?} uses{}
-mail.replyOf exits{value} faults{} reads{} writes{} calls{mail.owner,mail.source,render.readMime} uses{}
-mail.send.do exits{duplicate,failed,gone,sent} faults{} reads{} writes{} calls{mail.compose,store.send.claim,store.send.finish} uses{}
-mail.setUnread exits{value} faults{?} reads{} writes{} calls{?,store.message.flag,sync.queue} uses{}
-mail.signIn exits{value} faults{?} reads{} writes{} calls{?,mail.hope.tell} uses{}
-mail.source exits{value} faults{} reads{} writes{} calls{auth.token,mail.keepSource,store.raw.read,sync.rawBy} uses{}
-mail.splitFrom exits{value} faults{} reads{} writes{} calls{} uses{}
-mail.splitId exits{value} faults{} reads{} writes{} calls{} uses{}
-mail.sync.do exits{value} faults{} reads{} writes{} calls{sync.all} uses{}
-mail.thread exits{value} faults{} reads{} writes{} calls{mail.threadPage,store.raw.read,store.thread} uses{}
-mail.threadPage exits{value} faults{} reads{} writes{} calls{render.brief,render.message,store.trusted.is} uses{}
-mailto.account exits{value} faults{} reads{?} writes{} calls{} uses{native.accounts}
-mailto.gather exits{value} faults{} reads{} writes{} calls{} uses{}
-mailto.header exits{value} faults{} reads{} writes{} calls{mailto.gather} uses{}
-mailto.parts exits{value} faults{} reads{} writes{} calls{mailto.plain} uses{}
-mailto.plain exits{value} faults{} reads{} writes{} calls{} uses{}
-mailto.read exits{value} faults{} reads{} writes{} calls{mailto.gather,mailto.header,mailto.parts} uses{}
-mcp.accounts exits{value} faults{} reads{} writes{} calls{store.accounts} uses{}
-mcp.act exits{value} faults{} reads{} writes{} calls{mail.actMany} uses{}
-mcp.answer exits{value} faults{} reads{} writes{} calls{mcp.initialize,mcp.tools.answer,mcp.tools.list} uses{}
-mcp.ask exits{value} faults{} reads{} writes{} calls{mcp.accounts,mcp.folders,mcp.list,mcp.meaning,mcp.overview,mcp.read,mcp.search} uses{}
-mcp.boxFor exits{value} faults{} reads{} writes{} calls{store.newerIn} uses{}
-mcp.calendar exits{value} faults{} reads{} writes{} calls{calendar.events.load,calendar.states.load,mcp.stamp,mcp.time,store.accounts} uses{}
-mcp.change exits{value} faults{} reads{} writes{} calls{mcp.act,mcp.mark,mcp.show,mcp.sync} uses{}
-mcp.filter exits{value} faults{} reads{} writes{} calls{mcp.time,store.box} uses{}
-mcp.folders exits{value} faults{} reads{} writes{} calls{store.folders.load} uses{}
-mcp.hosts exits{value} faults{} reads{} writes{} calls{} uses{}
-mcp.initialize exits{value} faults{} reads{} writes{} calls{} uses{}
-mcp.list exits{value} faults{} reads{} writes{} calls{mail.pull.do,mcp.filter,mcp.rows,mcp.zone} uses{}
-mcp.mark exits{value} faults{} reads{} writes{} calls{mail.markMany} uses{}
-mcp.meaning exits{value} faults{} reads{} writes{} calls{mcp.stamp,mcp.who,meaning.nearest,store.messages.keys} uses{}
-mcp.overview exits{value} faults{} reads{} writes{} calls{mcp.filter,mcp.stamp,mcp.who,mcp.zone,store.accounts,store.overview} uses{}
-mcp.path exits{value} faults{} reads{} writes{} calls{mail.owner,mcp.boxFor} uses{}
-mcp.read exits{value} faults{} reads{} writes{} calls{mcp.readOne} uses{}
-mcp.readOne exits{value} faults{} reads{} writes{} calls{mail.owner,mail.source,mcp.stamp,mcp.threadLines,render.brief,render.message} uses{}
-mcp.rows exits{value} faults{} reads{} writes{} calls{mcp.stamp,mcp.who,store.window} uses{}
-mcp.run exits{value} faults{} reads{} writes{} calls{mcp.ask,mcp.calendar,mcp.change} uses{}
-mcp.search exits{value} faults{} reads{} writes{} calls{mcp.filter,mcp.rows,mcp.zone,sync.findEverywhere} uses{}
-mcp.show exits{value} faults{} reads{} writes{mail.goto.set} calls{app.focus,app.window,mcp.path} uses{}
-mcp.stamp exits{value} faults{} reads{} writes{} calls{} uses{}
-mcp.sync exits{value} faults{} reads{} writes{} calls{mail.sync.do} uses{}
-mcp.threadLines exits{value} faults{} reads{} writes{} calls{mail.thread,mcp.stamp} uses{}
-mcp.time exits{value} faults{} reads{} writes{} calls{} uses{}
-mcp.tools.answer exits{value} faults{} reads{} writes{} calls{mcp.tools.call} uses{}
-mcp.tools.call exits{answered,refused,unknown} faults{} reads{} writes{} calls{mcp.run} uses{}
-mcp.tools.list exits{value} faults{} reads{} writes{} calls{} uses{}
-mcp.who exits{value} faults{} reads{} writes{} calls{} uses{}
-mcp.zone exits{value} faults{} reads{} writes{} calls{} uses{}
-meaning.box exits{value} faults{} reads{} writes{} calls{meaning.query,store.depth,store.messages.load,store.search.rank} uses{}
-meaning.nearest exits{found,loading,off} faults{} reads{} writes{} calls{meaning.query,store.chunks.coverage,store.chunks.nearest} uses{}
-meaning.query exits{value} faults{} reads{} writes{} calls{} uses{}
-microsoft.authUrl exits{value} faults{} reads{} writes{} calls{microsoft.client} uses{}
-microsoft.client exits{value} faults{} reads{} writes{} calls{} uses{}
-microsoft.exchange exits{value} faults{} reads{} writes{} calls{microsoft.client,net.json,oauth.who} uses{}
-microsoft.refresh exits{value} faults{} reads{} writes{} calls{microsoft.client,net.json} uses{}
-native.act exits{value} faults{} reads{mail.hopes.get,native.place.get,native.shown.get} writes{native.shown.set} calls{mail.hope.act,mail.hope.forget,native.showBox} uses{}
-native.actOnGroup exits{value} faults{} reads{native.place.get} writes{} calls{mail.hope.act,native.showBox} uses{}
-native.addRule exits{value} faults{?} reads{native.rule.get} writes{native.rule.set} calls{?} uses{}
-native.answer exits{value} faults{} reads{?,native.shown.get} writes{} calls{native.othersOf,ui.startDraft} uses{}
-native.armBriefly exits{value} faults{} reads{ui.armed.get} writes{} calls{ui.arm} uses{}
-native.back exits{value} faults{} reads{mail.linkMenu.get,native.place.get,ui.wide.get} writes{} calls{mail.linkMenu.hide,native.showBox,ui.toggleWide} uses{}
-native.boundsOf exits{value} faults{} reads{native.seer.get} writes{} calls{} uses{}
-native.chord exits{value} faults{} reads{} writes{} calls{native.showNth,ui.openPalette,ui.toggleRail} uses{}
-native.composeTo exits{value} faults{} reads{ui.draft.get} writes{} calls{draft.write,mail.hope.tell,mailto.account,mailto.read,ui.closeDraft,ui.startDraft} uses{}
-native.copyRecipes exits{value} faults{} reads{?} writes{} calls{desktop.copy} uses{}
-native.dragGroup exits{value} faults{} reads{native.groupPull.get,ui.groupOrder.get} writes{native.groupPull.set} calls{ui.moveGroup} uses{}
-native.drawPeek exits{value} faults{} reads{mail.peek.get,native.scale.get,pages.room.get} writes{} calls{pages.draw,pages.key} uses{}
-native.dropGroup exits{value} faults{} reads{native.groupPull.get} writes{} calls{ui.holdGroup} uses{}
-native.editPasted exits{value} faults{} reads{} writes{native.pasted.set} calls{} uses{}
-native.editRecipe exits{value} faults{} reads{?,mail.recipe.draft.get} writes{native.recipeTyped.set} calls{mail.recipe.refine} uses{native.recipeFields}
-native.editRule exits{value} faults{} reads{native.rule.get} writes{native.menu.set,native.rule.set} calls{} uses{}
-native.endLook exits{value} faults{} reads{ui.look.get} writes{} calls{ui.tryLook} uses{}
-native.enterField exits{value} faults{} reads{} writes{native.field.set} calls{} uses{}
-native.enterRow exits{value} faults{} reads{mail.peek.get} writes{} calls{mail.peek.aim,mail.peek.show,native.drawPeek,native.peekSpot} uses{}
-native.flipPicking exits{value} faults{} reads{mail.recipe.picking.get,native.shown.get} writes{} calls{mail.recipe.pick.start,mail.recipe.pick.stop} uses{}
-native.flipTrust exits{value} faults{?} reads{native.place.get,native.shown.get} writes{} calls{?,native.openMail} uses{}
-native.follow exits{value} faults{} reads{native.lines.get} writes{} calls{native.boundsOf,native.scrollTo} uses{native.seats}
-native.goTo exits{value} faults{} reads{} writes{} calls{native.composeTo,native.openMail,native.showBox,native.showScreen} uses{}
-native.grabGroup exits{value} faults{} reads{} writes{native.groupPull.set} calls{ui.holdGroup} uses{}
-native.importRecipes exits{value} faults{?} reads{native.pasted.get} writes{native.pasted.set} calls{?} uses{}
-native.landOn exits{value} faults{} reads{} writes{} calls{} uses{}
-native.leaveField exits{value} faults{} reads{native.field.get} writes{native.field.set} calls{} uses{}
-native.leaveRow exits{value} faults{} reads{mail.peek.get} writes{} calls{mail.peek.hide} uses{}
-native.leaveUnread exits{value} faults{} reads{native.place.get,native.shown.get} writes{} calls{mail.hope.mark,native.showBox} uses{}
-native.movePick exits{value} faults{} reads{?} writes{ui.paletteAt.set} calls{} uses{native.picks}
-native.openMail exits{value} faults{?} reads{native.place.get,native.shown.get} writes{native.place.set,native.shown.set} calls{?,mail.peek.hide,native.follow,native.receive} uses{}
-native.othersOf exits{value} faults{} reads{?} writes{} calls{} uses{}
-native.peekSpot exits{value} faults{} reads{} writes{} calls{native.boundsOf} uses{native.seats}
-native.pickGroup exits{value} faults{} reads{} writes{} calls{ui.flipGroup,ui.moveGroup} uses{}
-native.pickItem exits{value} faults{?} reads{?} writes{} calls{?,native.goTo,ui.openPalette,ui.toggleRail} uses{native.picks}
-native.press exits{value} faults{} reads{ui.paletteOpen.get} writes{} calls{mail.peek.hide,native.chord,native.pressPlain,native.writing} uses{}
-native.pressG exits{value} faults{} reads{native.lastG.get} writes{native.lastG.set} calls{native.step} uses{}
-native.pressMail exits{value} faults{} reads{} writes{} calls{native.act,native.answer,native.stepThread} uses{}
-native.pressPlain exits{value} faults{?} reads{} writes{} calls{?,native.pressMail,native.step} uses{}
-native.readScale exits{value} faults{} reads{native.scale.get} writes{native.scale.set} calls{} uses{native.host}
-native.receive exits{value} faults{} reads{native.place.get} writes{native.shown.set} calls{} uses{}
-native.saveRecipe exits{value} faults{} reads{?} writes{} calls{mail.recipe.saveDraft} uses{native.recipeFields}
-native.scrollTo exits{value} faults{} reads{native.seer.get} writes{} calls{native.landOn,native.sideOf} uses{}
-native.searchIn exits{value} faults{} reads{} writes{} calls{} uses{}
-native.seeTop exits{value} faults{} reads{native.seer.get,native.top.get} writes{native.top.set} calls{mail.peek.hide} uses{native.seats}
-native.showBox exits{value} faults{?} reads{native.place.get} writes{native.place.set,native.shown.set,ui.armed.set} calls{?} uses{}
-native.showImages exits{value} faults{} reads{native.place.get} writes{} calls{native.openMail} uses{}
-native.showNth exits{value} faults{} reads{?} writes{} calls{native.showBox} uses{native.boxes}
-native.showPalette exits{value} faults{} reads{} writes{} calls{ui.openPalette} uses{}
-native.showScreen exits{value} faults{} reads{native.place.get} writes{native.place.set,native.shown.set} calls{} uses{}
-native.sideOf exits{value} faults{} reads{} writes{} calls{} uses{}
-native.step exits{value} faults{} reads{native.order.get,native.place.get} writes{} calls{native.openMail} uses{}
-native.stepThread exits{value} faults{} reads{native.shown.get} writes{} calls{native.openMail} uses{}
-native.typeQuery exits{value} faults{} reads{} writes{ui.paletteAt.set,ui.paletteQuery.set} calls{} uses{}
-native.writing exits{value} faults{} reads{native.field.get,ui.draft.get} writes{} calls{} uses{}
-net.json exits{value} faults{} reads{} writes{} calls{net.send,net.shape} uses{}
-net.once exits{value} faults{} reads{} writes{} calls{net.request} uses{}
-net.request exits{value} faults{} reads{} writes{} calls{} uses{}
-net.send exits{value} faults{} reads{} writes{} calls{net.once} uses{}
-net.shape exits{value} faults{} reads{} writes{} calls{} uses{}
-notify.announce exits{value} faults{} reads{} writes{} calls{} uses{}
-oauth.who exits{value} faults{} reads{} writes{} calls{} uses{}
-pages.ahead exits{value} faults{?} reads{native.order.get,native.scale.get,pages.room.get} writes{} calls{?,pages.draw,pages.key} uses{}
-pages.capture exits{value} faults{} reads{} writes{} calls{pages.put} uses{}
-pages.draw exits{value} faults{} reads{pages.drawn.get} writes{} calls{pages.paint} uses{pages.engine}
-pages.drawShown exits{value} faults{} reads{native.shown.get} writes{pages.failed.set} calls{pages.ahead,pages.draw,pages.key} uses{}
-pages.key exits{value} faults{} reads{} writes{} calls{} uses{}
-pages.paint exits{value} faults{} reads{} writes{} calls{pages.paintOn} uses{pages.engine}
-pages.paintOn exits{value} faults{} reads{} writes{} calls{pages.capture} uses{}
-pages.put exits{value} faults{} reads{pages.drawn.get} writes{pages.drawn.set} calls{} uses{}
-pages.ready exits{value} faults{} reads{} writes{} calls{} uses{pages.engine}
-panes.drag exits{value} faults{} reads{panes.held.get,ui.layout.get,ui.railOpen.get} writes{ui.layout.set} calls{ui.toggleRail} uses{}
-panes.dragAccount exits{value} faults{} reads{?,panes.carried.get} writes{panes.carried.set} calls{native.boundsOf,ui.moveAccount} uses{native.accounts,native.seats}
-panes.drop exits{value} faults{} reads{ui.layout.get} writes{panes.held.set} calls{ui.saveLayout} uses{}
-panes.dropAccount exits{value} faults{} reads{panes.carried.get} writes{panes.carried.set} calls{ui.saveOrder} uses{}
-panes.grab exits{value} faults{} reads{panes.held.get,panes.lastGrab.get,ui.layout.get,ui.railOpen.get} writes{panes.held.set,panes.lastGrab.set} calls{panes.reset} uses{}
-panes.grabAccount exits{value} faults{} reads{} writes{panes.carried.set} calls{} uses{}
-panes.reset exits{value} faults{} reads{ui.layout.get} writes{} calls{ui.saveLayout} uses{}
-push.logins exits{value} faults{} reads{} writes{} calls{auth.token,store.accounts} uses{}
-push.news exits{value} faults{} reads{} writes{} calls{sync.queue} uses{}
-recipe.code exits{value} faults{} reads{} writes{} calls{recipe.pieceAfter,recipe.shapeRegex} uses{}
-recipe.draft.do exits{draft,gone} faults{} reads{} writes{} calls{recipe.labelOf,recipe.linkDraft,recipe.shapeOf,recipe.subjectCue,store.message.find,store.raw.read} uses{}
-recipe.drop.do exits{dropped,gone} faults{?} reads{} writes{} calls{?} uses{}
-recipe.finds exits{value} faults{} reads{} writes{} calls{recipe.code,recipe.for,recipe.link} uses{}
-recipe.for exits{value} faults{} reads{} writes{} calls{recipe.load,recipe.senderFits} uses{}
-recipe.import.do exits{imported} faults{?} reads{} writes{} calls{?,recipe.put} uses{}
-recipe.labelOf exits{value} faults{} reads{} writes{} calls{} uses{}
-recipe.link exits{value} faults{} reads{} writes{} calls{route.anchors} uses{}
-recipe.linkDraft exits{link} faults{} reads{} writes{} calls{} uses{}
-recipe.load exits{value} faults{} reads{} writes{} calls{} uses{}
-recipe.mailParts exits{value} faults{} reads{} writes{} calls{render.readMime,route.plain} uses{}
-recipe.pieceAfter exits{value} faults{} reads{} writes{} calls{} uses{}
-recipe.put exits{value} faults{} reads{} writes{} calls{} uses{}
-recipe.sample exits{value} faults{} reads{} writes{} calls{recipe.senderFits} uses{}
-recipe.save.do exits{saved} faults{?} reads{} writes{} calls{?,recipe.put} uses{}
-recipe.senderFits exits{value} faults{} reads{} writes{} calls{} uses{}
-recipe.shapeOf exits{value} faults{} reads{} writes{} calls{} uses{}
-recipe.shapeRegex exits{value} faults{} reads{} writes{} calls{} uses{}
-recipe.subjectCue exits{value} faults{} reads{} writes{} calls{} uses{}
-recipe.try.do exits{tried} faults{} reads{} writes{} calls{recipe.code,recipe.link,recipe.mailParts,recipe.sample} uses{}
-render.attachment exits{value} faults{} reads{} writes{} calls{render.readMime} uses{}
-render.boxOf exits{value} faults{} reads{} writes{} calls{render.sizeOf} uses{}
-render.brief exits{value} faults{} reads{} writes{} calls{render.readMime} uses{}
-render.message exits{value} faults{} reads{} writes{} calls{render.placeholder,render.proxyLink,render.readMime,render.text} uses{}
-render.placeholder exits{value} faults{} reads{} writes{} calls{render.boxOf} uses{}
-render.proxyLink exits{value} faults{} reads{} writes{} calls{} uses{}
-render.readMime exits{value} faults{} reads{} writes{} calls{net.shape} uses{}
-render.sizeOf exits{value} faults{} reads{} writes{} calls{} uses{}
-render.text exits{value} faults{} reads{} writes{} calls{} uses{}
-render.textOf exits{value} faults{} reads{} writes{} calls{render.readMime} uses{}
-route.act exits{value} faults{} reads{} writes{} calls{route.domainOf,route.finds,route.fired,route.perform,route.rulesFor,route.verified} uses{}
-route.anchors exits{value} faults{} reads{} writes{} calls{} uses{}
-route.app exits{value} faults{} reads{} writes{} calls{store.prefs.load} uses{}
-route.arrive exits{value} faults{?} reads{} writes{} calls{?,route.act,route.skipped,route.wanted,store.message.find} uses{}
-route.attachment exits{value} faults{} reads{} writes{} calls{route.serveAttachment} uses{}
-route.cid exits{value} faults{} reads{} writes{} calls{route.serveAttachment} uses{}
-route.codeIn exits{value} faults{} reads{} writes{} calls{route.codeNear} uses{}
-route.codeNear exits{value} faults{} reads{} writes{} calls{} uses{}
-route.copyFound exits{value} faults{} reads{} writes{} calls{route.use} uses{}
-route.domainOf exits{value} faults{} reads{} writes{} calls{} uses{}
-route.drop exits{value} faults{} reads{} writes{} calls{} uses{}
-route.drop.do exits{dropped,gone} faults{?} reads{} writes{} calls{?,route.drop} uses{}
-route.face exits{value} faults{} reads{} writes{} calls{face.draw,face.icon,face.sites} uses{}
-route.finds exits{value} faults{} reads{} writes{} calls{recipe.finds,recipe.mailParts,route.codeIn,route.domainOf,route.signinIn} uses{}
-route.fired exits{value} faults{} reads{} writes{} calls{} uses{}
-route.fit exits{value} faults{} reads{} writes{} calls{} uses{}
-route.fontFile exits{value} faults{} reads{} writes{} calls{} uses{}
-route.fontPreview exits{value} faults{} reads{} writes{} calls{font.faceCss} uses{}
-route.head exits{value} faults{} reads{} writes{} calls{} uses{}
-route.image exits{value} faults{} reads{} writes{} calls{render.proxyLink} uses{}
-route.launch exits{value} faults{} reads{} writes{} calls{route.targets} uses{}
-route.load exits{value} faults{} reads{} writes{} calls{} uses{}
-route.match exits{code,link,signin,value} faults{} reads{} writes{} calls{route.domainOf,route.fit,route.load} uses{}
-route.mcp exits{value} faults{} reads{} writes{} calls{mcp.answer,mcp.hosts} uses{}
-route.mcp.get exits{value} faults{} reads{} writes{} calls{} uses{}
-route.notice exits{value} faults{} reads{} writes{} calls{} uses{}
-route.oauthCallback exits{value} faults{?} reads{} writes{} calls{?,app.focus,auth.finish,route.notice,store.account.save,sync.queue} uses{}
-route.oauthStart exits{value} faults{} reads{} writes{} calls{auth.begin,route.notice} uses{}
-route.openFound exits{value} faults{} reads{} writes{} calls{route.launch,route.targetName,route.use} uses{}
-route.perform exits{value} faults{} reads{} writes{} calls{route.copyFound,route.openFound} uses{}
-route.plain exits{value} faults{} reads{} writes{} calls{} uses{}
-route.profiles.chromium exits{value} faults{} reads{} writes{} calls{} uses{}
-route.profiles.firefox exits{value} faults{} reads{} writes{} calls{} uses{}
-route.put exits{value} faults{} reads{} writes{} calls{} uses{}
-route.root exits{value} faults{} reads{} writes{} calls{route.oauthCallback} uses{}
-route.rulesFor exits{value} faults{} reads{} writes{} calls{route.match,route.signinRule} uses{}
-route.serveAttachment exits{value} faults{} reads{} writes{} calls{mail.source,mail.splitId,render.attachment,store.accounts} uses{}
-route.set.do exits{refused,set} faults{?} reads{} writes{} calls{?,route.put} uses{}
-route.signinIn exits{value} faults{} reads{} writes{} calls{route.anchors} uses{}
-route.signinRule exits{value} faults{} reads{} writes{} calls{route.match} uses{}
-route.skipped exits{value} faults{} reads{} writes{} calls{} uses{}
-route.targetName exits{value} faults{} reads{} writes{} calls{route.targets} uses{}
-route.targets exits{value} faults{?} reads{} writes{} calls{?} uses{}
-route.targets.load exits{value} faults{} reads{} writes{} calls{route.targets} uses{}
-route.themeSheet exits{value} faults{} reads{font.css.get,theme.css.get} writes{} calls{} uses{}
-route.use exits{value} faults{} reads{} writes{} calls{} uses{}
-route.verified exits{value} faults{} reads{} writes{} calls{route.head} uses{}
-route.wanted exits{value} faults{} reads{} writes{} calls{route.domainOf,route.fit,route.load} uses{}
-send.build exits{value} faults{} reads{} writes{} calls{} uses{}
-send.by exits{value} faults{} reads{} writes{} calls{google.send} uses{}
-send.name exits{value} faults{} reads{} writes{} calls{} uses{}
-send.quote exits{value} faults{} reads{} writes{} calls{send.quoteHead} uses{}
-send.quoteHead exits{value} faults{} reads{} writes{} calls{send.name} uses{}
-signin.open.do exits{opened} faults{} reads{} writes{} calls{} uses{}
-store.account.drop exits{gone,removed} faults{} reads{} writes{} calls{} uses{}
-store.account.save exits{value} faults{} reads{} writes{} calls{} uses{}
-store.account.synced exits{value} faults{} reads{} writes{} calls{} uses{}
-store.accounts exits{value} faults{} reads{} writes{} calls{} uses{}
-store.accounts.load exits{value} faults{} reads{} writes{} calls{store.accounts} uses{}
-store.act exits{value} faults{} reads{} writes{} calls{} uses{}
-store.addresses exits{value} faults{} reads{} writes{} calls{} uses{}
-store.alias exits{value} faults{} reads{} writes{} calls{} uses{}
-store.apply exits{value} faults{} reads{} writes{} calls{store.fold} uses{}
-store.body.index exits{value} faults{} reads{} writes{} calls{store.fold} uses{}
-store.box exits{value} faults{} reads{} writes{} calls{} uses{}
-store.box.touch exits{value} faults{} reads{} writes{} calls{} uses{}
-store.boxPlaces exits{value} faults{} reads{} writes{} calls{store.accounts,store.box} uses{}
-store.boxes.watched exits{value} faults{} reads{} writes{} calls{} uses{}
-store.chunks.coverage exits{value} faults{} reads{} writes{} calls{} uses{}
-store.chunks.keep exits{value} faults{} reads{} writes{} calls{} uses{}
-store.chunks.nearest exits{value} faults{} reads{} writes{} calls{} uses{}
-store.chunks.pending exits{value} faults{} reads{} writes{} calls{} uses{}
-store.chunks.unchunked exits{value} faults{} reads{} writes{} calls{} uses{}
-store.chunks.vectors exits{value} faults{} reads{} writes{} calls{} uses{}
-store.depth exits{value} faults{} reads{} writes{} calls{} uses{}
-store.depth.set exits{value} faults{} reads{} writes{} calls{} uses{}
-store.filterParams exits{value} faults{} reads{} writes{} calls{store.match,store.placeParams,store.searchKey} uses{}
-store.fold exits{value} faults{} reads{} writes{} calls{} uses{}
-store.folders.counts exits{value} faults{} reads{} writes{} calls{} uses{}
-store.folders.load exits{value} faults{} reads{} writes{} calls{} uses{}
-store.folders.save exits{value} faults{} reads{} writes{} calls{} uses{}
-store.hits.keep exits{value} faults{} reads{} writes{} calls{store.apply} uses{}
-store.match exits{value} faults{} reads{} writes{} calls{store.fold} uses{}
-store.message.find exits{value} faults{} reads{} writes{} calls{} uses{}
-store.message.flag exits{value} faults{} reads{} writes{} calls{} uses{}
-store.messages.keys exits{value} faults{} reads{} writes{} calls{store.rows} uses{}
-store.messages.load exits{value} faults{} reads{} writes{} calls{store.box,store.rows} uses{}
-store.newerIn exits{value} faults{} reads{} writes{} calls{} uses{}
-store.older exits{value} faults{} reads{} writes{} calls{} uses{}
-store.overview exits{value} faults{} reads{} writes{} calls{store.filterParams} uses{}
-store.own exits{value} faults{} reads{} writes{} calls{} uses{}
-store.pages.load exits{value} faults{} reads{} writes{} calls{store.boxPlaces,store.depth} uses{}
-store.placeParams exits{value} faults{} reads{} writes{} calls{} uses{}
-store.places exits{value} faults{} reads{} writes{} calls{} uses{}
-store.pref.set exits{value} faults{} reads{} writes{} calls{} uses{}
-store.prefs.load exits{value} faults{} reads{} writes{} calls{} uses{}
-store.raw.keep exits{value} faults{} reads{} writes{} calls{} uses{}
-store.raw.read exits{value} faults{} reads{} writes{} calls{} uses{}
-store.raws.missing exits{value} faults{} reads{} writes{} calls{} uses{}
-store.rows exits{value} faults{} reads{} writes{} calls{store.alias,store.own} uses{}
-store.search.note exits{value} faults{} reads{} writes{} calls{} uses{}
-store.search.rank exits{value} faults{} reads{} writes{} calls{store.chunks.nearest,store.match,store.rows,store.searchKey} uses{}
-store.searchKey exits{value} faults{} reads{} writes{} calls{} uses{}
-store.searches.load exits{value} faults{} reads{} writes{} calls{store.searchKey} uses{}
-store.send.claim exits{value} faults{} reads{} writes{} calls{} uses{}
-store.send.finish exits{value} faults{} reads{} writes{} calls{} uses{}
-store.thread exits{value} faults{} reads{} writes{} calls{} uses{}
-store.trust exits{trusted,untrusted} faults{} reads{} writes{} calls{} uses{}
-store.trusted.is exits{value} faults{} reads{} writes{} calls{} uses{}
-store.trusted.load exits{value} faults{} reads{} writes{} calls{} uses{}
-store.window exits{value} faults{} reads{} writes{} calls{store.filterParams,store.rows} uses{}
-sync.account exits{value} faults{} reads{} writes{} calls{auth.token,store.folders.save,sync.foldersBy,sync.keep,sync.pullBy} uses{}
-sync.actBy exits{value} faults{} reads{} writes{} calls{google.act,imap.act} uses{}
-sync.ahead exits{value} faults{?} reads{} writes{} calls{?,store.accounts,sync.prefetch.account,sync.queueIndex} uses{}
-sync.all exits{value} faults{} reads{} writes{} calls{calendar.states.load,store.accounts,store.boxes.watched,sync.queue,sync.queueIndex} uses{}
-sync.box exits{value} faults{} reads{} writes{} calls{auth.token,store.accounts,store.apply,store.box.touch,sync.folderPullBy} uses{}
-sync.calendar exits{value} faults{} reads{} writes{} calls{calendar.keep,store.accounts,sync.calendar.failure,sync.calendar.mark,sync.calendar.pull} uses{}
-sync.calendar.failure exits{value} faults{} reads{} writes{} calls{} uses{}
-sync.calendar.mark exits{value} faults{?} reads{} writes{} calls{?,calendar.note} uses{}
-sync.calendar.pull exits{value} faults{} reads{} writes{} calls{auth.token,calendar.by} uses{}
-sync.countLater exits{value} faults{?} reads{} writes{} calls{?,auth.token,store.accounts,sync.counts} uses{}
-sync.counts exits{value} faults{} reads{} writes{} calls{store.folders.counts,store.folders.load,sync.countsBy} uses{}
-sync.countsBy exits{value} faults{} reads{} writes{} calls{google.counts,imap.counts} uses{}
-sync.find exits{value} faults{?} reads{} writes{} calls{?,store.accounts,store.hits.keep,store.search.note,sync.findAt} uses{}
-sync.findAt exits{value} faults{} reads{} writes{} calls{auth.token,store.places,sync.findBy} uses{}
-sync.findBy exits{value} faults{} reads{} writes{} calls{google.find,imap.find} uses{}
-sync.findEverywhere exits{value} faults{?} reads{} writes{} calls{?,store.accounts,store.search.note,store.searchKey,store.searches.load,sync.queue} uses{}
-sync.folderPullBy exits{value} faults{} reads{} writes{} calls{google.folderPull,imap.pull} uses{}
-sync.foldersBy exits{value} faults{} reads{} writes{} calls{google.folders,imap.folders} uses{}
-sync.inbox exits{value} faults{?} reads{} writes{} calls{?,notify.announce,store.account.synced,store.accounts,sync.account,sync.outcome,sync.queue} uses{}
-sync.index exits{value} faults{} reads{} writes{} calls{render.textOf,store.chunks.keep,store.chunks.pending,store.chunks.unchunked,store.chunks.vectors,sync.queueIndex} uses{}
-sync.job exits{value} faults{} reads{mail.syncing.get} writes{mail.syncing.set} calls{sync.index,sync.task} uses{}
-sync.keep exits{value} faults{} reads{} writes{} calls{store.apply} uses{}
-sync.mailTask exits{value} faults{?} reads{} writes{} calls{?,sync.ahead,sync.box,sync.countLater,sync.find,sync.inbox,sync.markRemote,sync.older} uses{}
-sync.markBy exits{value} faults{} reads{} writes{} calls{google.mark,imap.mark} uses{}
-sync.markRemote exits{value} faults{?} reads{} writes{} calls{?,auth.token,store.accounts,store.message.flag,sync.markBy} uses{}
-sync.now exits{value} faults{?} reads{} writes{} calls{?,sync.spin} uses{}
-sync.older exits{value} faults{?} reads{} writes{} calls{?,store.older,sync.older.pull} uses{}
-sync.older.pull exits{value} faults{} reads{} writes{} calls{auth.token,store.accounts,store.apply,store.boxPlaces,sync.olderBy} uses{}
-sync.olderBy exits{value} faults{} reads{} writes{} calls{google.older,imap.older} uses{}
-sync.outcome exits{value} faults{} reads{} writes{} calls{} uses{}
-sync.prefetch.account exits{value} faults{} reads{} writes{} calls{auth.token,mail.keepSource,store.raws.missing,sync.rawsBy} uses{}
-sync.pullBy exits{delta,full,reset} faults{} reads{} writes{} calls{google.pull,imap.pull} uses{}
-sync.queue exits{value} faults{} reads{} writes{} calls{store.accounts} uses{}
-sync.queueIndex exits{value} faults{} reads{} writes{} calls{} uses{}
-sync.quick exits{value} faults{} reads{} writes{} calls{store.accounts,sync.queue} uses{}
-sync.rawBy exits{value} faults{} reads{} writes{} calls{google.raw,imap.raw} uses{}
-sync.rawsBy exits{value} faults{} reads{} writes{} calls{google.raws,imap.raws} uses{}
-sync.spin exits{value} faults{} reads{?,sync.icon.get} writes{sync.icon.set} calls{} uses{}
-sync.task exits{value} faults{} reads{} writes{} calls{sync.calendar,sync.mailTask} uses{}
-theme.choose.do exits{chosen,unknown} faults{} reads{} writes{theme.choice.set} calls{theme.refresh,theme.sheet.load} uses{}
-theme.colors exits{value} faults{} reads{} writes{} calls{theme.toml} uses{}
-theme.desktop exits{value} faults{} reads{} writes{} calls{theme.shape,theme.sheet} uses{}
-theme.fileOf exits{value} faults{} reads{} writes{} calls{} uses{}
-theme.list.load exits{value} faults{} reads{} writes{} calls{theme.fileOf,theme.swatch} uses{}
-theme.refresh exits{value} faults{} reads{theme.choice.get,theme.css.get} writes{theme.css.set} calls{theme.desktop,theme.sheet.load} uses{}
-theme.shape exits{value} faults{} reads{} writes{} calls{} uses{}
-theme.sheet exits{value} faults{} reads{} writes{} calls{theme.colors} uses{}
-theme.sheet.load exits{value} faults{} reads{} writes{} calls{theme.fileOf,theme.shape,theme.sheet} uses{}
-theme.swatch exits{value} faults{} reads{} writes{} calls{theme.colors,theme.shape,theme.sheet} uses{}
-theme.toml exits{value} faults{} reads{} writes{} calls{} uses{}
-typefaces.addresses exits{value} faults{} reads{} writes{} calls{} uses{}
-typefaces.file exits{value} faults{} reads{} writes{} calls{} uses{native.host}
-typefaces.load exits{value} faults{} reads{native.families.get,typefaces.register.get,typefaces.states.get} writes{native.families.set,typefaces.states.set} calls{typefaces.addresses,typefaces.file,typefaces.ownName} uses{typefaces.asked}
-typefaces.ownName exits{value} faults{} reads{} writes{} calls{} uses{}
-ui.arm exits{value} faults{} reads{} writes{ui.armed.set} calls{} uses{}
-ui.beginSend exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{}
-ui.closeDraft exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{}
-ui.editDraft exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{}
-ui.editFolders exits{value} faults{} reads{ui.foldersEdited.get} writes{ui.foldersEdited.set} calls{} uses{}
-ui.endSend exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{}
-ui.flipGroup exits{value} faults{} reads{ui.groupOrder.get} writes{} calls{ui.moveGroup} uses{}
-ui.flipRail exits{value} faults{} reads{ui.railOpen.get} writes{ui.railOpen.set} calls{} uses{}
-ui.flipWide exits{value} faults{} reads{ui.wide.get} writes{ui.wide.set} calls{} uses{}
-ui.holdGroup exits{value} faults{} reads{} writes{ui.groupDrag.set} calls{} uses{}
-ui.leave exits{value} faults{} reads{} writes{} calls{} uses{}
-ui.moveAccount exits{value} faults{} reads{} writes{ui.accountOrder.set} calls{} uses{}
-ui.moveGroup exits{value} faults{} reads{ui.groupOrder.get} writes{} calls{ui.setGrouping} uses{}
-ui.openPalette exits{value} faults{} reads{} writes{ui.paletteAt.set,ui.paletteOpen.set,ui.paletteQuery.set} calls{} uses{}
-ui.saveLayout exits{value} faults{} reads{} writes{ui.layout.set} calls{} uses{}
-ui.saveOrder exits{value} faults{} reads{ui.accountOrder.get} writes{} calls{} uses{}
-ui.setDateStep exits{value} faults{} reads{ui.groupOrder.get} writes{} calls{ui.setGrouping} uses{}
-ui.setGrouping exits{value} faults{} reads{} writes{ui.groupOrder.set,ui.grouping.set} calls{} uses{}
-ui.setStacked exits{value} faults{} reads{} writes{ui.stacked.set} calls{} uses{}
-ui.startDraft exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{}
-ui.toggleAccount exits{value} faults{} reads{ui.shutAccounts.get} writes{ui.shutAccounts.set} calls{} uses{}
-ui.toggleRail exits{value} faults{?} reads{ui.railOpen.get} writes{} calls{?,ui.flipRail} uses{}
-ui.toggleWide exits{value} faults{?} reads{ui.wide.get} writes{} calls{?,ui.flipWide} uses{}
-ui.tryLook exits{value} faults{} reads{} writes{ui.look.set} calls{} uses{}
-update.check exits{value} faults{} reads{update.state.get} writes{update.state.set} calls{update.look} uses{}
-update.fetch exits{value} faults{} reads{} writes{} calls{update.getBytes} uses{}
-update.getBytes exits{value} faults{} reads{} writes{} calls{} uses{}
-update.install exits{value} faults{} reads{update.state.get} writes{update.state.set} calls{update.fetch,update.swap} uses{native.host}
-update.keepCurrent exits{} faults{} reads{} writes{} calls{update.check} uses{}
-update.layBeside exits{value} faults{} reads{} writes{} calls{} uses{native.host}
-update.look exits{value} faults{} reads{update.state.get} writes{update.state.set} calls{update.install,update.readRelease} uses{}
-update.pairs exits{value} faults{} reads{} writes{} calls{} uses{native.host}
-update.putBack exits{value} faults{} reads{} writes{} calls{} uses{}
-update.readRelease exits{value} faults{} reads{} writes{} calls{update.getBytes} uses{}
-update.restart exits{value} faults{} reads{} writes{} calls{} uses{native.host}
-update.swap exits{value} faults{} reads{} writes{} calls{update.layBeside,update.pairs,update.putBack} uses{}
-window.open exits{value} faults{} reads{} writes{native.seer.set,typefaces.register.set,window.screen.set} calls{} uses{}
+# tinker.graph 4
+account.remove.do exits{gone,removed} faults{?} reads{} writes{} calls{?,auth.forget,store.account.drop} uses{} tree{store.account.drop if auth.forget ?} own{1} depth{1} reach{2} weight{2}
+app.background.do exits{value} faults{?} reads{} writes{} calls{?,store.pref.set} uses{} tree{store.pref.set ?: ?} own{1} depth{1} reach{1} weight{1}
+app.ensureServer exits{value} faults{} reads{} writes{} calls{app.waitUp} uses{} tree{if ?: &&(app.waitUp) if if(app.waitUp if)} own{7} depth{2} reach{1} weight{10}
+app.focus exits{value} faults{} reads{} writes{} calls{app.hasNative} uses{} tree{app.hasNative if ?: .find if} own{3} depth{1} reach{1} weight{3}
+app.hasNative exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+app.open exits{value} faults{} reads{} writes{} calls{app.ensureServer,app.focus,app.window} uses{} tree{app.ensureServer app.focus if app.window} own{1} depth{2} reach{5} weight{18}
+app.quit.do exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+app.show.do exits{value} faults{} reads{} writes{mail.goto.set} calls{app.focus,app.window} uses{} tree{app.focus if app.window} own{1} depth{2} reach{3} weight{8}
+app.version.do exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+app.waitUp exits{value} faults{} reads{} writes{} calls{} uses{} tree{for(if)} own{3} depth{2} reach{0} weight{3}
+app.window exits{value} faults{} reads{} writes{} calls{app.hasNative} uses{} tree{app.hasNative if .filter .flatMap .map(?:) .find if} own{4} depth{2} reach{1} weight{4}
+auth.begin exits{value} faults{} reads{} writes{auth.pending.set} calls{auth.challenge,gmail.authUrl,google.authUrl,microsoft.authUrl} uses{} tree{auth.challenge switch(case(google.authUrl) case(microsoft.authUrl) case(gmail.authUrl))} own{1} depth{2} reach{7} weight{11}
+auth.challenge exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+auth.exchangeBy exits{value} faults{} reads{} writes{} calls{gmail.exchange,google.exchange,microsoft.exchange} uses{} tree{switch(case(google.exchange) case(microsoft.exchange) case(gmail.exchange))} own{1} depth{4} reach{12} weight{64}
+auth.finish exits{signed,unknown} faults{} reads{?,auth.pending.of} writes{?,auth.access.set,auth.pending.delete} calls{auth.exchangeBy} uses{} tree{if if auth.exchangeBy} own{2} depth{4} reach{13} weight{66}
+auth.forget exits{value} faults{} reads{?} writes{?,auth.access.delete} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+auth.refreshBy exits{value} faults{} reads{} writes{} calls{gmail.refresh,google.refresh,microsoft.refresh} uses{} tree{switch(case(google.refresh) case(microsoft.refresh) case(gmail.refresh))} own{1} depth{4} reach{10} weight{51}
+auth.token exits{value} faults{} reads{?,auth.access.of} writes{?,auth.access.set} calls{auth.refreshBy} uses{} tree{&& ?: && if if auth.refreshBy ?: if} own{7} depth{4} reach{11} weight{58}
+backend.comesUp exits{value} faults{} reads{} writes{} calls{} uses{} tree{for(if)} own{3} depth{2} reach{0} weight{3}
+backend.freshen exits{value} faults{?} reads{} writes{} calls{?,backend.wake} uses{native.host} tree{? .catch if && ?: if ? .catch if backend.wake} own{5} depth{2} reach{2} weight{15}
+backend.handOver exits{value} faults{?} reads{} writes{} calls{?} uses{} tree{? .then .then .then} own{0} depth{1} reach{0} weight{0}
+backend.wake exits{value} faults{} reads{} writes{} calls{backend.comesUp} uses{native.host} tree{if && ?: &&(backend.comesUp) if if backend.comesUp ?:} own{7} depth{2} reach{1} weight{10}
+calendar.answerBy exits{value} faults{} reads{} writes{} calls{calendar.google.answer,calendar.graph.answer} uses{} tree{if(calendar.graph.answer) calendar.google.answer} own{1} depth{3} reach{7} weight{30}
+calendar.by exits{value} faults{} reads{} writes{} calls{calendar.google,calendar.graph} uses{} tree{if(calendar.graph) calendar.google} own{1} depth{5} reach{13} weight{85}
+calendar.events.load exits{value} faults{} reads{} writes{} calls{} uses{} tree{?? .map} own{0} depth{1} reach{0} weight{0}
+calendar.google exits{value} faults{} reads{} writes{} calls{calendar.google.events,net.json} uses{} tree{net.json .filter(|| &&) for(?? calendar.google.events)} own{3} depth{5} reach{9} weight{60}
+calendar.google.answer exits{value} faults{} reads{} writes{} calls{net.json} uses{} tree{net.json .some if net.json .map(?:)} own{3} depth{3} reach{5} weight{26}
+calendar.google.events exits{value} faults{} reads{} writes{} calls{calendar.google.page} uses{} tree{for(calendar.google.page if)} own{3} depth{4} reach{8} weight{62}
+calendar.google.item exits{value} faults{} reads{} writes{} calls{calendar.when} uses{} tree{calendar.when ?? calendar.when ?? .find ?: ?:(??)} own{2} depth{2} reach{1} weight{5}
+calendar.google.page exits{value} faults{} reads{} writes{} calls{calendar.google.item,net.json} uses{} tree{?: net.json .filter .map(calendar.google.item) ??} own{1} depth{3} reach{7} weight{35}
+calendar.graph exits{value} faults{} reads{} writes{} calls{calendar.graph.events,net.json} uses{} tree{net.json for(calendar.graph.events)} own{1} depth{5} reach{8} weight{52}
+calendar.graph.answer exits{value} faults{} reads{} writes{} calls{net.json} uses{} tree{net.json if net.json} own{1} depth{3} reach{5} weight{24}
+calendar.graph.events exits{value} faults{} reads{} writes{} calls{calendar.graph.item,net.json} uses{} tree{&& for(net.json .filter for(calendar.graph.item) ??)} own{4} depth{4} reach{7} weight{59}
+calendar.graph.item exits{value} faults{} reads{} writes{} calls{calendar.when} uses{} tree{|| calendar.when calendar.when ?? ?:(??) ||} own{3} depth{2} reach{1} weight{6}
+calendar.keep exits{value} faults{} reads{} writes{} calls{} uses{} tree{.transaction(for)} own{2} depth{2} reach{0} weight{2}
+calendar.note exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+calendar.states.load exits{value} faults{} reads{} writes{} calls{} uses{} tree{??} own{0} depth{0} reach{0} weight{0}
+calendar.when exits{value} faults{} reads{} writes{} calls{} uses{} tree{if(?:)} own{3} depth{2} reach{0} weight{3}
+code.copy.do exits{copied,unavailable} faults{} reads{} writes{} calls{} uses{} tree{?:} own{1} depth{1} reach{0} weight{1}
+compose.addresses exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+compose.send exits{value} faults{?} reads{} writes{} calls{?,compose.addresses,compose.words,ui.beginSend,ui.endSend} uses{} tree{ui.beginSend if compose.addresses compose.addresses ? .catch ui.endSend compose.words} own{1} depth{1} reach{4} weight{7}
+compose.words exits{value} faults{} reads{} writes{} calls{} uses{} tree{switch(case case case case)} own{1} depth{1} reach{0} weight{1}
+desktop.copy exits{value} faults{} reads{} writes{} calls{} uses{native.host} tree{.find if ?:} own{2} depth{1} reach{0} weight{2}
+desktop.open exits{value} faults{} reads{} writes{} calls{} uses{native.host} tree{} own{0} depth{0} reach{0} weight{0}
+desktop.warn exits{value} faults{} reads{} writes{} calls{} uses{native.host} tree{|| if} own{2} depth{1} reach{0} weight{2}
+draft.block exits{value} faults{} reads{} writes{} calls{draft.inline} uses{} tree{.map(draft.inline) if if .map} own{2} depth{2} reach{1} weight{3}
+draft.html exits{value} faults{} reads{} writes{} calls{draft.block} uses{} tree{?: for(for(??(.find) if)) .map(draft.block)} own{7} depth{3} reach{2} weight{14}
+draft.inline exits{value} faults{} reads{} writes{} calls{} uses{} tree{.replaceAll} own{0} depth{1} reach{0} weight{0}
+draft.post exits{value} faults{} reads{ui.draft.get} writes{} calls{compose.send} uses{} tree{|| if compose.send} own{2} depth{1} reach{5} weight{9}
+draft.prefix exits{value} faults{} reads{} writes{} calls{} uses{} tree{?? && ?:} own{2} depth{1} reach{0} weight{2}
+draft.press exits{value} faults{} reads{} writes{} calls{draft.post,draft.style} uses{} tree{?: ?: if(draft.style) && else(draft.post) else} own{6} depth{4} reach{15} weight{87}
+draft.style exits{value} faults{} reads{draft.caret.get,ui.draft.get} writes{} calls{draft.prefix,draft.wrap,draft.write} uses{} tree{|| if || ?:(draft.wrap draft.prefix) draft.write} own{4} depth{3} reach{8} weight{36}
+draft.wordAt exits{value} faults{} reads{} writes{} calls{} uses{} tree{?? ??} own{0} depth{0} reach{0} weight{0}
+draft.wrap exits{value} faults{} reads{} writes{} calls{draft.wordAt} uses{} tree{draft.wordAt ?: && if || if} own{5} depth{1} reach{1} weight{5}
+draft.write exits{value} faults{} reads{ui.draft.get} writes{draft.caret.set} calls{draft.html,ui.editDraft} uses{} tree{&& while ui.editDraft draft.html} own{2} depth{3} reach{4} weight{18}
+drawer.open exits{value} faults{} reads{} writes{} calls{drawer.reach,drawer.shoot,drawer.view,drawer.within} uses{} tree{.flatMap drawer.view fn(&& for(.catch)) fn(??(drawer.view) fn fn(drawer.within drawer.reach if) fn(drawer.reach) fn(drawer.within) fn(drawer.within drawer.within) fn(drawer.shoot))} own{6} depth{4} reach{5} weight{29}
+drawer.reach exits{value} faults{} reads{} writes{} calls{} uses{} tree{while(&& if)} own{4} depth{2} reach{0} weight{4}
+drawer.shoot exits{value} faults{} reads{} writes{} calls{drawer.within} uses{} tree{if(drawer.within) drawer.within} own{1} depth{1} reach{1} weight{1}
+drawer.tryChrome exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+drawer.view exits{value} faults{} reads{} writes{} calls{drawer.tryChrome} uses{} tree{if .flatMap(??) for(drawer.tryChrome .catch if) ||} own{5} depth{2} reach{1} weight{6}
+drawer.within exits{value} faults{} reads{} writes{} calls{} uses{} tree{??} own{0} depth{0} reach{0} weight{0}
+face.attr exits{value} faults{} reads{} writes{} calls{} uses{} tree{?? ??} own{0} depth{0} reach{0} weight{0}
+face.draw exits{value} faults{} reads{} writes{} calls{face.style} uses{} tree{face.style ??} own{0} depth{1} reach{3} weight{8}
+face.fetchIcon exits{value} faults{} reads{} writes{} calls{face.get,face.iconLinks,face.image} uses{} tree{face.get ?:(.catch) face.iconLinks || for(face.image if)} own{5} depth{2} reach{6} weight{26}
+face.get exits{value} faults{} reads{} writes{} calls{} uses{} tree{.catch} own{0} depth{1} reach{0} weight{0}
+face.hash exits{value} faults{} reads{} writes{} calls{} uses{} tree{for(??)} own{1} depth{1} reach{0} weight{1}
+face.icon exits{value} faults{} reads{} writes{} calls{face.fetchIcon} uses{} tree{&& if(?:) face.fetchIcon ?? ??} own{4} depth{2} reach{7} weight{30}
+face.iconLinks exits{value} faults{} reads{} writes{} calls{face.link} uses{} tree{?? .flatMap(??(face.link)) .sort .map} own{0} depth{2} reach{3} weight{14}
+face.image exits{value} faults{} reads{} writes{} calls{face.get} uses{} tree{face.get if ??(??) .catch && && ?:} own{4} depth{1} reach{1} weight{4}
+face.link exits{value} faults{} reads{} writes{} calls{face.attr,face.score} uses{} tree{face.attr face.attr ?: || if face.attr face.score} own{3} depth{1} reach{2} weight{7}
+face.org exits{value} faults{} reads{} writes{} calls{} uses{} tree{?? ?? && ?:} own{2} depth{1} reach{0} weight{2}
+face.score exits{value} faults{} reads{} writes{} calls{} uses{} tree{|| ||(?:) ?:} own{4} depth{1} reach{0} weight{4}
+face.sites exits{value} faults{} reads{} writes{} calls{face.org} uses{} tree{|| ?:(face.org) ?:(??)} own{3} depth{2} reach{1} weight{7}
+face.style exits{value} faults{} reads{} writes{} calls{face.hash,face.org} uses{} tree{?: face.org ?: face.hash || face.hash ?? || ||} own{5} depth{1} reach{2} weight{8}
+faces.load exits{value} faults{} reads{} writes{faces.kept.set} calls{look.hex} uses{} tree{.catch if if ?:(.replaceAll(look.hex)) ?:} own{4} depth{4} reach{1} weight{10}
+folder.show.do exits{fixed,gone,shown} faults{?} reads{} writes{} calls{?,store.folders.load,store.pref.set,sync.queue} uses{} tree{store.folders.load .find if if store.pref.set ?: ? if(sync.queue)} own{4} depth{4} reach{4} weight{22}
+font.choose.do exits{chosen,unknown,unreachable} faults{} reads{} writes{font.choice.set,font.css.set} calls{font.sheet} uses{} tree{.some if font.sheet if if} own{3} depth{4} reach{4} weight{21}
+font.download exits{value} faults{} reads{} writes{} calls{} uses{} tree{.catch if} own{1} depth{1} reach{0} weight{1}
+font.faceCss exits{value} faults{} reads{} writes{} calls{font.download,font.keepFiles} uses{} tree{.find if if font.download ?:(font.keepFiles) if} own{4} depth{4} reach{2} weight{15}
+font.keepFiles exits{value} faults{} reads{} writes{} calls{font.download} uses{} tree{?? for(if(font.download if))} own{6} depth{3} reach{1} weight{11}
+font.list.load exits{value} faults{} reads{} writes{} calls{} uses{} tree{.map} own{0} depth{1} reach{0} weight{0}
+font.sheet exits{value} faults{} reads{} writes{} calls{font.faceCss} uses{} tree{.find if if font.faceCss ?:} own{3} depth{4} reach{3} weight{18}
+gmail.authUrl exits{value} faults{} reads{} writes{} calls{gmail.redirect} uses{} tree{gmail.redirect} own{0} depth{0} reach{1} weight{0}
+gmail.exchange exits{value} faults{} reads{} writes{} calls{gmail.redirect,net.json,oauth.who} uses{} tree{net.json gmail.redirect if oauth.who ??} own{1} depth{3} reach{7} weight{29}
+gmail.redirect exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+gmail.refresh exits{value} faults{} reads{} writes{} calls{net.json} uses{} tree{net.json} own{0} depth{3} reach{5} weight{23}
+google.act exits{value} faults{} reads{} writes{} calls{google.batchModify} uses{} tree{?:(?:) google.batchModify} own{3} depth{4} reach{6} weight{43}
+google.authUrl exits{value} faults{} reads{} writes{} calls{google.client} uses{} tree{google.client} own{0} depth{1} reach{1} weight{1}
+google.batchModify exits{value} faults{} reads{} writes{} calls{net.json} uses{} tree{for(net.json)} own{1} depth{4} reach{5} weight{40}
+google.client exits{value} faults{} reads{} writes{} calls{} uses{} tree{if} own{1} depth{1} reach{0} weight{1}
+google.counts exits{value} faults{} reads{} writes{} calls{net.json} uses{} tree{.map(net.json)} own{0} depth{4} reach{5} weight{39}
+google.delta exits{delta,reset} faults{} reads{} writes{} calls{google.metas,net.send,net.shape} uses{} tree{while(if net.send if if net.shape .catch for(for for)) .filter google.metas} own{15} depth{4} reach{8} weight{66}
+google.exchange exits{value} faults{} reads{} writes{} calls{google.client,net.json} uses{} tree{google.client net.json if net.json ??} own{1} depth{3} reach{6} weight{25}
+google.find exits{value} faults{} reads{} writes{} calls{google.metas,net.json} uses{} tree{net.json google.metas .map} own{0} depth{4} reach{9} weight{44}
+google.folderPull exits{value} faults{} reads{} writes{} calls{google.metas,net.json} uses{} tree{net.json google.metas .map ?:(.map)} own{1} depth{4} reach{9} weight{45}
+google.folders exits{value} faults{} reads{} writes{} calls{net.json} uses{} tree{net.json .filter .sort .map(??) .filter .sort .map} own{0} depth{3} reach{5} weight{23}
+google.full exits{full} faults{} reads{} writes{} calls{google.metas,net.json} uses{} tree{net.json net.json google.metas .map ?:(.map)} own{1} depth{4} reach{9} weight{45}
+google.mark exits{value} faults{} reads{} writes{} calls{google.batchModify} uses{} tree{?: google.batchModify} own{1} depth{4} reach{6} weight{41}
+google.meta exits{value} faults{} reads{} writes{} calls{mail.splitFrom,net.send,net.shape,store.addresses} uses{} tree{net.send if net.shape .catch && if .map mail.splitFrom ?? ?? store.addresses ?? ??} own{3} depth{3} reach{6} weight{23}
+google.metas exits{value} faults{} reads{} writes{} calls{google.meta} uses{} tree{for(.map(google.meta) .forEach(?:(??)))} own{4} depth{5} reach{7} weight{63}
+google.older exits{value} faults{} reads{} writes{} calls{google.metas,net.json} uses{} tree{net.json google.metas .map} own{0} depth{4} reach{9} weight{44}
+google.pull exits{delta,full,reset} faults{} reads{} writes{} calls{google.delta,google.full} uses{} tree{?:(google.full google.delta)} own{1} depth{5} reach{11} weight{96}
+google.raw exits{value} faults{} reads{} writes{} calls{net.json} uses{} tree{net.json} own{0} depth{3} reach{5} weight{23}
+google.raws exits{value} faults{} reads{} writes{} calls{google.raw} uses{} tree{for(.map(google.raw) .forEach(&&(??)))} own{2} depth{5} reach{6} weight{59}
+google.refresh exits{value} faults{} reads{} writes{} calls{google.client,net.json} uses{} tree{google.client net.json} own{0} depth{3} reach{6} weight{24}
+google.send exits{value} faults{} reads{} writes{} calls{net.json} uses{} tree{|| net.json} own{1} depth{3} reach{5} weight{24}
+host.chromiums exits{value} faults{} reads{} writes{} calls{} uses{} tree{?? .filter .flatMap .map(?:)} own{2} depth{2} reach{0} weight{2}
+host.folder exits{value} faults{} reads{} writes{} calls{} uses{} tree{||} own{1} depth{0} reach{0} weight{1}
+image.trust.do exits{trusted,untrusted} faults{?} reads{} writes{} calls{?,store.trust} uses{} tree{store.trust ?} own{0} depth{1} reach{1} weight{1}
+imap.act exits{value} faults{} reads{} writes{} calls{imap.login,imap.places} uses{} tree{imap.login imap.places || if(for(.run)) ?: .filter || if for(.run)} own{8} depth{3} reach{3} weight{10}
+imap.counts exits{value} faults{} reads{} writes{} calls{imap.login,net.shape} uses{} tree{imap.login for(.run net.shape)} own{1} depth{2} reach{2} weight{4}
+imap.find exits{value} faults{} reads{} writes{} calls{imap.login,imap.metas} uses{} tree{imap.login ?: .flatMap(??) for(.run imap.metas) .toSorted} own{2} depth{4} reach{4} weight{9}
+imap.folders exits{value} faults{} reads{} writes{} calls{imap.login,net.shape} uses{} tree{imap.login .run net.shape .filter .map(?: ?: ?:(??)) .sort(||)} own{7} depth{2} reach{2} weight{8}
+imap.login exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+imap.mark exits{value} faults{} reads{} writes{} calls{imap.login,imap.places} uses{} tree{imap.login imap.places for(.run)} own{1} depth{2} reach{3} weight{3}
+imap.metas exits{value} faults{} reads{} writes{} calls{net.shape,store.addresses} uses{} tree{net.shape .map(|| ?? store.addresses .map)} own{1} depth{3} reach{2} weight{3}
+imap.older exits{value} faults{} reads{} writes{} calls{imap.login,imap.metas} uses{} tree{imap.login .run imap.metas} own{0} depth{3} reach{4} weight{3}
+imap.place exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+imap.places exits{value} faults{} reads{} writes{} calls{imap.place} uses{} tree{for(imap.place ??) .map} own{1} depth{1} reach{1} weight{2}
+imap.pull exits{full} faults{} reads{} writes{} calls{imap.login,imap.metas} uses{} tree{imap.login .run imap.metas ?:(.map)} own{1} depth{3} reach{4} weight{4}
+imap.raw exits{value} faults{} reads{} writes{} calls{imap.login,imap.place,net.shape} uses{} tree{imap.login imap.place .run net.shape if} own{1} depth{1} reach{3} weight{2}
+imap.raws exits{value} faults{} reads{} writes{} calls{imap.login,imap.place,net.shape} uses{} tree{imap.login .map(imap.place) .groupBy for(.map .run net.shape for(if))} own{6} depth{3} reach{3} weight{10}
+inspect.address exits{value} faults{} reads{} writes{} calls{} uses{} tree{?? for(?:)} own{3} depth{2} reach{0} weight{3}
+invite.answer.do exits{answered,gone,missing,needs} faults{} reads{} writes{} calls{auth.token,calendar.answerBy,mail.owner,sync.queue} uses{} tree{mail.owner || if auth.token .then(calendar.answerBy) if(?: && if ?:) sync.queue} own{10} depth{4} reach{20} weight{96}
+invite.call exits{value} faults{} reads{} writes{} calls{} uses{} tree{|| ??} own{1} depth{0} reach{0} weight{1}
+invite.of exits{value} faults{} reads{} writes{} calls{invite.parse,render.readMime} uses{} tree{render.readMime .find if ?: invite.parse} own{2} depth{1} reach{8} weight{14}
+invite.parse exits{value} faults{} reads{} writes{} calls{invite.call,invite.people,invite.person,invite.repeat,invite.root} uses{} tree{invite.root || if if ?? invite.repeat invite.call invite.person invite.people} own{3} depth{1} reach{5} weight{11}
+invite.people exits{value} faults{} reads{} writes{} calls{invite.person} uses{} tree{.map .map(invite.person ??) .find ??} own{0} depth{2} reach{1} weight{3}
+invite.person exits{value} faults{} reads{} writes{} calls{} uses{} tree{if} own{1} depth{1} reach{0} weight{1}
+invite.repeat exits{value} faults{} reads{} writes{} calls{} uses{} tree{if if ?: .map(??) ?:} own{4} depth{1} reach{0} weight{4}
+invite.root exits{value} faults{} reads{} writes{} calls{} uses{} tree{for catch} own{2} depth{1} reach{0} weight{2}
+link.open.do exits{opened,refused} faults{} reads{} writes{} calls{link.remember,link.routed,link.sender,route.launch} uses{} tree{|| if link.sender if(link.routed) link.remember route.launch} own{3} depth{3} reach{12} weight{46}
+link.remember exits{value} faults{?} reads{} writes{} calls{?,route.domainOf,route.put} uses{} tree{if ?:(route.domainOf) ?: route.put ?} own{3} depth{1} reach{2} weight{4}
+link.routed exits{value} faults{} reads{} writes{} calls{route.launch,route.match,route.use} uses{} tree{route.match if(route.launch) route.launch route.use || ?:} own{3} depth{3} reach{7} weight{27}
+link.sender exits{value} faults{} reads{} writes{} calls{store.message.find} uses{} tree{if store.message.find ??} own{1} depth{1} reach{1} weight{2}
+look.blend exits{value} faults{} reads{} writes{} calls{look.css} uses{} tree{look.css} own{0} depth{2} reach{3} weight{3}
+look.css exits{value} faults{} reads{} writes{} calls{look.mix} uses{} tree{look.mix} own{0} depth{2} reach{2} weight{3}
+look.dress exits{value} faults{} reads{} writes{} calls{look.blend,look.drop,look.family,look.veil} uses{} tree{.map ?? ?: look.veil look.family look.veil look.veil look.blend look.blend look.veil look.blend ?:(look.blend look.blend) look.drop look.drop look.drop look.drop look.drop look.drop look.blend look.drop look.drop look.blend look.blend look.blend look.veil look.blend look.veil look.veil look.blend look.veil look.blend look.veil} own{2} depth{2} reach{7} weight{5}
+look.drop exits{value} faults{} reads{} writes{} calls{look.css} uses{} tree{look.css} own{0} depth{2} reach{3} weight{3}
+look.family exits{value} faults{} reads{} writes{} calls{} uses{} tree{?? ??} own{0} depth{0} reach{0} weight{0}
+look.hex exits{value} faults{} reads{} writes{} calls{} uses{} tree{.map .map(?:) .map} own{2} depth{2} reach{0} weight{2}
+look.lab exits{value} faults{} reads{} writes{} calls{} uses{} tree{?: .map(?:)} own{3} depth{2} reach{0} weight{3}
+look.mix exits{value} faults{} reads{} writes{} calls{look.lab} uses{} tree{look.lab look.lab .map(??)} own{0} depth{2} reach{1} weight{3}
+look.veil exits{value} faults{} reads{} writes{} calls{look.css} uses{} tree{look.css} own{0} depth{2} reach{3} weight{3}
+mail.act.do exits{done,gone,unsupported} faults{} reads{} writes{} calls{mail.actMany} uses{} tree{mail.actMany if if if} own{3} depth{5} reach{29} weight{165}
+mail.act.group exits{value} faults{} reads{} writes{} calls{auth.token,store.act,store.places,sync.actBy} uses{} tree{auth.token store.places sync.actBy if for(store.act)} own{2} depth{4} reach{21} weight{84}
+mail.actAll.do exits{acted} faults{} reads{} writes{} calls{mail.actMany} uses{} tree{mail.actMany .flatMap} own{0} depth{5} reach{29} weight{162}
+mail.actMany exits{value} faults{?} reads{} writes{} calls{?,mail.act.group,mail.group,store.box} uses{} tree{mail.group store.box for(mail.act.group if(?:) else) if(?)} own{8} depth{5} reach{28} weight{162}
+mail.askMore exits{value} faults{?} reads{} writes{} calls{?} uses{} tree{?} own{0} depth{0} reach{0} weight{0}
+mail.brief.do exits{brief,gone} faults{} reads{} writes{} calls{mail.owner,mail.source,render.brief,render.message,store.trusted.is} uses{} tree{mail.owner if mail.source &&(store.trusted.is) render.message render.brief} own{2} depth{5} reach{73} weight{246}
+mail.compose exits{failed,gone,sent} faults{} reads{} writes{} calls{mail.deliver,mail.material,send.build,store.accounts,sync.queue} uses{} tree{store.accounts .find if mail.material if send.build ?: && ?: mail.deliver if sync.queue} own{6} depth{5} reach{75} weight{262}
+mail.deliver exits{value} faults{} reads{} writes{} calls{auth.token,send.by} uses{} tree{auth.token .then(send.by) .catch if ?: ?:} own{3} depth{4} reach{14} weight{67}
+mail.followLink exits{value} faults{?} reads{} writes{} calls{?} uses{} tree{?} own{0} depth{0} reach{0} weight{0}
+mail.group exits{value} faults{?} reads{} writes{} calls{?,mail.owner} uses{} tree{for(mail.owner if ??)} own{3} depth{2} reach{4} weight{12}
+mail.hope.act exits{value} faults{?} reads{} writes{} calls{?,mail.hope.forget,mail.hope.missed,mail.hope.set} uses{} tree{|| mail.hope.set ?: ? .catch ? ?: ?: if(if(mail.hope.forget)) mail.hope.forget mail.hope.missed} own{7} depth{2} reach{4} weight{9}
+mail.hope.answer exits{value} faults{?} reads{mail.said.get} writes{mail.said.set} calls{?,mail.hope.tell} uses{} tree{? .catch if ?: mail.hope.tell} own{2} depth{1} reach{1} weight{2}
+mail.hope.dismiss exits{value} faults{} reads{mail.hopes.get} writes{mail.hopes.set} calls{} uses{} tree{if} own{1} depth{1} reach{0} weight{1}
+mail.hope.forget exits{value} faults{} reads{mail.hopes.get} writes{mail.hopes.set} calls{} uses{} tree{.map(.filter) ?? ?? ??} own{0} depth{2} reach{0} weight{0}
+mail.hope.mark exits{value} faults{?} reads{} writes{} calls{?,mail.hope.forget,mail.hope.set,mail.hope.tell} uses{} tree{mail.hope.set ? .catch ? mail.hope.forget if ?: mail.hope.tell ?:} own{3} depth{2} reach{3} weight{3}
+mail.hope.missed exits{value} faults{} reads{} writes{} calls{mail.hope.tell} uses{} tree{?: ?: mail.hope.tell} own{2} depth{1} reach{1} weight{2}
+mail.hope.set exits{value} faults{} reads{mail.hopes.get} writes{mail.hopes.set} calls{} uses{} tree{.map} own{0} depth{1} reach{0} weight{0}
+mail.hope.tell exits{value} faults{} reads{mail.hopes.get} writes{mail.hopes.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+mail.keepSource exits{value} faults{} reads{} writes{} calls{render.textOf,route.arrive,store.body.index,store.chunks.keep,store.raw.keep} uses{} tree{store.raw.keep render.textOf store.body.index store.chunks.keep route.arrive} own{0} depth{5} reach{43} weight{149}
+mail.linkAction exits{value} faults{} reads{} writes{} calls{mail.followLink,mail.linkMenu.show} uses{} tree{|| && if(mail.linkMenu.show) || ?:(mail.followLink)} own{5} depth{1} reach{2} weight{8}
+mail.linkGesture exits{value} faults{} reads{mail.recipe.picking.get} writes{} calls{mail.linkAction,mail.recipe.pick} uses{} tree{&& if(mail.recipe.pick) mail.linkAction} own{2} depth{2} reach{5} weight{18}
+mail.linkMenu.choose exits{value} faults{?} reads{mail.linkMenu.get} writes{mail.linkMenu.set} calls{?} uses{} tree{if ?} own{1} depth{1} reach{0} weight{1}
+mail.linkMenu.hide exits{value} faults{} reads{mail.linkMenu.get} writes{mail.linkMenu.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+mail.linkMenu.show exits{value} faults{} reads{} writes{mail.linkMenu.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+mail.linkRemember.set exits{value} faults{} reads{} writes{mail.linkRemember.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+mail.mark.do exits{gone,marked} faults{} reads{} writes{} calls{mail.markMany} uses{} tree{mail.markMany if} own{1} depth{4} reach{9} weight{37}
+mail.markAll.do exits{marked} faults{} reads{} writes{} calls{mail.markMany} uses{} tree{mail.markMany} own{0} depth{4} reach{9} weight{36}
+mail.markMany exits{value} faults{} reads{} writes{} calls{mail.group,mail.setUnread} uses{} tree{mail.group for(mail.setUnread) .flatMap} own{1} depth{4} reach{8} weight{36}
+mail.material exits{value} faults{} reads{} writes{} calls{mail.replyOf,send.quote} uses{} tree{if mail.replyOf if ?:(send.quote) ?:} own{4} depth{5} reach{69} weight{232}
+mail.more.do exits{end,gone,more} faults{?} reads{} writes{} calls{?,store.boxPlaces,store.depth,store.depth.set,store.older,sync.queue} uses{} tree{store.boxPlaces || if store.depth .reduce &&(.every) if store.depth.set ?:(.filter) for(store.older sync.queue) ?} own{6} depth{4} reach{7} weight{27}
+mail.open.do exits{gone,message} faults{} reads{} writes{} calls{invite.of,mail.owner,mail.setUnread,mail.source,mail.thread,render.message,route.finds,store.addresses,store.alias,store.own,store.trusted.is} uses{} tree{mail.owner if &&(store.trusted.is) mail.source || render.message if(mail.setUnread) route.finds invite.of ??(store.own) mail.thread store.alias ??(store.own) store.addresses .map} own{4} depth{5} reach{89} weight{302}
+mail.owner exits{value} faults{} reads{} writes{} calls{mail.splitId,store.accounts,store.message.find} uses{} tree{mail.splitId store.accounts .find store.message.find && ?:(??)} own{2} depth{1} reach{3} weight{3}
+mail.peek.aim exits{value} faults{} reads{mail.peek.get} writes{mail.peek.set} calls{} uses{} tree{|| if || ?:} own{4} depth{1} reach{0} weight{4}
+mail.peek.hide exits{value} faults{} reads{mail.peek.get} writes{mail.peek.set} calls{} uses{} tree{&& if ?:} own{3} depth{1} reach{0} weight{3}
+mail.peek.show exits{value} faults{?} reads{mail.peek.get} writes{mail.peek.set} calls{?} uses{} tree{? .catch if if} own{2} depth{1} reach{0} weight{2}
+mail.pull.do exits{fresh,gone,queued} faults{} reads{} writes{} calls{store.accounts,store.box,store.box.touch,sync.findEverywhere,sync.queue} uses{} tree{if(sync.findEverywhere ?:) store.box store.accounts .some || if store.box.touch || if sync.queue} own{7} depth{3} reach{8} weight{35}
+mail.recipe.close exits{value} faults{} reads{mail.recipe.draft.get} writes{mail.recipe.draft.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+mail.recipe.pick exits{value} faults{?} reads{} writes{mail.recipe.draft.set,mail.recipe.picking.set} calls{?,mail.recipe.refine} uses{} tree{? if mail.recipe.refine} own{1} depth{1} reach{1} weight{2}
+mail.recipe.pick.start exits{value} faults{} reads{} writes{mail.recipe.picking.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+mail.recipe.pick.stop exits{value} faults{} reads{mail.recipe.picking.get} writes{mail.recipe.picking.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+mail.recipe.pickSelection exits{value} faults{} reads{mail.recipe.picking.get} writes{} calls{mail.recipe.pick} uses{} tree{|| if || if mail.recipe.pick} own{4} depth{1} reach{2} weight{6}
+mail.recipe.refine exits{value} faults{?} reads{mail.recipe.draft.get} writes{mail.recipe.draft.set} calls{?} uses{} tree{? if} own{1} depth{1} reach{0} weight{1}
+mail.recipe.saveDraft exits{value} faults{?} reads{} writes{mail.recipe.draft.set} calls{?} uses{} tree{?} own{0} depth{0} reach{0} weight{0}
+mail.replyOf exits{value} faults{} reads{} writes{} calls{mail.owner,mail.source,render.readMime} uses{} tree{mail.owner if mail.source render.readMime ?? ?? ?: ?? ?? ??} own{2} depth{5} reach{65} weight{213}
+mail.send.do exits{duplicate,failed,gone,sent} faults{} reads{} writes{} calls{mail.compose,store.send.claim,store.send.finish} uses{} tree{store.send.claim if if mail.compose ?: store.send.finish} own{3} depth{5} reach{78} weight{267}
+mail.setUnread exits{value} faults{?} reads{} writes{} calls{?,store.message.flag,sync.queue} uses{} tree{for(store.message.flag) sync.queue ?} own{1} depth{3} reach{3} weight{13}
+mail.signIn exits{value} faults{?} reads{} writes{} calls{?,mail.hope.tell} uses{} tree{? .catch mail.hope.tell ?:} own{1} depth{1} reach{1} weight{1}
+mail.source exits{value} faults{} reads{} writes{} calls{auth.token,mail.keepSource,store.raw.read,sync.rawBy} uses{} tree{store.raw.read if auth.token sync.rawBy mail.keepSource} own{1} depth{5} reach{61} weight{209}
+mail.splitFrom exits{value} faults{} reads{} writes{} calls{} uses{} tree{if ?? ||} own{2} depth{1} reach{0} weight{2}
+mail.splitId exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+mail.sync.do exits{value} faults{} reads{} writes{} calls{sync.all} uses{} tree{sync.all} own{0} depth{4} reach{6} weight{23}
+mail.thread exits{value} faults{} reads{} writes{} calls{mail.threadPage,store.raw.read,store.thread} uses{} tree{store.thread if .findIndex .map(?:(store.raw.read) ?:(mail.threadPage) ||)} own{6} depth{5} reach{13} weight{95}
+mail.threadPage exits{value} faults{} reads{} writes{} calls{render.brief,render.message,store.trusted.is} uses{} tree{render.brief if ?? &&(store.trusted.is) render.message} own{2} depth{3} reach{10} weight{36}
+mailto.account exits{value} faults{} reads{?} writes{} calls{} uses{native.accounts} tree{&& for ??} own{2} depth{1} reach{0} weight{2}
+mailto.gather exits{value} faults{} reads{} writes{} calls{} uses{} tree{.filter .map} own{0} depth{1} reach{0} weight{0}
+mailto.header exits{value} faults{} reads{} writes{} calls{mailto.gather} uses{} tree{mailto.gather} own{0} depth{1} reach{1} weight{0}
+mailto.parts exits{value} faults{} reads{} writes{} calls{mailto.plain} uses{} tree{?? .map(mailto.plain) mailto.plain .filter} own{0} depth{1} reach{1} weight{1}
+mailto.plain exits{value} faults{} reads{} writes{} calls{} uses{} tree{catch} own{1} depth{1} reach{0} weight{1}
+mailto.read exits{value} faults{} reads{} writes{} calls{mailto.gather,mailto.header,mailto.parts} uses{} tree{mailto.parts mailto.gather mailto.header mailto.header mailto.header} own{0} depth{1} reach{4} weight{1}
+mcp.accounts exits{value} faults{} reads{} writes{} calls{store.accounts} uses{} tree{store.accounts .map(?: ||)} own{3} depth{2} reach{1} weight{3}
+mcp.act exits{value} faults{} reads{} writes{} calls{mail.actMany} uses{} tree{mail.actMany .map} own{0} depth{5} reach{29} weight{162}
+mcp.answer exits{value} faults{} reads{} writes{} calls{mcp.initialize,mcp.tools.answer,mcp.tools.list} uses{} tree{if switch(case(mcp.initialize) case case(mcp.tools.list) case(mcp.tools.answer))} own{2} depth{9} reach{150} weight{1716}
+mcp.ask exits{value} faults{} reads{} writes{} calls{mcp.accounts,mcp.folders,mcp.list,mcp.meaning,mcp.overview,mcp.read,mcp.search} uses{} tree{switch(case(mcp.accounts) case(mcp.folders) case(mcp.overview) case(mcp.list) case(mcp.search) case(mcp.meaning) case(mcp.read))} own{1} depth{7} reach{113} weight{842}
+mcp.boxFor exits{value} faults{} reads{} writes{} calls{store.newerIn} uses{} tree{if store.newerIn if store.newerIn if} own{3} depth{1} reach{1} weight{3}
+mcp.calendar exits{value} faults{} reads{} writes{} calls{calendar.events.load,calendar.states.load,mcp.stamp,mcp.time,store.accounts} uses{} tree{??(mcp.time) store.accounts .map calendar.events.load .filter(&&) .map(?:(mcp.stamp mcp.stamp) mcp.stamp || || || || ??) calendar.states.load .filter(||) .map(??)} own{8} depth{2} reach{5} weight{13}
+mcp.change exits{value} faults{} reads{} writes{} calls{mcp.act,mcp.mark,mcp.show,mcp.sync} uses{} tree{switch(case(mcp.mark) case(mcp.act) case(mcp.sync) case(mcp.show))} own{1} depth{6} reach{48} weight{330}
+mcp.filter exits{value} faults{} reads{} writes{} calls{mcp.time,store.box} uses{} tree{mcp.time mcp.time || if(?:) ?:(store.box)} own{5} depth{2} reach{2} weight{14}
+mcp.folders exits{value} faults{} reads{} writes{} calls{store.folders.load} uses{} tree{store.folders.load .map(?:)} own{2} depth{2} reach{1} weight{2}
+mcp.hosts exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+mcp.initialize exits{value} faults{} reads{} writes{} calls{} uses{} tree{&& ?:} own{2} depth{1} reach{0} weight{2}
+mcp.list exits{value} faults{} reads{} writes{} calls{mail.pull.do,mcp.filter,mcp.rows,mcp.zone} uses{} tree{?:(mail.pull.do) if mcp.filter if mcp.zone || mcp.rows} own{4} depth{4} reach{23} weight{97}
+mcp.mark exits{value} faults{} reads{} writes{} calls{mail.markMany} uses{} tree{mail.markMany} own{0} depth{4} reach{9} weight{36}
+mcp.meaning exits{value} faults{} reads{} writes{} calls{mcp.stamp,mcp.who,meaning.nearest,store.messages.keys} uses{} tree{meaning.nearest switch(case case case(store.messages.keys .flatMap(.find || if mcp.stamp mcp.who ||)))} own{6} depth{3} reach{10} weight{39}
+mcp.overview exits{value} faults{} reads{} writes{} calls{mcp.filter,mcp.stamp,mcp.who,mcp.zone,store.accounts,store.overview} uses{} tree{mcp.filter if store.overview store.accounts .map ?:(mcp.stamp) ?:(mcp.stamp) mcp.zone .map .map(mcp.who || mcp.stamp)} own{4} depth{2} reach{13} weight{29}
+mcp.path exits{value} faults{} reads{} writes{} calls{mail.owner,mcp.boxFor} uses{} tree{if(mail.owner if ??(mcp.boxFor)) if ??} own{4} depth{2} reach{6} weight{21}
+mcp.read exits{value} faults{} reads{} writes{} calls{mcp.readOne} uses{} tree{.map(mcp.readOne ?:(?:))} own{5} depth{6} reach{79} weight{463}
+mcp.readOne exits{value} faults{} reads{} writes{} calls{mail.owner,mail.source,mcp.stamp,mcp.threadLines,render.brief,render.message} uses{} tree{mail.owner if mail.source render.message render.brief .map ?: mcp.stamp || || ?: ?:(mcp.threadLines)} own{6} depth{5} reach{78} weight{275}
+mcp.rows exits{value} faults{} reads{} writes{} calls{mcp.stamp,mcp.who,store.window} uses{} tree{store.window .map(mcp.stamp mcp.who && ?: || || || ||) && ?:} own{9} depth{2} reach{11} weight{25}
+mcp.run exits{value} faults{} reads{} writes{} calls{mcp.ask,mcp.calendar,mcp.change} uses{} tree{if(mcp.ask) if(mcp.calendar) if(mcp.change)} own{3} depth{8} reach{145} weight{1346}
+mcp.search exits{value} faults{} reads{} writes{} calls{mcp.filter,mcp.rows,mcp.zone,sync.findEverywhere} uses{} tree{mcp.filter if sync.findEverywhere mcp.zone || mcp.rows} own{2} depth{4} reach{21} weight{65}
+mcp.show exits{value} faults{} reads{} writes{mail.goto.set} calls{app.focus,app.window,mcp.path} uses{} tree{mcp.path if app.focus if app.window} own{2} depth{2} reach{10} weight{30}
+mcp.stamp exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+mcp.sync exits{value} faults{} reads{} writes{} calls{mail.sync.do} uses{} tree{mail.sync.do} own{0} depth{4} reach{7} weight{23}
+mcp.threadLines exits{value} faults{} reads{} writes{} calls{mail.thread,mcp.stamp} uses{} tree{mail.thread .filter if .map(mcp.stamp)} own{1} depth{5} reach{15} weight{97}
+mcp.time exits{value} faults{} reads{} writes{} calls{} uses{} tree{if if(??(??)) if ?:} own{4} depth{1} reach{0} weight{4}
+mcp.tools.answer exits{value} faults{} reads{} writes{} calls{mcp.tools.call} uses{} tree{mcp.tools.call switch(case case case)} own{1} depth{8} reach{147} weight{1354}
+mcp.tools.call exits{answered,refused,unknown} faults{} reads{} writes{} calls{mcp.run} uses{} tree{mcp.run && if(&& ?:) if if} own{7} depth{8} reach{146} weight{1353}
+mcp.tools.list exits{value} faults{} reads{} writes{} calls{} uses{} tree{.map(||)} own{1} depth{1} reach{0} weight{1}
+mcp.who exits{value} faults{} reads{} writes{} calls{} uses{} tree{&& ?:} own{2} depth{1} reach{0} weight{2}
+mcp.zone exits{value} faults{} reads{} writes{} calls{} uses{} tree{?:} own{1} depth{1} reach{0} weight{1}
+meaning.box exits{value} faults{} reads{} writes{} calls{meaning.query,store.depth,store.messages.load,store.search.rank} uses{} tree{if(??(store.depth) store.messages.load) meaning.query .catch store.search.rank ??} own{1} depth{3} reach{12} weight{32}
+meaning.nearest exits{found,loading,off} faults{} reads{} writes{} calls{meaning.query,store.chunks.coverage,store.chunks.nearest} uses{} tree{store.chunks.coverage if meaning.query if store.chunks.nearest ??} own{2} depth{2} reach{3} weight{10}
+meaning.query exits{value} faults{} reads{} writes{} calls{} uses{} tree{|| if ??} own{2} depth{1} reach{0} weight{2}
+microsoft.authUrl exits{value} faults{} reads{} writes{} calls{microsoft.client} uses{} tree{microsoft.client} own{0} depth{1} reach{1} weight{1}
+microsoft.client exits{value} faults{} reads{} writes{} calls{} uses{} tree{if} own{1} depth{1} reach{0} weight{1}
+microsoft.exchange exits{value} faults{} reads{} writes{} calls{microsoft.client,net.json,oauth.who} uses{} tree{microsoft.client net.json if oauth.who ??} own{1} depth{3} reach{7} weight{30}
+microsoft.refresh exits{value} faults{} reads{} writes{} calls{microsoft.client,net.json} uses{} tree{microsoft.client net.json ?:} own{1} depth{3} reach{6} weight{25}
+native.act exits{value} faults{} reads{mail.hopes.get,native.place.get,native.shown.get} writes{native.shown.set} calls{mail.hope.act,mail.hope.forget,native.showBox} uses{} tree{if if(mail.hope.act native.showBox) ?? mail.hope.act ?: && if mail.hope.forget} own{5} depth{2} reach{6} weight{19}
+native.actOnGroup exits{value} faults{} reads{native.place.get} writes{} calls{mail.hope.act,native.showBox} uses{} tree{mail.hope.act if(native.showBox)} own{1} depth{2} reach{6} weight{15}
+native.addRule exits{value} faults{?} reads{native.rule.get} writes{native.rule.set} calls{?} uses{} tree{if(??) ?} own{1} depth{1} reach{0} weight{1}
+native.answer exits{value} faults{} reads{?,native.shown.get} writes{} calls{native.othersOf,ui.startDraft} uses{} tree{if(?? ui.startDraft) if native.othersOf && if ui.startDraft} own{4} depth{1} reach{2} weight{11}
+native.armBriefly exits{value} faults{} reads{ui.armed.get} writes{} calls{ui.arm} uses{} tree{ui.arm if ui.arm} own{1} depth{1} reach{1} weight{1}
+native.back exits{value} faults{} reads{mail.linkMenu.get,native.place.get,ui.wide.get} writes{} calls{mail.linkMenu.hide,native.showBox,ui.toggleWide} uses{} tree{if(mail.linkMenu.hide) else(ui.toggleWide) else(native.showBox)} own{3} depth{3} reach{4} weight{16}
+native.boundsOf exits{value} faults{} reads{native.seer.get} writes{} calls{} uses{} tree{?:(??)} own{1} depth{1} reach{0} weight{1}
+native.chord exits{value} faults{} reads{} writes{} calls{native.showNth,ui.openPalette,ui.toggleRail} uses{} tree{if(native.showNth) && if(ui.openPalette) && else(ui.toggleRail) else} own{6} depth{3} reach{5} weight{26}
+native.composeTo exits{value} faults{} reads{ui.draft.get} writes{} calls{draft.write,mail.hope.tell,mailto.account,mailto.read,ui.closeDraft,ui.startDraft} uses{} tree{mailto.read mailto.account if && || if(mail.hope.tell) ui.closeDraft ui.startDraft if(draft.write)} own{5} depth{4} reach{14} weight{48}
+native.copyRecipes exits{value} faults{} reads{mail.recipes.where} writes{} calls{desktop.copy} uses{} tree{.filter .map desktop.copy} own{0} depth{1} reach{1} weight{2}
+native.dragGroup exits{value} faults{} reads{native.groupPull.get,ui.groupOrder.get} writes{native.groupPull.set} calls{ui.moveGroup} uses{} tree{|| if ui.moveGroup} own{2} depth{1} reach{2} weight{3}
+native.drawPeek exits{value} faults{} reads{mail.peek.get,native.scale.get,pages.room.get} writes{} calls{pages.draw,pages.key} uses{} tree{?? if || pages.key pages.draw .catch} own{2} depth{2} reach{6} weight{11}
+native.dropGroup exits{value} faults{} reads{native.groupPull.get} writes{} calls{ui.holdGroup} uses{} tree{ui.holdGroup} own{0} depth{0} reach{1} weight{0}
+native.editPasted exits{value} faults{} reads{} writes{native.pasted.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+native.editRecipe exits{value} faults{} reads{?,mail.recipe.draft.get} writes{native.recipeTyped.set} calls{mail.recipe.refine} uses{native.recipeFields} tree{if mail.recipe.refine} own{1} depth{1} reach{1} weight{2}
+native.editRule exits{value} faults{} reads{native.rule.get} writes{native.menu.set,native.rule.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+native.endLook exits{value} faults{} reads{ui.look.get} writes{} calls{ui.tryLook} uses{} tree{if ui.tryLook} own{1} depth{1} reach{1} weight{1}
+native.enterField exits{value} faults{} reads{} writes{native.field.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+native.enterRow exits{value} faults{} reads{mail.peek.get} writes{} calls{mail.peek.aim,mail.peek.show,native.drawPeek,native.peekSpot} uses{} tree{mail.peek.aim if ?:(native.peekSpot) if mail.peek.show if(native.drawPeek)} own{4} depth{3} reach{11} weight{43}
+native.flipPicking exits{value} faults{} reads{mail.recipe.picking.get,native.shown.get} writes{} calls{mail.recipe.pick.start,mail.recipe.pick.stop} uses{} tree{if(mail.recipe.pick.stop) mail.recipe.pick.start} own{1} depth{1} reach{2} weight{2}
+native.flipTrust exits{value} faults{?} reads{native.place.get,native.shown.get} writes{} calls{?,native.openMail} uses{} tree{if ? native.openMail} own{1} depth{1} reach{8} weight{23}
+native.follow exits{value} faults{} reads{native.lines.get} writes{} calls{native.boundsOf,native.scrollTo} uses{native.seats} tree{|| if native.boundsOf native.boundsOf native.scrollTo} own{2} depth{1} reach{4} weight{11}
+native.goTo exits{value} faults{} reads{} writes{} calls{native.composeTo,native.openMail,native.showBox,native.showScreen} uses{} tree{if(native.composeTo) if(native.showScreen) if(native.showScreen) native.showBox ?? if(native.openMail)} own{4} depth{5} reach{25} weight{133}
+native.grabGroup exits{value} faults{} reads{} writes{native.groupPull.set} calls{ui.holdGroup} uses{} tree{ui.holdGroup} own{0} depth{0} reach{1} weight{0}
+native.importRecipes exits{value} faults{?} reads{native.pasted.get} writes{native.pasted.set} calls{?} uses{} tree{if ? ?:} own{2} depth{1} reach{0} weight{2}
+native.landOn exits{value} faults{} reads{} writes{} calls{} uses{} tree{|| && ?:} own{3} depth{1} reach{0} weight{3}
+native.leaveField exits{value} faults{} reads{native.field.get} writes{native.field.set} calls{} uses{} tree{if} own{1} depth{1} reach{0} weight{1}
+native.leaveRow exits{value} faults{} reads{mail.peek.get} writes{} calls{mail.peek.hide} uses{} tree{?:(mail.peek.hide)} own{1} depth{2} reach{1} weight{7}
+native.leaveUnread exits{value} faults{} reads{native.place.get,native.shown.get} writes{} calls{mail.hope.mark,native.showBox} uses{} tree{if mail.hope.mark native.showBox} own{1} depth{2} reach{5} weight{6}
+native.movePick exits{value} faults{} reads{?} writes{ui.paletteAt.set} calls{} uses{native.picks} tree{} own{0} depth{0} reach{0} weight{0}
+native.openMail exits{value} faults{?} reads{native.place.get,native.shown.get} writes{native.place.set,native.shown.set} calls{?,mail.peek.hide,native.follow,native.receive} uses{} tree{mail.peek.hide ?: native.follow ? .catch native.receive if if(native.follow) ?} own{3} depth{1} reach{7} weight{22}
+native.othersOf exits{value} faults{} reads{?} writes{} calls{} uses{} tree{??(.find) .map .map .filter} own{0} depth{1} reach{0} weight{0}
+native.peekSpot exits{value} faults{} reads{} writes{} calls{native.boundsOf} uses{native.seats} tree{native.boundsOf native.boundsOf || if ?? ??} own{2} depth{1} reach{1} weight{3}
+native.pickGroup exits{value} faults{} reads{} writes{} calls{ui.flipGroup,ui.moveGroup} uses{} tree{?:(ui.moveGroup ui.flipGroup)} own{1} depth{2} reach{3} weight{8}
+native.pickItem exits{value} faults{?} reads{?} writes{} calls{?,native.goTo,ui.openPalette,ui.toggleRail} uses{native.picks} tree{ui.openPalette if if(native.goTo) else(?) else(ui.toggleRail)} own{4} depth{6} reach{29} weight{214}
+native.press exits{value} faults{} reads{ui.paletteOpen.get} writes{} calls{mail.peek.hide,native.chord,native.pressPlain,native.writing} uses{} tree{mail.peek.hide if || if(native.chord) native.writing if native.pressPlain ||} own{5} depth{4} reach{28} weight{194}
+native.pressG exits{value} faults{} reads{native.lastG.get} writes{native.lastG.set} calls{native.step} uses{} tree{?: if(native.step)} own{2} depth{2} reach{9} weight{54}
+native.pressMail exits{value} faults{} reads{} writes{} calls{native.act,native.answer,native.stepThread} uses{} tree{if(native.stepThread) else(native.answer) else(native.act) else} own{4} depth{3} reach{19} weight{116}
+native.pressPlain exits{value} faults{?} reads{} writes{} calls{?,native.pressMail,native.step} uses{} tree{if(native.step) else else(native.pressMail)} own{3} depth{4} reach{21} weight{161}
+native.readScale exits{value} faults{} reads{native.scale.get} writes{native.scale.set} calls{} uses{native.host} tree{|| ?: ??(?:) ||(.find) ??} own{4} depth{1} reach{0} weight{4}
+native.receive exits{value} faults{} reads{native.place.get} writes{native.shown.set} calls{} uses{} tree{|| if if else else ??} own{5} depth{1} reach{0} weight{5}
+native.saveRecipe exits{value} faults{} reads{?} writes{} calls{mail.recipe.saveDraft} uses{native.recipeFields} tree{?:(mail.recipe.saveDraft)} own{1} depth{1} reach{1} weight{3}
+native.scrollTo exits{value} faults{} reads{native.seer.get} writes{} calls{native.landOn,native.sideOf} uses{} tree{native.sideOf if ?? ?? native.landOn} own{1} depth{1} reach{2} weight{8}
+native.searchIn exits{value} faults{} reads{} writes{} calls{} uses{} tree{?:} own{1} depth{1} reach{0} weight{1}
+native.seeTop exits{value} faults{} reads{native.seer.get,native.top.get} writes{native.top.set} calls{mail.peek.hide} uses{native.seats} tree{if ?? && if mail.peek.hide} own{3} depth{1} reach{1} weight{6}
+native.showBox exits{value} faults{?} reads{native.place.get} writes{native.place.set,native.shown.set,ui.armed.set} calls{?} uses{} tree{|| if ? .catch} own{2} depth{1} reach{0} weight{2}
+native.showImages exits{value} faults{} reads{native.place.get} writes{} calls{native.openMail} uses{} tree{if(native.openMail)} own{1} depth{2} reach{8} weight{47}
+native.showNth exits{value} faults{} reads{?} writes{} calls{native.showBox} uses{native.boxes} tree{.filter .flatMap(.filter) .map if native.showBox} own{1} depth{2} reach{1} weight{3}
+native.showPalette exits{value} faults{} reads{} writes{} calls{ui.openPalette} uses{} tree{ui.openPalette} own{0} depth{0} reach{1} weight{0}
+native.showScreen exits{value} faults{} reads{native.place.get} writes{native.place.set,native.shown.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+native.sideOf exits{value} faults{} reads{} writes{} calls{} uses{} tree{|| if if ?:} own{4} depth{1} reach{0} weight{4}
+native.step exits{value} faults{} reads{native.order.get,native.place.get} writes{} calls{native.openMail} uses{} tree{?: || if native.openMail} own{3} depth{1} reach{8} weight{25}
+native.stepThread exits{value} faults{} reads{native.shown.get} writes{} calls{native.openMail} uses{} tree{??(.findIndex) ?: if native.openMail} own{2} depth{1} reach{8} weight{24}
+native.typeQuery exits{value} faults{} reads{} writes{ui.paletteAt.set,ui.paletteQuery.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+native.writing exits{value} faults{} reads{native.field.get,ui.draft.get} writes{} calls{} uses{} tree{||} own{1} depth{0} reach{0} weight{1}
+net.json exits{value} faults{} reads{} writes{} calls{net.send,net.shape} uses{} tree{net.send if .then(|| ?:) .catch if net.shape} own{5} depth{3} reach{4} weight{23}
+net.once exits{value} faults{} reads{} writes{} calls{net.request} uses{} tree{net.request .catch .catch} own{0} depth{2} reach{1} weight{6}
+net.request exits{value} faults{} reads{} writes{} calls{} uses{} tree{if if if ?:(?:) ?? ??} own{6} depth{2} reach{0} weight{6}
+net.send exits{value} faults{} reads{} writes{} calls{net.once} uses{} tree{.run(net.once) && for(?: .run(net.once))} own{4} depth{3} reach{2} weight{17}
+net.shape exits{value} faults{} reads{} writes{} calls{} uses{} tree{if .map} own{1} depth{1} reach{0} weight{1}
+notify.announce exits{value} faults{} reads{} writes{} calls{} uses{} tree{if if(||) .map(||) ?:} own{5} depth{1} reach{0} weight{5}
+oauth.who exits{value} faults{} reads{} writes{} calls{} uses{} tree{?? || ?:(??) if && ||} own{5} depth{1} reach{0} weight{5}
+pages.ahead exits{value} faults{?} reads{native.order.get,native.scale.get,pages.room.get} writes{} calls{?,pages.draw,pages.key} uses{} tree{?: for(?:(? .catch) if pages.key pages.draw)} own{6} depth{3} reach{6} weight{30}
+pages.capture exits{value} faults{} reads{} writes{} calls{pages.put} uses{} tree{.filter .filter for(if(pages.put)) if(pages.put)} own{4} depth{2} reach{1} weight{5}
+pages.draw exits{value} faults{} reads{pages.drawn.get} writes{} calls{pages.paint} uses{pages.engine} tree{if if pages.paint .then .finally} own{2} depth{2} reach{4} weight{9}
+pages.drawShown exits{value} faults{} reads{native.shown.get} writes{pages.failed.set} calls{pages.ahead,pages.draw,pages.key} uses{} tree{pages.key pages.draw .catch if if pages.ahead ??} own{2} depth{3} reach{7} weight{19}
+pages.key exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+pages.paint exits{value} faults{} reads{} writes{} calls{pages.paintOn} uses{pages.engine} tree{pages.paintOn .catch if pages.paintOn} own{1} depth{2} reach{3} weight{7}
+pages.paintOn exits{value} faults{} reads{} writes{} calls{pages.capture} uses{} tree{pages.capture if pages.capture} own{1} depth{2} reach{2} weight{6}
+pages.put exits{value} faults{} reads{pages.drawn.get} writes{pages.drawn.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+pages.ready exits{value} faults{} reads{} writes{} calls{} uses{pages.engine} tree{} own{0} depth{0} reach{0} weight{0}
+panes.drag exits{value} faults{} reads{panes.held.get,ui.layout.get,ui.railOpen.get} writes{ui.layout.set} calls{ui.toggleRail} uses{} tree{if && && if(ui.toggleRail) if} own{5} depth{3} reach{2} weight{16}
+panes.dragAccount exits{value} faults{} reads{?,panes.carried.get} writes{panes.carried.set} calls{native.boundsOf,ui.moveAccount} uses{native.accounts,native.seats} tree{|| && if if .map .findIndex(native.boundsOf || if ?:(&& &&)) if .filter ui.moveAccount} own{12} depth{2} reach{2} weight{15}
+panes.drop exits{value} faults{} reads{ui.layout.get} writes{panes.held.set} calls{ui.saveLayout} uses{} tree{ui.saveLayout} own{0} depth{0} reach{1} weight{0}
+panes.dropAccount exits{value} faults{} reads{panes.carried.get} writes{panes.carried.set} calls{ui.saveOrder} uses{} tree{if(ui.saveOrder)} own{1} depth{1} reach{1} weight{2}
+panes.grab exits{value} faults{} reads{panes.held.get,panes.lastGrab.get,ui.layout.get,ui.railOpen.get} writes{panes.held.set,panes.lastGrab.set} calls{panes.reset} uses{} tree{&& if(panes.reset) && ?:} own{4} depth{2} reach{2} weight{8}
+panes.grabAccount exits{value} faults{} reads{} writes{panes.carried.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+panes.reset exits{value} faults{} reads{ui.layout.get} writes{} calls{ui.saveLayout} uses{} tree{ui.saveLayout ?:} own{1} depth{1} reach{1} weight{1}
+push.logins exits{value} faults{} reads{} writes{} calls{auth.token,store.accounts} uses{} tree{store.accounts .flatMap(?:) .filter .map(auth.token .catch) .map .filter .filter} own{2} depth{5} reach{13} weight{92}
+push.news exits{value} faults{} reads{} writes{} calls{sync.queue} uses{} tree{sync.queue} own{0} depth{3} reach{2} weight{11}
+recipe.code exits{value} faults{} reads{} writes{} calls{recipe.pieceAfter,recipe.shapeRegex} uses{} tree{recipe.pieceAfter if recipe.shapeRegex || ?? ?:} own{3} depth{1} reach{2} weight{6}
+recipe.draft.do exits{draft,gone} faults{} reads{} writes{} calls{recipe.labelOf,recipe.linkDraft,recipe.shapeOf,recipe.subjectCue,store.message.find,store.raw.read} uses{} tree{?:(store.message.find) ||(store.raw.read) if ?? ?: recipe.subjectCue if(recipe.linkDraft) recipe.labelOf recipe.shapeOf} own{5} depth{2} reach{6} weight{19}
+recipe.drop.do exits{dropped,gone} faults{?} reads{} writes{} calls{?} uses{} tree{if ?} own{1} depth{1} reach{0} weight{1}
+recipe.finds exits{value} faults{} reads{} writes{} calls{recipe.code,recipe.for,recipe.link} uses{} tree{recipe.for .some ?:(.filter) ?:(.filter) .map(recipe.code) .find .map(recipe.link) .find ?? || ?? ||} own{4} depth{3} reach{8} weight{34}
+recipe.for exits{value} faults{} reads{} writes{} calls{recipe.load,recipe.senderFits} uses{} tree{recipe.load .filter(recipe.senderFits) .filter(||) .toSorted} own{1} depth{3} reach{2} weight{8}
+recipe.import.do exits{imported} faults{?} reads{} writes{} calls{?,recipe.put} uses{} tree{?: .flatMap(?:) for(recipe.put) if(?)} own{5} depth{2} reach{1} weight{7}
+recipe.labelOf exits{value} faults{} reads{} writes{} calls{} uses{} tree{.map .filter ??} own{0} depth{1} reach{0} weight{0}
+recipe.link exits{value} faults{} reads{} writes{} calls{route.anchors} uses{} tree{route.anchors .map .find(?? ||(.some(||)) || &&) if} own{5} depth{2} reach{1} weight{5}
+recipe.linkDraft exits{link} faults{} reads{} writes{} calls{} uses{} tree{?? ?:} own{1} depth{1} reach{0} weight{1}
+recipe.load exits{value} faults{} reads{} writes{} calls{} uses{} tree{.flatMap(?:) .map .filter .map} own{2} depth{2} reach{0} weight{2}
+recipe.mailParts exits{value} faults{} reads{} writes{} calls{render.readMime,route.plain} uses{} tree{render.readMime ?? ?? ??(route.plain)} own{0} depth{1} reach{3} weight{1}
+recipe.pieceAfter exits{value} faults{} reads{} writes{} calls{} uses{} tree{if ?:} own{2} depth{1} reach{0} weight{2}
+recipe.put exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+recipe.sample exits{value} faults{} reads{} writes{} calls{recipe.senderFits} uses{} tree{.flatMap .filter(recipe.senderFits) .filter .filter(&&) .toSorted} own{1} depth{3} reach{1} weight{6}
+recipe.save.do exits{saved} faults{?} reads{} writes{} calls{?,recipe.put} uses{} tree{recipe.put ?} own{0} depth{0} reach{1} weight{0}
+recipe.senderFits exits{value} faults{} reads{} writes{} calls{} uses{} tree{?? .some(?:(||))} own{3} depth{2} reach{0} weight{3}
+recipe.shapeOf exits{value} faults{} reads{} writes{} calls{} uses{} tree{.map(if if ?:)} own{6} depth{2} reach{0} weight{6}
+recipe.shapeRegex exits{value} faults{} reads{} writes{} calls{} uses{} tree{catch} own{1} depth{1} reach{0} weight{1}
+recipe.subjectCue exits{value} faults{} reads{} writes{} calls{} uses{} tree{?: ??} own{1} depth{1} reach{0} weight{1}
+recipe.try.do exits{tried} faults{} reads{} writes{} calls{recipe.code,recipe.link,recipe.mailParts,recipe.sample} uses{} tree{recipe.sample .map(recipe.mailParts .catch ?:(?:(?:(recipe.code ??(recipe.link))))) .filter} own{9} depth{6} reach{11} weight{76}
+render.attachment exits{value} faults{} reads{} writes{} calls{render.readMime} uses{} tree{render.readMime ?: ?:(.find) if ?: ??} own{4} depth{2} reach{2} weight{5}
+render.boxOf exits{value} faults{} reads{} writes{} calls{render.sizeOf} uses{} tree{??(render.sizeOf) ??(render.sizeOf) .filter .some if ?:(&&) &&} own{4} depth{1} reach{1} weight{7}
+render.brief exits{value} faults{} reads{} writes{} calls{render.readMime} uses{} tree{render.readMime ??(??) .map .filter(&&) ?? ?? ?? .filter} own{1} depth{1} reach{2} weight{2}
+render.message exits{value} faults{} reads{} writes{} calls{render.placeholder,render.proxyLink,render.readMime,render.text} uses{} tree{render.readMime ??(render.text ??) fn fn(?? if if if(render.proxyLink) render.placeholder) .flatMap(&& ?:(?? ?:)) ?? ?? ||(??)} own{13} depth{3} reach{7} weight{33}
+render.placeholder exits{value} faults{} reads{} writes{} calls{render.boxOf} uses{} tree{render.boxOf ?:} own{1} depth{1} reach{2} weight{8}
+render.proxyLink exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+render.readMime exits{value} faults{} reads{} writes{} calls{net.shape} uses{} tree{.catch net.shape} own{0} depth{1} reach{1} weight{1}
+render.sizeOf exits{value} faults{} reads{} writes{} calls{} uses{} tree{?? if ?: ?:} own{3} depth{1} reach{0} weight{3}
+render.text exits{value} faults{} reads{} writes{} calls{} uses{} tree{.replaceAll} own{0} depth{1} reach{0} weight{0}
+render.textOf exits{value} faults{} reads{} writes{} calls{render.readMime} uses{} tree{render.readMime if ??} own{1} depth{1} reach{2} weight{2}
+route.act exits{value} faults{} reads{} writes{} calls{route.domainOf,route.finds,route.fired,route.perform,route.rulesFor,route.verified} uses{} tree{route.finds route.rulesFor if route.domainOf route.verified route.fired ?: if if route.perform} own{4} depth{4} reach{33} weight{118}
+route.anchors exits{value} faults{} reads{} writes{} calls{} uses{} tree{.map(?? ??)} own{0} depth{1} reach{0} weight{0}
+route.app exits{value} faults{} reads{} writes{} calls{store.prefs.load} uses{} tree{store.prefs.load .find ?? ??} own{0} depth{1} reach{1} weight{0}
+route.arrive exits{value} faults{?} reads{} writes{} calls{?,route.act,route.skipped,route.wanted,store.message.find} uses{} tree{store.message.find if if route.skipped if route.wanted if route.act if(?)} own{5} depth{4} reach{37} weight{127}
+route.attachment exits{value} faults{} reads{} writes{} calls{route.serveAttachment} uses{} tree{route.serveAttachment} own{0} depth{5} reach{66} weight{215}
+route.cid exits{value} faults{} reads{} writes{} calls{route.serveAttachment} uses{} tree{route.serveAttachment} own{0} depth{5} reach{66} weight{215}
+route.codeIn exits{value} faults{} reads{} writes{} calls{route.codeNear} uses{} tree{.map for(if route.codeNear if)} own{5} depth{3} reach{1} weight{9}
+route.codeNear exits{value} faults{} reads{} writes{} calls{} uses{} tree{.flatMap(.map(??)) ??(.find(&&)) ?:} own{2} depth{2} reach{0} weight{2}
+route.copyFound exits{value} faults{} reads{} writes{} calls{route.use} uses{} tree{route.use ?:} own{1} depth{1} reach{1} weight{1}
+route.domainOf exits{value} faults{} reads{} writes{} calls{} uses{} tree{??} own{0} depth{0} reach{0} weight{0}
+route.drop exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+route.drop.do exits{dropped,gone} faults{?} reads{} writes{} calls{?,route.drop} uses{} tree{route.drop if ?} own{1} depth{1} reach{1} weight{1}
+route.face exits{value} faults{} reads{} writes{} calls{face.draw,face.icon,face.sites} uses{} tree{face.sites ?? for(face.icon if) face.draw ??} own{3} depth{3} reach{13} weight{63}
+route.finds exits{value} faults{} reads{} writes{} calls{recipe.finds,recipe.mailParts,route.codeIn,route.domainOf,route.signinIn} uses{} tree{recipe.mailParts recipe.finds ?:(route.codeIn) ?:(route.signinIn) route.domainOf &&} own{3} depth{4} reach{17} weight{59}
+route.fired exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+route.fit exits{value} faults{} reads{} writes{} calls{} uses{} tree{if .findIndex(||) ?:} own{3} depth{1} reach{0} weight{3}
+route.fontFile exits{value} faults{} reads{} writes{} calls{} uses{} tree{?: || if} own{3} depth{1} reach{0} weight{3}
+route.fontPreview exits{value} faults{} reads{} writes{} calls{font.faceCss} uses{} tree{font.faceCss if} own{1} depth{4} reach{3} weight{16}
+route.head exits{value} faults{} reads{} writes{} calls{} uses{} tree{?:} own{1} depth{1} reach{0} weight{1}
+route.image exits{value} faults{} reads{} writes{} calls{render.proxyLink} uses{} tree{render.proxyLink || if .run ?? || if} own{4} depth{1} reach{1} weight{4}
+route.launch exits{value} faults{} reads{} writes{} calls{route.targets} uses{} tree{route.targets .find || if(?:) ?:} own{5} depth{3} reach{1} weight{14}
+route.load exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+route.match exits{code,link,signin,value} faults{} reads{} writes{} calls{route.domainOf,route.fit,route.load} uses{} tree{route.domainOf route.load .filter .map(route.fit route.fit) .filter(&&(?:)) .map .toSorted(||) ??} own{4} depth{2} reach{3} weight{10}
+route.mcp exits{value} faults{} reads{} writes{} calls{mcp.answer,mcp.hosts} uses{} tree{&& mcp.hosts .find if if .catch if || if mcp.answer} own{6} depth{9} reach{152} weight{1722}
+route.mcp.get exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+route.notice exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+route.oauthCallback exits{value} faults{?} reads{} writes{} calls{?,app.focus,auth.finish,route.notice,store.account.save,sync.queue} uses{} tree{|| if(route.notice ??) auth.finish || if(route.notice) store.account.save sync.queue sync.queue ? app.focus route.notice} own{4} depth{4} reach{20} weight{84}
+route.oauthStart exits{value} faults{} reads{} writes{} calls{auth.begin,route.notice} uses{} tree{auth.begin if route.notice} own{1} depth{2} reach{9} weight{12}
+route.openFound exits{value} faults{} reads{} writes{} calls{route.launch,route.targetName,route.use} uses{} tree{route.launch route.use route.targetName} own{0} depth{3} reach{4} weight{16}
+route.perform exits{value} faults{} reads{} writes{} calls{route.copyFound,route.openFound} uses{} tree{if(route.copyFound) && if(route.openFound)} own{3} depth{4} reach{6} weight{36}
+route.plain exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+route.profiles.chromium exits{value} faults{} reads{} writes{} calls{} uses{} tree{?: .toSorted(?:(?:)) .map(||)} own{7} depth{3} reach{0} weight{7}
+route.profiles.firefox exits{value} faults{} reads{} writes{} calls{} uses{} tree{.filter .map(.map .filter .map) .flatMap(?:) .toSorted .map} own{2} depth{2} reach{0} weight{2}
+route.put exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+route.root exits{value} faults{} reads{} writes{} calls{route.oauthCallback} uses{} tree{if route.oauthCallback} own{1} depth{4} reach{21} weight{85}
+route.rulesFor exits{value} faults{} reads{} writes{} calls{route.match,route.signinRule} uses{} tree{?:(route.match) route.signinRule ?: ?: ?? ??} own{3} depth{2} reach{5} weight{15}
+route.serveAttachment exits{value} faults{} reads{} writes{} calls{mail.source,mail.splitId,render.attachment,store.accounts} uses{} tree{mail.splitId store.accounts .find if mail.source render.attachment if} own{2} depth{5} reach{65} weight{215}
+route.set.do exits{refused,set} faults{?} reads{} writes{} calls{?,route.put} uses{} tree{&& if route.put ?} own{2} depth{1} reach{1} weight{2}
+route.signinIn exits{value} faults{} reads{} writes{} calls{route.anchors} uses{} tree{if route.anchors .find(&&) if} own{3} depth{1} reach{1} weight{3}
+route.signinRule exits{value} faults{} reads{} writes{} calls{route.match} uses{} tree{if route.match &&} own{2} depth{2} reach{4} weight{12}
+route.skipped exits{value} faults{} reads{} writes{} calls{} uses{} tree{&&} own{1} depth{0} reach{0} weight{1}
+route.targetName exits{value} faults{} reads{} writes{} calls{route.targets} uses{} tree{route.targets .find if ?:} own{2} depth{3} reach{1} weight{11}
+route.targets exits{value} faults{?} reads{} writes{} calls{?} uses{} tree{.map(.map(?:) .find if ?: ?? ?: .map)} own{9} depth{3} reach{0} weight{9}
+route.targets.load exits{value} faults{} reads{} writes{} calls{route.targets} uses{} tree{route.targets .map} own{0} depth{3} reach{1} weight{9}
+route.themeSheet exits{value} faults{} reads{font.css.get,theme.css.get} writes{} calls{} uses{} tree{?:} own{1} depth{1} reach{0} weight{1}
+route.use exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+route.verified exits{value} faults{} reads{} writes{} calls{route.head} uses{} tree{route.head ??(.find) if .some(?? && ||)} own{3} depth{1} reach{1} weight{4}
+route.wanted exits{value} faults{} reads{} writes{} calls{route.domainOf,route.fit,route.load} uses{} tree{route.domainOf route.load .some(&&(route.fit))} own{1} depth{2} reach{3} weight{7}
+send.build exits{value} faults{} reads{} writes{} calls{} uses{} tree{?: || || ?:} own{4} depth{1} reach{0} weight{4}
+send.by exits{value} faults{} reads{} writes{} calls{google.send} uses{} tree{if(google.send)} own{1} depth{4} reach{6} weight{42}
+send.name exits{value} faults{} reads{} writes{} calls{} uses{} tree{?:} own{1} depth{1} reach{0} weight{1}
+send.quote exits{value} faults{} reads{} writes{} calls{send.quoteHead} uses{} tree{send.quoteHead ?: .map ?: ?:} own{3} depth{1} reach{2} weight{6}
+send.quoteHead exits{value} faults{} reads{} writes{} calls{send.name} uses{} tree{send.name if .map(send.name) .map(send.name) ?:} own{2} depth{1} reach{1} weight{3}
+signin.open.do exits{opened} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+store.account.drop exits{gone,removed} faults{} reads{} writes{} calls{} uses{} tree{if} own{1} depth{1} reach{0} weight{1}
+store.account.save exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+store.account.synced exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+store.accounts exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+store.accounts.load exits{value} faults{} reads{} writes{} calls{store.accounts} uses{} tree{store.accounts .map .map(?? .filter ?:)} own{2} depth{2} reach{1} weight{2}
+store.act exits{value} faults{} reads{} writes{} calls{} uses{} tree{if ||} own{2} depth{1} reach{0} weight{2}
+store.addresses exits{value} faults{} reads{} writes{} calls{} uses{} tree{.flatMap(.map)} own{0} depth{2} reach{0} weight{0}
+store.alias exits{value} faults{} reads{} writes{} calls{} uses{} tree{if ??(.find(|| &&))} own{3} depth{1} reach{0} weight{3}
+store.apply exits{value} faults{} reads{} writes{} calls{store.fold} uses{} tree{store.fold .map .filter(&&) .transaction(if(??) for .forEach(?? if) for)} own{10} depth{3} reach{1} weight{10}
+store.body.index exits{value} faults{} reads{} writes{} calls{store.fold} uses{} tree{store.fold} own{0} depth{1} reach{1} weight{0}
+store.box exits{value} faults{} reads{} writes{} calls{} uses{} tree{if ?:} own{2} depth{1} reach{0} weight{2}
+store.box.touch exits{value} faults{} reads{} writes{} calls{} uses{} tree{?:} own{1} depth{1} reach{0} weight{1}
+store.boxPlaces exits{value} faults{} reads{} writes{} calls{store.accounts,store.box} uses{} tree{store.box store.accounts .map .filter(||) .map(?? ??)} own{1} depth{1} reach{2} weight{3}
+store.boxes.watched exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+store.chunks.coverage exits{value} faults{} reads{} writes{} calls{} uses{} tree{.transform} own{0} depth{1} reach{0} weight{0}
+store.chunks.keep exits{value} faults{} reads{} writes{} calls{} uses{} tree{.findIndex ?: .filter .replaceAll(?:(?:(?:(?:)))) && for(|| ?:) ?: .transaction(.forEach)} own{21} depth{5} reach{0} weight{21}
+store.chunks.nearest exits{value} faults{} reads{} writes{} calls{} uses{} tree{?? for(for(?? ??) || if) .toSorted} own{6} depth{2} reach{0} weight{6}
+store.chunks.pending exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+store.chunks.unchunked exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+store.chunks.vectors exits{value} faults{} reads{} writes{} calls{} uses{} tree{.transaction(for)} own{2} depth{2} reach{0} weight{2}
+store.depth exits{value} faults{} reads{} writes{} calls{} uses{} tree{??} own{0} depth{0} reach{0} weight{0}
+store.depth.set exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+store.filterParams exits{value} faults{} reads{} writes{} calls{store.match,store.placeParams,store.searchKey} uses{} tree{store.placeParams ?? ?? ?: ?? ?:(||(store.match)) store.searchKey ??} own{3} depth{2} reach{4} weight{5}
+store.fold exits{value} faults{} reads{} writes{} calls{} uses{} tree{.map} own{0} depth{1} reach{0} weight{0}
+store.folders.counts exits{value} faults{} reads{} writes{} calls{} uses{} tree{.transaction(.forEach)} own{0} depth{2} reach{0} weight{0}
+store.folders.load exits{value} faults{} reads{} writes{} calls{} uses{} tree{??} own{0} depth{0} reach{0} weight{0}
+store.folders.save exits{value} faults{} reads{} writes{} calls{} uses{} tree{.map .transaction(.forEach(?? ??))} own{0} depth{2} reach{0} weight{0}
+store.hits.keep exits{value} faults{} reads{} writes{} calls{store.apply} uses{} tree{store.apply .transaction(for)} own{2} depth{3} reach{2} weight{12}
+store.match exits{value} faults{} reads{} writes{} calls{store.fold} uses{} tree{store.fold .map} own{0} depth{1} reach{1} weight{0}
+store.message.find exits{value} faults{} reads{} writes{} calls{} uses{} tree{?:} own{1} depth{1} reach{0} weight{1}
+store.message.flag exits{value} faults{} reads{} writes{} calls{} uses{} tree{.transaction} own{0} depth{1} reach{0} weight{0}
+store.messages.keys exits{value} faults{} reads{} writes{} calls{store.rows} uses{} tree{.flatMap(?:) store.rows} own{2} depth{2} reach{3} weight{8}
+store.messages.load exits{value} faults{} reads{} writes{} calls{store.box,store.rows} uses{} tree{?? store.box store.rows} own{0} depth{2} reach{4} weight{8}
+store.newerIn exits{value} faults{} reads{} writes{} calls{} uses{} tree{??} own{0} depth{0} reach{0} weight{0}
+store.older exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+store.overview exits{value} faults{} reads{} writes{} calls{store.filterParams} uses{} tree{store.filterParams ??} own{0} depth{2} reach{5} weight{5}
+store.own exits{value} faults{} reads{} writes{} calls{} uses{} tree{for(??)} own{1} depth{1} reach{0} weight{1}
+store.pages.load exits{value} faults{} reads{} writes{} calls{store.boxPlaces,store.depth} uses{} tree{if store.depth store.boxPlaces .some ?:(&&(.every) ?:)} own{5} depth{2} reach{4} weight{8}
+store.placeParams exits{value} faults{} reads{} writes{} calls{} uses{} tree{?? ??} own{0} depth{0} reach{0} weight{0}
+store.places exits{value} faults{} reads{} writes{} calls{} uses{} tree{.map} own{0} depth{1} reach{0} weight{0}
+store.pref.set exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+store.prefs.load exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+store.raw.keep exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+store.raw.read exits{value} faults{} reads{} writes{} calls{} uses{} tree{?:} own{1} depth{1} reach{0} weight{1}
+store.raws.missing exits{value} faults{} reads{} writes{} calls{} uses{} tree{.map} own{0} depth{1} reach{0} weight{0}
+store.rows exits{value} faults{} reads{} writes{} calls{store.alias,store.own} uses{} tree{store.own .map .map(store.alias ?? ??)} own{0} depth{2} reach{2} weight{6}
+store.search.note exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+store.search.rank exits{value} faults{} reads{} writes{} calls{store.chunks.nearest,store.match,store.rows,store.searchKey} uses{} tree{store.match store.searchKey ?: ?:(store.chunks.nearest) ?? .filter(&&) for(.forEach(??)) .toSorted .flatMap(?:) store.rows} own{6} depth{3} reach{7} weight{22}
+store.searchKey exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+store.searches.load exits{value} faults{} reads{} writes{} calls{store.searchKey} uses{} tree{store.searchKey ??} own{0} depth{0} reach{1} weight{0}
+store.send.claim exits{value} faults{} reads{} writes{} calls{} uses{} tree{if} own{1} depth{1} reach{0} weight{1}
+store.send.finish exits{value} faults{} reads{} writes{} calls{} uses{} tree{?:} own{1} depth{1} reach{0} weight{1}
+store.thread exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+store.trust exits{trusted,untrusted} faults{} reads{} writes{} calls{} uses{} tree{if} own{1} depth{1} reach{0} weight{1}
+store.trusted.is exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+store.trusted.load exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+store.window exits{value} faults{} reads{} writes{} calls{store.filterParams,store.rows} uses{} tree{store.filterParams store.rows} own{0} depth{2} reach{8} weight{11}
+sync.account exits{value} faults{} reads{} writes{} calls{auth.token,store.folders.save,sync.foldersBy,sync.keep,sync.pullBy} uses{} tree{auth.token sync.pullBy if(sync.pullBy) sync.foldersBy store.folders.save sync.keep} own{1} depth{5} reach{30} weight{161}
+sync.actBy exits{value} faults{} reads{} writes{} calls{google.act,imap.act} uses{} tree{if(google.act) imap.act} own{1} depth{5} reach{11} weight{75}
+sync.ahead exits{value} faults{?} reads{} writes{} calls{?,store.accounts,sync.prefetch.account,sync.queueIndex} uses{} tree{store.accounts .find if sync.prefetch.account if(sync.queueIndex ?)} own{2} depth{6} reach{65} weight{329}
+sync.all exits{value} faults{} reads{} writes{} calls{calendar.states.load,store.accounts,store.boxes.watched,sync.queue,sync.queueIndex} uses{} tree{sync.queueIndex calendar.states.load store.accounts for(sync.queue .find || && if sync.queue) store.boxes.watched for(sync.queue)} own{6} depth{4} reach{5} weight{23}
+sync.box exits{value} faults{} reads{} writes{} calls{auth.token,store.accounts,store.apply,store.box.touch,sync.folderPullBy} uses{} tree{store.accounts .find if auth.token sync.folderPullBy store.apply store.box.touch} own{1} depth{4} reach{25} weight{102}
+sync.calendar exits{value} faults{} reads{} writes{} calls{calendar.keep,store.accounts,sync.calendar.failure,sync.calendar.mark,sync.calendar.pull} uses{} tree{store.accounts .find if if(sync.calendar.mark) sync.calendar.pull if(calendar.keep sync.calendar.mark) sync.calendar.failure ?: sync.calendar.mark} own{4} depth{5} reach{27} weight{116}
+sync.calendar.failure exits{value} faults{} reads{} writes{} calls{} uses{} tree{?? if ?? || ?: ?:} own{4} depth{1} reach{0} weight{4}
+sync.calendar.mark exits{value} faults{?} reads{} writes{} calls{?,calendar.note} uses{} tree{calendar.note ?} own{0} depth{0} reach{1} weight{0}
+sync.calendar.pull exits{value} faults{} reads{} writes{} calls{auth.token,calendar.by} uses{} tree{auth.token calendar.by} own{0} depth{5} reach{21} weight{104}
+sync.countLater exits{value} faults{?} reads{} writes{} calls{?,auth.token,store.accounts,sync.counts} uses{} tree{store.accounts .find if auth.token sync.counts ?} own{1} depth{4} reach{20} weight{62}
+sync.counts exits{value} faults{} reads{} writes{} calls{store.folders.counts,store.folders.load,sync.countsBy} uses{} tree{store.folders.load .filter .map sync.countsBy store.folders.counts} own{0} depth{5} reach{11} weight{56}
+sync.countsBy exits{value} faults{} reads{} writes{} calls{google.counts,imap.counts} uses{} tree{if(google.counts) imap.counts} own{1} depth{5} reach{8} weight{56}
+sync.find exits{value} faults{?} reads{} writes{} calls{?,store.accounts,store.hits.keep,store.search.note,sync.findAt} uses{} tree{store.accounts .find if sync.findAt if(store.hits.keep) ?: store.search.note ?? ? ?:} own{4} depth{5} reach{28} weight{136}
+sync.findAt exits{value} faults{} reads{} writes{} calls{auth.token,store.places,sync.findBy} uses{} tree{auth.token .then(sync.findBy store.places) .catch ?:} own{1} depth{5} reach{22} weight{112}
+sync.findBy exits{value} faults{} reads{} writes{} calls{google.find,imap.find} uses{} tree{if(google.find) imap.find} own{1} depth{4} reach{13} weight{74}
+sync.findEverywhere exits{value} faults{?} reads{} writes{} calls{?,store.accounts,store.search.note,store.searchKey,store.searches.load,sync.queue} uses{} tree{store.searchKey if store.searches.load store.accounts .filter(.find ||) for(store.search.note sync.queue) if(?)} own{4} depth{4} reach{5} weight{23}
+sync.folderPullBy exits{value} faults{} reads{} writes{} calls{google.folderPull,imap.pull} uses{} tree{if(google.folderPull) imap.pull} own{1} depth{4} reach{13} weight{71}
+sync.foldersBy exits{value} faults{} reads{} writes{} calls{google.folders,imap.folders} uses{} tree{if(google.folders) imap.folders} own{1} depth{4} reach{8} weight{46}
+sync.inbox exits{value} faults{?} reads{} writes{} calls{?,notify.announce,store.account.synced,store.accounts,sync.account,sync.outcome,sync.queue} uses{} tree{store.accounts .find if sync.account sync.outcome store.account.synced && && if(?) if(notify.announce) ? if(sync.queue sync.queue)} own{6} depth{5} reach{36} weight{200}
+sync.index exits{value} faults{} reads{} writes{} calls{render.textOf,store.chunks.keep,store.chunks.pending,store.chunks.unchunked,store.chunks.vectors,sync.queueIndex} uses{} tree{store.chunks.unchunked for(render.textOf store.chunks.keep) store.chunks.pending || if .map .flatMap(?:) store.chunks.vectors sync.queueIndex} own{5} depth{6} reach{8} weight{44}
+sync.job exits{value} faults{} reads{mail.syncing.get} writes{mail.syncing.set} calls{sync.index,sync.task} uses{} tree{if(sync.index) || sync.task} own{2} depth{7} reach{143} weight{933}
+sync.keep exits{value} faults{} reads{} writes{} calls{store.apply} uses{} tree{switch(case(store.apply) case(store.apply) case)} own{1} depth{4} reach{2} weight{17}
+sync.mailTask exits{value} faults{?} reads{} writes{} calls{?,sync.ahead,sync.box,sync.countLater,sync.find,sync.inbox,sync.markRemote,sync.older} uses{} tree{switch(case(sync.inbox) case(sync.box ?) case(sync.ahead) case(sync.countLater) case(sync.markRemote) case(sync.find) case(sync.older))} own{1} depth{7} reach{122} weight{819}
+sync.markBy exits{value} faults{} reads{} writes{} calls{google.mark,imap.mark} uses{} tree{if(google.mark) else(imap.mark)} own{2} depth{5} reach{11} weight{72}
+sync.markRemote exits{value} faults{?} reads{} writes{} calls{?,auth.token,store.accounts,store.message.flag,sync.markBy} uses{} tree{store.accounts .find if auth.token .then(sync.markBy) .catch if for(store.message.flag) ?} own{3} depth{4} reach{21} weight{91}
+sync.now exits{value} faults{?} reads{} writes{} calls{?,sync.spin} uses{} tree{? sync.spin} own{0} depth{1} reach{1} weight{3}
+sync.older exits{value} faults{?} reads{} writes{} calls{?,store.older,sync.older.pull} uses{} tree{sync.older.pull ?: store.older ?: ?} own{2} depth{4} reach{28} weight{106}
+sync.older.pull exits{value} faults{} reads{} writes{} calls{auth.token,store.accounts,store.apply,store.boxPlaces,sync.olderBy} uses{} tree{store.accounts .find if ?: store.boxPlaces .find auth.token sync.olderBy || ?? store.apply ?:} own{4} depth{4} reach{26} weight{104}
+sync.olderBy exits{value} faults{} reads{} writes{} calls{google.older,imap.older} uses{} tree{if(google.older) imap.older} own{1} depth{4} reach{13} weight{68}
+sync.outcome exits{value} faults{} reads{} writes{} calls{} uses{} tree{if(?:) ?:(??) ?: ?:} own{6} depth{2} reach{0} weight{6}
+sync.prefetch.account exits{value} faults{} reads{} writes{} calls{auth.token,mail.keepSource,store.raws.missing,sync.rawsBy} uses{} tree{store.raws.missing if auth.token sync.rawsBy for(mail.keepSource)} own{2} depth{6} reach{62} weight{325}
+sync.pullBy exits{delta,full,reset} faults{} reads{} writes{} calls{google.pull,imap.pull} uses{} tree{if(google.pull) imap.pull} own{1} depth{5} reach{15} weight{129}
+sync.queue exits{value} faults{} reads{} writes{} calls{store.accounts} uses{} tree{store.accounts .find if || ?:(?:(?: ?:))} own{11} depth{3} reach{1} weight{11}
+sync.queueIndex exits{value} faults{} reads{} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+sync.quick exits{value} faults{} reads{} writes{} calls{store.accounts,sync.queue} uses{} tree{.some if if store.accounts .filter for(sync.queue) ?:} own{4} depth{4} reach{2} weight{21}
+sync.rawBy exits{value} faults{} reads{} writes{} calls{google.raw,imap.raw} uses{} tree{if(google.raw) imap.raw} own{1} depth{4} reach{9} weight{40}
+sync.rawsBy exits{value} faults{} reads{} writes{} calls{google.raws,imap.raws} uses{} tree{if(google.raws) imap.raws} own{1} depth{6} reach{10} weight{82}
+sync.spin exits{value} faults{} reads{mail.syncing.get,sync.icon.get} writes{sync.icon.set} calls{} uses{} tree{if while ||} own{3} depth{1} reach{0} weight{3}
+sync.task exits{value} faults{} reads{} writes{} calls{sync.calendar,sync.mailTask} uses{} tree{if(sync.calendar) sync.mailTask} own{1} depth{7} reach{138} weight{917}
+theme.choose.do exits{chosen,unknown} faults{} reads{} writes{theme.choice.set} calls{theme.refresh,theme.sheet.load} uses{} tree{||(theme.sheet.load) if if theme.refresh} own{3} depth{3} reach{8} weight{35}
+theme.colors exits{value} faults{} reads{} writes{} calls{theme.toml} uses{} tree{theme.toml if ?:} own{2} depth{1} reach{1} weight{3}
+theme.desktop exits{value} faults{} reads{} writes{} calls{theme.shape,theme.sheet} uses{} tree{.map(.catch) theme.sheet theme.shape} own{0} depth{2} reach{4} weight{6}
+theme.fileOf exits{value} faults{} reads{} writes{} calls{} uses{} tree{for(.catch .catch if) ?:(??)} own{4} depth{2} reach{0} weight{4}
+theme.list.load exits{value} faults{} reads{} writes{} calls{theme.fileOf,theme.swatch} uses{} tree{for(.catch for) .sort for(?:(theme.fileOf) &&(theme.swatch) if)} own{9} depth{4} reach{6} weight{41}
+theme.refresh exits{value} faults{} reads{theme.choice.get,theme.css.get} writes{theme.css.set} calls{theme.desktop,theme.sheet.load} uses{} tree{?:(theme.sheet.load) ?:(theme.desktop) && if} own{4} depth{4} reach{7} weight{42}
+theme.shape exits{value} faults{} reads{} writes{} calls{} uses{} tree{.map .map(.map .find) ?? ??} own{0} depth{2} reach{0} weight{0}
+theme.sheet exits{value} faults{} reads{} writes{} calls{theme.colors} uses{} tree{theme.colors if ?: ?:} own{3} depth{1} reach{2} weight{6}
+theme.sheet.load exits{value} faults{} reads{} writes{} calls{theme.fileOf,theme.shape,theme.sheet} uses{} tree{?:(theme.fileOf) .catch theme.shape ?: ?:(theme.sheet) ?:} own{4} depth{3} reach{5} weight{27}
+theme.swatch exits{value} faults{} reads{} writes{} calls{theme.colors,theme.shape,theme.sheet} uses{} tree{theme.colors theme.shape theme.sheet || if .replace} own{2} depth{2} reach{4} weight{8}
+theme.toml exits{value} faults{} reads{} writes{} calls{} uses{} tree{catch} own{1} depth{1} reach{0} weight{1}
+typefaces.addresses exits{value} faults{} reads{} writes{} calls{} uses{} tree{if if} own{2} depth{1} reach{0} weight{2}
+typefaces.file exits{value} faults{} reads{} writes{} calls{} uses{native.host} tree{?? if if} own{2} depth{1} reach{0} weight{2}
+typefaces.load exits{value} faults{} reads{native.families.get,typefaces.register.get,typefaces.states.get} writes{native.families.set,typefaces.states.set} calls{typefaces.addresses,typefaces.file,typefaces.ownName} uses{typefaces.asked} tree{|| if if typefaces.addresses .then(?? .map(typefaces.file) for ?:(typefaces.ownName) if ?:) .catch} own{11} depth{4} reach{3} weight{33}
+typefaces.ownName exits{value} faults{} reads{} writes{} calls{} uses{} tree{.from .find if for(if) ??} own{4} depth{2} reach{0} weight{4}
+ui.arm exits{value} faults{} reads{} writes{ui.armed.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+ui.beginSend exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{} tree{&& if} own{2} depth{1} reach{0} weight{2}
+ui.closeDraft exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{} tree{if} own{1} depth{1} reach{0} weight{1}
+ui.editDraft exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{} tree{&& if} own{2} depth{1} reach{0} weight{2}
+ui.editFolders exits{value} faults{} reads{ui.foldersEdited.get} writes{ui.foldersEdited.set} calls{} uses{} tree{?:} own{1} depth{1} reach{0} weight{1}
+ui.endSend exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{} tree{|| if ?:} own{3} depth{1} reach{0} weight{3}
+ui.flipGroup exits{value} faults{} reads{ui.groupOrder.get} writes{} calls{ui.moveGroup} uses{} tree{ui.moveGroup ?:} own{1} depth{1} reach{2} weight{2}
+ui.flipRail exits{value} faults{} reads{ui.railOpen.get} writes{ui.railOpen.set} calls{} uses{} tree{?: Promise(?:)} own{3} depth{2} reach{0} weight{3}
+ui.flipWide exits{value} faults{} reads{ui.wide.get} writes{ui.wide.set} calls{} uses{} tree{Promise(?:)} own{2} depth{2} reach{0} weight{2}
+ui.holdGroup exits{value} faults{} reads{} writes{ui.groupDrag.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+ui.leave exits{value} faults{} reads{} writes{} calls{} uses{} tree{if if else} own{3} depth{1} reach{0} weight{3}
+ui.moveAccount exits{value} faults{} reads{} writes{ui.accountOrder.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+ui.moveGroup exits{value} faults{} reads{ui.groupOrder.get} writes{} calls{ui.setGrouping} uses{} tree{.filter if ui.setGrouping} own{1} depth{1} reach{1} weight{1}
+ui.openPalette exits{value} faults{} reads{} writes{ui.paletteAt.set,ui.paletteOpen.set,ui.paletteQuery.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+ui.saveLayout exits{value} faults{} reads{} writes{ui.layout.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+ui.saveOrder exits{value} faults{} reads{ui.accountOrder.get} writes{} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+ui.setDateStep exits{value} faults{} reads{ui.groupOrder.get} writes{} calls{ui.setGrouping} uses{} tree{ui.setGrouping} own{0} depth{0} reach{1} weight{0}
+ui.setGrouping exits{value} faults{} reads{} writes{ui.groupOrder.set,ui.grouping.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+ui.setStacked exits{value} faults{} reads{} writes{ui.stacked.set} calls{} uses{} tree{?:} own{1} depth{1} reach{0} weight{1}
+ui.startDraft exits{value} faults{} reads{ui.draft.get} writes{ui.draft.set} calls{} uses{} tree{&& || && if ?: && ?:} own{7} depth{1} reach{0} weight{7}
+ui.toggleAccount exits{value} faults{} reads{ui.shutAccounts.get} writes{ui.shutAccounts.set} calls{} uses{} tree{?:(.filter)} own{1} depth{2} reach{0} weight{1}
+ui.toggleRail exits{value} faults{} reads{ui.railOpen.get} writes{} calls{ui.flipRail} uses{} tree{if(ui.flipRail) ?: ui.flipRail .catch} own{2} depth{2} reach{1} weight{5}
+ui.toggleWide exits{value} faults{} reads{ui.wide.get} writes{} calls{ui.flipWide} uses{} tree{if(ui.flipWide) ui.flipWide .catch} own{1} depth{2} reach{1} weight{3}
+ui.tryLook exits{value} faults{} reads{} writes{ui.look.set} calls{} uses{} tree{} own{0} depth{0} reach{0} weight{0}
+update.check exits{value} faults{} reads{update.state.get} writes{update.state.set} calls{update.look} uses{} tree{|| if update.look .catch} own{2} depth{2} reach{9} weight{22}
+update.fetch exits{value} faults{} reads{} writes{} calls{update.getBytes} uses{} tree{update.getBytes if} own{1} depth{1} reach{1} weight{2}
+update.getBytes exits{value} faults{} reads{} writes{} calls{} uses{} tree{if} own{1} depth{1} reach{0} weight{1}
+update.install exits{value} faults{} reads{update.state.get} writes{update.state.set} calls{update.fetch,update.swap} uses{native.host} tree{update.fetch update.swap} own{0} depth{2} reach{6} weight{17}
+update.keepCurrent exits{} faults{} reads{} writes{} calls{update.check} uses{} tree{for(update.check)} own{1} depth{3} reach{10} weight{47}
+update.layBeside exits{value} faults{} reads{} writes{} calls{} uses{native.host} tree{for(|| if if)} own{6} depth{2} reach{0} weight{6}
+update.look exits{value} faults{} reads{update.state.get} writes{update.state.set} calls{update.install,update.readRelease} uses{} tree{update.readRelease || if update.install} own{2} depth{2} reach{8} weight{20}
+update.pairs exits{value} faults{} reads{} writes{} calls{} uses{native.host} tree{if(if) .map} own{3} depth{2} reach{0} weight{3}
+update.putBack exits{value} faults{} reads{} writes{} calls{} uses{} tree{for} own{1} depth{1} reach{0} weight{1}
+update.readRelease exits{value} faults{} reads{} writes{} calls{update.getBytes} uses{} tree{update.getBytes update.getBytes if} own{1} depth{1} reach{1} weight{2}
+update.restart exits{value} faults{} reads{} writes{} calls{} uses{native.host} tree{?: if} own{2} depth{1} reach{0} weight{2}
+update.swap exits{value} faults{} reads{} writes{} calls{update.layBeside,update.pairs,update.putBack} uses{} tree{update.pairs update.layBeside for catch(update.putBack) for(.catch)} own{3} depth{2} reach{3} weight{15}
+window.open exits{value} faults{} reads{} writes{native.seer.set,typefaces.register.set,window.screen.set} calls{} uses{} tree{makeWindow(&&) for} own{2} depth{1} reach{0} weight{2}
 view src/mail/accounts.tsx#AccountRow reads{} runs{?}
-view src/mail/accounts.tsx#Accounts reads{?} runs{mail.signIn}
-view src/mail/accounts.tsx#Appearance reads{?} runs{?,ui.tryLook}
-view src/mail/accounts.tsx#Background reads{?} runs{?}
+view src/mail/accounts.tsx#Accounts reads{mail.accounts.where} runs{mail.signIn}
+view src/mail/accounts.tsx#Appearance reads{theme.choice.get,theme.list.where} runs{?,ui.tryLook}
+view src/mail/accounts.tsx#Background reads{mail.prefs.where} runs{?}
 view src/mail/accounts.tsx#DateSteps reads{} runs{ui.setDateStep}
-view src/mail/accounts.tsx#FolderChoices reads{?,ui.accountOrder.get} runs{}
-view src/mail/accounts.tsx#Fonts reads{?} runs{?,ui.tryLook}
+view src/mail/accounts.tsx#FolderChoices reads{mail.accounts.where,mail.folders.where,ui.accountOrder.get} runs{}
+view src/mail/accounts.tsx#Fonts reads{font.choice.get,font.list.where} runs{?,ui.tryLook}
 view src/mail/accounts.tsx#Gallery reads{} runs{ui.tryLook}
 view src/mail/accounts.tsx#GroupBy reads{ui.groupDrag.get,ui.groupOrder.get} runs{ui.holdGroup,ui.moveGroup}
 view src/mail/accounts.tsx#GroupRow reads{} runs{ui.flipGroup,ui.moveGroup}
 view src/mail/accounts.tsx#Stacking reads{ui.stacked.get} runs{ui.setStacked,ui.tryLook}
-view src/mail/accounts.tsx#Trusted reads{?} runs{?}
-view src/mail/calendar.tsx#Answers reads{?,mail.said.get} runs{mail.hope.answer}
-view src/mail/calendar.tsx#CalendarPage reads{?} runs{}
+view src/mail/accounts.tsx#Trusted reads{mail.trusted.where} runs{?}
+view src/mail/calendar.tsx#Answers reads{mail.events.where,mail.said.get} runs{mail.hope.answer}
+view src/mail/calendar.tsx#CalendarPage reads{?,mail.accounts.where,mail.calendarStates.where,mail.events.where} runs{}
 view src/mail/calendar.tsx#Connect reads{} runs{mail.signIn}
 view src/mail/calendar.tsx#EventTime reads{?} runs{}
-view src/mail/calendar.tsx#InviteCard reads{?} runs{}
+view src/mail/calendar.tsx#InviteCard reads{?,mail.accounts.where,mail.calendarStates.where} runs{}
 view src/mail/calendar.tsx#When reads{?} runs{}
 view src/mail/editor.tsx#Editor reads{} runs{ui.editDraft}
-view src/mail/inbox.tsx#AccountBoxes reads{?,ui.foldersEdited.get,ui.shutAccounts.get} runs{}
+view src/mail/inbox.tsx#AccountBoxes reads{mail.folders.where,ui.foldersEdited.get,ui.shutAccounts.get} runs{}
 view src/mail/inbox.tsx#AccountFolders reads{} runs{ui.editFolders}
 view src/mail/inbox.tsx#AccountHead reads{} runs{ui.toggleAccount}
 view src/mail/inbox.tsx#ActAll reads{} runs{mail.hope.act}
-view src/mail/inbox.tsx#Box reads{?,ui.grouping.get,ui.stacked.get} runs{}
-view src/mail/inbox.tsx#BoxTitle reads{?} runs{}
+view src/mail/inbox.tsx#Box reads{?,mail.accounts.where,ui.grouping.get,ui.stacked.get} runs{}
+view src/mail/inbox.tsx#BoxTitle reads{mail.accounts.where,mail.folders.where} runs{}
 view src/mail/inbox.tsx#Compose reads{} runs{ui.startDraft}
-view src/mail/inbox.tsx#Empty reads{?} runs{}
-view src/mail/inbox.tsx#FolderName reads{?} runs{}
+view src/mail/inbox.tsx#Empty reads{mail.searches.where} runs{}
+view src/mail/inbox.tsx#FolderName reads{mail.folders.where} runs{}
 view src/mail/inbox.tsx#FolderPicker reads{} runs{ui.editFolders}
 view src/mail/inbox.tsx#FolderSwitch reads{} runs{?}
 view src/mail/inbox.tsx#From reads{mail.hopes.get} runs{}
 view src/mail/inbox.tsx#GroupHead reads{mail.hopes.get} runs{}
 view src/mail/inbox.tsx#GroupTools reads{ui.armed.get} runs{ui.arm}
-view src/mail/inbox.tsx#ListEnd reads{?} runs{?}
+view src/mail/inbox.tsx#ListEnd reads{mail.pages.where} runs{?}
 view src/mail/inbox.tsx#MarkAll reads{} runs{mail.hope.mark}
 view src/mail/inbox.tsx#MessageRow reads{mail.hopes.get} runs{}
 view src/mail/inbox.tsx#Notice reads{mail.hopes.get} runs{mail.hope.dismiss}
 view src/mail/inbox.tsx#Peek reads{mail.peek.get} runs{}
-view src/mail/inbox.tsx#Rail reads{?,ui.accountOrder.get,ui.railOpen.get} runs{ui.toggleRail}
-view src/mail/inbox.tsx#Servers reads{?} runs{}
-view src/mail/inbox.tsx#SyncState reads{?} runs{?}
+view src/mail/inbox.tsx#Rail reads{mail.accounts.where,mail.folders.where,ui.accountOrder.get,ui.railOpen.get} runs{ui.toggleRail}
+view src/mail/inbox.tsx#Servers reads{mail.accounts.where,mail.searches.where} runs{}
+view src/mail/inbox.tsx#SyncState reads{mail.syncing.get} runs{?}
 view src/mail/inbox.tsx#When reads{?} runs{}
-view src/mail/look.tsx#Look reads{?,ui.look.get} runs{}
+view src/mail/look.tsx#Look reads{font.list.where,theme.list.where,ui.look.get} runs{}
 view src/mail/look.tsx#LookList reads{?,ui.grouping.get,ui.stacked.get} runs{}
 view src/mail/palette.tsx#Palette reads{ui.paletteOpen.get,ui.paletteQuery.get} runs{ui.openPalette}
 view src/mail/palette.tsx#Pick reads{} runs{?,ui.openPalette,ui.toggleRail}
-view src/mail/palette.tsx#Picks reads{?,ui.paletteAt.get} runs{}
+view src/mail/palette.tsx#Picks reads{mail.accounts.where,mail.folders.where,theme.list.where,ui.paletteAt.get} runs{}
 view src/mail/reader.tsx#ActButton reads{} runs{mail.hope.act,mail.hope.forget}
-view src/mail/reader.tsx#Answer reads{?} runs{ui.startDraft}
+view src/mail/reader.tsx#Answer reads{mail.accounts.where} runs{ui.startDraft}
 view src/mail/reader.tsx#Composer reads{ui.draft.get} runs{}
 view src/mail/reader.tsx#DraftFields reads{} runs{ui.editDraft}
 view src/mail/reader.tsx#DraftFoot reads{} runs{ui.closeDraft}
 view src/mail/reader.tsx#DraftForm reads{} runs{compose.send}
-view src/mail/reader.tsx#DraftFrom reads{?} runs{ui.editDraft}
+view src/mail/reader.tsx#DraftFrom reads{mail.accounts.where} runs{ui.editDraft}
 view src/mail/reader.tsx#File reads{} runs{ui.leave}
-view src/mail/reader.tsx#Message reads{?} runs{}
-view src/mail/reader.tsx#MoveTo reads{?} runs{mail.hope.act}
+view src/mail/reader.tsx#Message reads{mail.accounts.where} runs{}
+view src/mail/reader.tsx#MoveTo reads{mail.folders.where} runs{mail.hope.act}
 view src/mail/reader.tsx#NewMail reads{ui.draft.get} runs{}
 view src/mail/reader.tsx#QuoteSwitch reads{} runs{ui.editDraft}
 view src/mail/reader.tsx#Tools reads{mail.hopes.get} runs{mail.hope.mark}
 view src/mail/reader.tsx#Trust reads{} runs{?}
 view src/mail/reader.tsx#Wide reads{ui.wide.get} runs{ui.toggleWide}
 view src/mail/route.tsx#AddRule reads{} runs{?}
-view src/mail/route.tsx#CodeFind reads{?} runs{?}
+view src/mail/route.tsx#CodeFind reads{mail.routes.where} runs{?}
 view src/mail/route.tsx#Finds reads{mail.recipe.picking.get} runs{mail.recipe.pick.stop}
 view src/mail/route.tsx#ImportRecipes reads{} runs{?}
-view src/mail/route.tsx#LinkMenu reads{?,mail.linkMenu.get,mail.linkRemember.get} runs{mail.linkMenu.choose,mail.linkMenu.hide,mail.linkRemember.set}
+view src/mail/route.tsx#LinkMenu reads{mail.linkMenu.get,mail.linkRemember.get,mail.targets.where} runs{mail.linkMenu.choose,mail.linkMenu.hide,mail.linkRemember.set}
 view src/mail/route.tsx#RecipeEditor reads{mail.recipe.draft.get} runs{mail.recipe.close,mail.recipe.refine,mail.recipe.saveDraft}
-view src/mail/route.tsx#Recipes reads{?} runs{?}
-view src/mail/route.tsx#Routing reads{?} runs{?}
-view src/mail/route.tsx#SigninFind reads{?} runs{?}
+view src/mail/route.tsx#Recipes reads{mail.recipes.where} runs{?}
+view src/mail/route.tsx#Routing reads{mail.routes.where,mail.targets.where} runs{?}
+view src/mail/route.tsx#SigninFind reads{mail.routes.where,mail.targets.where} runs{?}
 view src/mail/route.tsx#Teach reads{mail.recipe.picking.get} runs{mail.recipe.pick.start,mail.recipe.pick.stop}
 view src/native/app.tsx#Grip reads{?,panes.held.get} runs{panes.drag,panes.drop,panes.grab}
 view src/native/app.tsx#Shell reads{?,native.place.get,ui.wide.get} runs{}
 view src/native/appearance.tsx#Appearance reads{native.place.get} runs{}
 view src/native/appearance.tsx#Art reads{?} runs{}
-view src/native/appearance.tsx#Fonts reads{?} runs{?,ui.tryLook}
+view src/native/appearance.tsx#Fonts reads{font.choice.get,font.list.where} runs{?,ui.tryLook}
 view src/native/appearance.tsx#Gallery reads{?} runs{}
 view src/native/appearance.tsx#GroupArt reads{?} runs{}
 view src/native/appearance.tsx#GroupRow reads{?,ui.groupDrag.get,ui.groupOrder.get} runs{native.dragGroup,native.dropGroup,native.grabGroup,native.pickGroup}
@@ -638,11 +638,11 @@ view src/native/appearance.tsx#Specimen reads{?,native.families.get} runs{}
 view src/native/appearance.tsx#StackArt reads{?} runs{}
 view src/native/appearance.tsx#Stacking reads{ui.stacked.get} runs{ui.setStacked,ui.tryLook}
 view src/native/appearance.tsx#Steps reads{?} runs{ui.setDateStep}
-view src/native/appearance.tsx#Themes reads{?} runs{?,ui.tryLook}
+view src/native/appearance.tsx#Themes reads{?,theme.choice.get,theme.list.where} runs{?,ui.tryLook}
 view src/native/appearance.tsx#Tile reads{?} runs{native.endLook}
 view src/native/calendar.tsx#Ask reads{?} runs{}
-view src/native/calendar.tsx#CalendarPage reads{?} runs{}
-view src/native/calendar.tsx#Connects reads{?} runs{mail.signIn}
+view src/native/calendar.tsx#CalendarPage reads{?,mail.accounts.where,mail.calendarStates.where,mail.events.where} runs{}
+view src/native/calendar.tsx#Connects reads{?,mail.calendarStates.where} runs{mail.signIn}
 view src/native/calendar.tsx#EventItem reads{?} runs{}
 view src/native/calendar.tsx#EventMain reads{?} runs{}
 view src/native/calendar.tsx#EventSide reads{} runs{mail.followLink}
@@ -651,33 +651,33 @@ view src/native/compose.tsx#Actions reads{?} runs{ui.closeDraft,ui.editDraft}
 view src/native/compose.tsx#DraftForm reads{?} runs{draft.post,draft.press,draft.write}
 view src/native/compose.tsx#Field reads{?} runs{}
 view src/native/compose.tsx#Fields reads{} runs{ui.editDraft}
-view src/native/compose.tsx#From reads{?} runs{ui.editDraft}
+view src/native/compose.tsx#From reads{mail.accounts.where} runs{ui.editDraft}
 view src/native/compose.tsx#Marks reads{?} runs{draft.style}
 view src/native/compose.tsx#NewMail reads{ui.draft.get} runs{}
 view src/native/compose.tsx#Styled reads{?} runs{}
 view src/native/finds.tsx#Chip reads{?} runs{}
-view src/native/finds.tsx#CodeFind reads{?} runs{?}
+view src/native/finds.tsx#CodeFind reads{mail.routes.where} runs{?}
 view src/native/finds.tsx#Finds reads{?,mail.recipe.picking.get} runs{mail.recipe.pick.stop}
 view src/native/finds.tsx#RecipeEditor reads{?,mail.recipe.draft.get} runs{}
 view src/native/finds.tsx#RecipeForm reads{?} runs{mail.recipe.close,native.editRecipe,native.saveRecipe}
-view src/native/finds.tsx#SigninFind reads{?} runs{?}
+view src/native/finds.tsx#SigninFind reads{mail.routes.where,mail.targets.where} runs{?}
 view src/native/finds.tsx#Strip reads{?} runs{}
 view src/native/finds.tsx#Tried reads{?,mail.recipe.draft.get} runs{}
-view src/native/invite.tsx#Answers reads{?,mail.said.get} runs{mail.hope.answer}
+view src/native/invite.tsx#Answers reads{?,mail.events.where,mail.said.get} runs{mail.hope.answer}
 view src/native/invite.tsx#Day reads{?} runs{}
 view src/native/invite.tsx#Details reads{?} runs{mail.followLink}
 view src/native/invite.tsx#Fact reads{?} runs{}
 view src/native/invite.tsx#InviteCard reads{?} runs{}
 view src/native/invite.tsx#People reads{?} runs{}
-view src/native/invite.tsx#Reply reads{?} runs{mail.signIn}
+view src/native/invite.tsx#Reply reads{mail.calendarStates.where} runs{mail.signIn}
 view src/native/invite.tsx#Title reads{?} runs{}
-view src/native/list.tsx#Box reads{?,ui.layout.get} runs{native.seeTop}
+view src/native/list.tsx#Box reads{?,mail.accounts.where,ui.layout.get} runs{native.seeTop}
 view src/native/list.tsx#BoxHead reads{?} runs{}
-view src/native/list.tsx#BoxState reads{?} runs{}
+view src/native/list.tsx#BoxState reads{?,mail.searches.where} runs{}
 view src/native/list.tsx#Count reads{?} runs{}
 view src/native/list.tsx#GroupHead reads{?,mail.hopes.get,native.nearGroup.get} runs{}
 view src/native/list.tsx#GroupTools reads{mail.hopes.get,ui.armed.get} runs{mail.hope.mark,native.actOnGroup}
-view src/native/list.tsx#ListEnd reads{?} runs{?}
+view src/native/list.tsx#ListEnd reads{mail.pages.where} runs{?}
 view src/native/list.tsx#MessageRow reads{?,mail.hopes.get,native.place.get} runs{native.enterRow,native.leaveRow,native.openMail}
 view src/native/list.tsx#Notice reads{?,mail.hopes.get} runs{mail.hope.dismiss}
 view src/native/list.tsx#OpenBar reads{?} runs{}
@@ -686,7 +686,7 @@ view src/native/list.tsx#Quiet reads{?} runs{}
 view src/native/list.tsx#RowMark reads{?} runs{}
 view src/native/list.tsx#RowSubject reads{?} runs{}
 view src/native/list.tsx#RowTop reads{?,mail.hopes.get} runs{}
-view src/native/list.tsx#Servers reads{?} runs{}
+view src/native/list.tsx#Servers reads{mail.accounts.where,mail.searches.where} runs{}
 view src/native/list.tsx#TrashAll reads{ui.armed.get} runs{native.armBriefly}
 view src/native/palette.tsx#Palette reads{?,ui.paletteOpen.get,ui.paletteQuery.get} runs{native.movePick,native.pickItem,native.typeQuery,ui.openPalette}
 view src/native/parts.tsx#AccountFace reads{?} runs{}
@@ -716,39 +716,80 @@ view src/native/rail.tsx#Rail reads{?,ui.layout.get,ui.railOpen.get} runs{}
 view src/native/rail.tsx#RailBox reads{?} runs{}
 view src/native/rail.tsx#RailFoot reads{native.place.get,update.state.get} runs{native.showScreen,update.restart}
 view src/native/rail.tsx#RailHead reads{?} runs{native.answer,ui.toggleRail}
-view src/native/rail.tsx#SyncState reads{?,sync.icon.get} runs{sync.now}
+view src/native/rail.tsx#SyncState reads{?,mail.syncing.get,sync.icon.get} runs{sync.now}
 view src/native/rail.tsx#Unread reads{?} runs{}
 view src/native/reader.tsx#Beside reads{?} runs{native.stepThread}
 view src/native/reader.tsx#Drawn reads{?,mail.recipe.picking.get,pages.room.get} runs{mail.linkGesture,mail.linkMenu.show,mail.recipe.pickSelection}
 view src/native/reader.tsx#Foot reads{?} runs{desktop.open}
 view src/native/reader.tsx#Images reads{?,native.place.get} runs{native.flipTrust,native.openMail}
-view src/native/reader.tsx#LinkMenu reads{?,mail.linkMenu.get,mail.linkRemember.get} runs{desktop.copy,mail.linkMenu.choose,mail.linkMenu.hide,mail.linkRemember.set}
-view src/native/reader.tsx#Message reads{?,ui.draft.get} runs{}
+view src/native/reader.tsx#LinkMenu reads{?,mail.linkMenu.get,mail.linkRemember.get,mail.targets.where} runs{desktop.copy,mail.linkMenu.choose,mail.linkMenu.hide,mail.linkRemember.set}
+view src/native/reader.tsx#Message reads{?,mail.accounts.where,ui.draft.get} runs{}
 view src/native/reader.tsx#MoveTo reads{?,native.moving.get,native.place.get} runs{native.act}
 view src/native/reader.tsx#People reads{?} runs{}
 view src/native/reader.tsx#Quiet reads{?} runs{}
 view src/native/reader.tsx#Reader reads{native.shown.get} runs{}
 view src/native/reader.tsx#Tools reads{?,mail.hopes.get,mail.recipe.picking.get} runs{native.act,native.answer,native.flipPicking,native.leaveUnread,ui.toggleWide}
 view src/native/reader.tsx#Who reads{?} runs{}
-view src/native/routing.tsx#AddRule reads{?,native.rule.get} runs{native.addRule,native.editRule}
-view src/native/routing.tsx#Browsers reads{?} runs{?}
+view src/native/routing.tsx#AddRule reads{?,mail.targets.where,native.rule.get} runs{native.addRule,native.editRule}
+view src/native/routing.tsx#Browsers reads{?,mail.targets.where} runs{?}
 view src/native/routing.tsx#ImportRecipes reads{native.pasted.get} runs{native.editPasted,native.importRecipes}
-view src/native/routing.tsx#Recipes reads{?} runs{?,native.copyRecipes}
-view src/native/routing.tsx#Routing reads{?} runs{}
-view src/native/routing.tsx#Rules reads{?} runs{?}
+view src/native/routing.tsx#Recipes reads{mail.recipes.where} runs{?,native.copyRecipes}
+view src/native/routing.tsx#Routing reads{mail.routes.where} runs{}
+view src/native/routing.tsx#Rules reads{?,mail.targets.where} runs{?}
 view src/native/section.tsx#Entry reads{?} runs{}
 view src/native/section.tsx#Note reads{?} runs{}
-view src/native/settings.tsx#Accounts reads{?,ui.armed.get} runs{?,mail.signIn,ui.arm}
+view src/native/settings.tsx#Accounts reads{?,mail.accounts.where,mail.prefs.where,ui.armed.get} runs{?,mail.signIn,ui.arm}
 view src/native/settings.tsx#FolderSwitch reads{?} runs{?}
 view src/native/settings.tsx#Folders reads{?} runs{}
-view src/native/settings.tsx#Privacy reads{?} runs{?}
+view src/native/settings.tsx#Privacy reads{?,mail.trusted.where} runs{?}
 view src/native/settings.tsx#SettingsPage reads{?,native.place.get} runs{}
 view src/native/settings.tsx#Tabs reads{?} runs{native.showScreen}
 view src/native/settings.tsx#Version reads{update.state.get} runs{update.check,update.restart}
 view src/routes.tsx#App reads{ui.wide.get} runs{}
-view src/theme/theme-style.tsx#ThemeStyle reads{?} runs{}
+view src/theme/theme-style.tsx#ThemeStyle reads{font.css.get,theme.css.get} runs{}
 view src/ui/panes.tsx#Grip reads{ui.layout.get} runs{ui.saveLayout}
 view src/ui/panes.tsx#PaneSizes reads{ui.layout.get} runs{}
+capsule browsers exports{} governs{} config{catalogs,home,openers,platform,read,spawn,which} hooks{start}
+capsule clipboard exports{} governs{} config{commands,copy,platform} hooks{start}
+capsule drag exports{} governs{} config{fold,grip,limits,surface,window} hooks{start}
+capsule embedder exports{} governs{} config{model,models,open,ort,worker} hooks{start}
+capsule follow exports{} governs{} config{fresh,window} hooks{start}
+capsule font.server exports{} governs{} config{choiceFile,dir,fetch,google,list} hooks{start}
+capsule imap exports{} governs{} config{open,port} hooks{start}
+capsule inspect exports{} governs{} config{marks,window} hooks{start}
+capsule inspector exports{commits=inspector.commits} governs{} config{longest,retry,url} hooks{start}
+capsule keyring exports{} governs{} config{service,store} hooks{start}
+capsule keys exports{} governs{} config{targets,twiceWithin,window} hooks{start}
+capsule launcher exports{} governs{} config{alive,native,origin,profileDir,profileName,run,self,service,spawn,waitFor} hooks{start}
+capsule links exports{} governs{} config{frames,window} hooks{start}
+capsule mail exports{api=mail.api,board=mail.board} governs{} config{} hooks{}
+capsule mail.api exports{account.remove=mail.api/account.remove,answer=rpc.answer,app.background=mail.api/app.background,app.quit=mail.api/app.quit,app.show=mail.api/app.show,app.version=mail.api/app.version,code.copy=mail.api/code.copy,folder.show=mail.api/folder.show,image.trust=mail.api/image.trust,invite.answer=mail.api/invite.answer,link.open=mail.api/link.open,mail.act=mail.api/mail.act,mail.actAll=mail.api/mail.actAll,mail.brief=mail.api/mail.brief,mail.mark=mail.api/mail.mark,mail.markAll=mail.api/mail.markAll,mail.more=mail.api/mail.more,mail.open=mail.api/mail.open,mail.pull=mail.api/mail.pull,mail.send=mail.api/mail.send,mail.sync=mail.api/mail.sync,recipe.draft=mail.api/recipe.draft,recipe.drop=mail.api/recipe.drop,recipe.import=mail.api/recipe.import,recipe.save=mail.api/recipe.save,recipe.try=mail.api/recipe.try,route.drop=mail.api/route.drop,route.set=mail.api/route.set,signin.open=mail.api/signin.open,stream=rpc.stream} governs{} config{implement,onError,onFinish,onStart,onSuccess,remote,retry} hooks{run,start}
+capsule mail.board exports{accounts=mail.accounts,calendarStates=mail.calendarStates,drop=remoteData.drop,events=mail.events,faults=remoteData.faults,folders=mail.folders,goto=mail.goto,invalidate=remoteData.invalidate,messages=mail.messages,pages=mail.pages,prefs=mail.prefs,recipes=mail.recipes,routes=mail.routes,searches=mail.searches,states=remoteData.states,syncing=mail.syncing,targets=mail.targets,trusted=mail.trusted} governs{accounts,calendarStates,events,folders,goto,messages,pages,prefs,recipes,routes,searches,syncing,targets,trusted} config{initial,load,read,refetchInterval,serve} hooks{session,start,write}
+capsule mail.board.wire exports{accounts.ask=mail.board.wire/accounts.ask,accounts=mail.board.wire/accounts,answer=remoteData.answer,calendarStates.ask=mail.board.wire/calendarStates.ask,calendarStates=mail.board.wire/calendarStates,events.ask=mail.board.wire/events.ask,events=mail.board.wire/events,folders.ask=mail.board.wire/folders.ask,folders=mail.board.wire/folders,goto=mail.board.wire/goto,messages.ask=mail.board.wire/messages.ask,messages=mail.board.wire/messages,pages.ask=mail.board.wire/pages.ask,pages=mail.board.wire/pages,prefs.ask=mail.board.wire/prefs.ask,prefs=mail.board.wire/prefs,recipes.ask=mail.board.wire/recipes.ask,recipes=mail.board.wire/recipes,routes.ask=mail.board.wire/routes.ask,routes=mail.board.wire/routes,searches.ask=mail.board.wire/searches.ask,searches=mail.board.wire/searches,stream=remoteData.stream,syncing=mail.board.wire/syncing,targets.ask=mail.board.wire/targets.ask,targets=mail.board.wire/targets,trusted.ask=mail.board.wire/trusted.ask,trusted=mail.board.wire/trusted} governs{} config{implement,onError,onFinish,onStart,onSuccess,remote,retry} hooks{run,start}
+capsule mail.server exports{} governs{} config{clients,firstSync,origin,quickEvery,shell,signer,syncEvery} hooks{start}
+capsule mail.warm exports{held=mail.held} governs{} config{waitAtMost} hooks{start}
+capsule native.places exports{order=native.order,place=native.place,shown=native.shown} governs{} config{fresh} hooks{start}
+capsule net exports{} governs{} config{fetch} hooks{start}
+capsule notifier exports{} governs{} config{app,enabled,open,send} hooks{start}
+capsule pager exports{} governs{} config{marks,window} hooks{start}
+capsule pages exports{drawn=pages.drawn,room=pages.room} governs{} config{keep,openDrawer,slowest,tallest,tile} hooks{start}
+capsule paging exports{} governs{} config{list,reach,window} hooks{start}
+capsule peek exports{} governs{} config{targets,timing,window} hooks{start}
+capsule pusher exports{} governs{} config{every,first,on,watch} hooks{start}
+capsule reorder exports{} governs{} config{slack,targets,window} hooks{start}
+capsule reveal exports{} governs{} config{marks,window} hooks{start}
+capsule smtp exports{} governs{} config{send} hooks{start}
+capsule store exports{} governs{} config{file,migrations,schema} hooks{start}
+capsule strips exports{} governs{} config{strip,window} hooks{start}
+capsule sync.spinner exports{syncIcon=sync.icon} governs{} config{wheel} hooks{start}
+capsule theme exports{api=theme.api,board=theme.board} governs{} config{} hooks{}
+capsule theme.api exports{answer=rpc.answer,font.choose=theme.api/font.choose,stream=rpc.stream,theme.choose=theme.api/theme.choose} governs{} config{implement,onError,onFinish,onStart,onSuccess,remote,retry} hooks{run,start}
+capsule theme.board exports{drop=remoteData.drop,faults=remoteData.faults,fontChoice=font.choice,fontCss=font.css,fonts=font.list,invalidate=remoteData.invalidate,states=remoteData.states,themeChoice=theme.choice,themeCss=theme.css,themes=theme.list} governs{fontChoice,fontCss,fonts,themeChoice,themeCss,themes} config{initial,load,read,refetchInterval,serve} hooks{session,start,write}
+capsule theme.board.wire exports{answer=remoteData.answer,fontChoice=theme.board.wire/fontChoice,fontCss=theme.board.wire/fontCss,fonts.ask=theme.board.wire/fonts.ask,fonts=theme.board.wire/fonts,stream=remoteData.stream,themeChoice=theme.board.wire/themeChoice,themeCss=theme.board.wire/themeCss,themes.ask=theme.board.wire/themes.ask,themes=theme.board.wire/themes} governs{} config{implement,onError,onFinish,onStart,onSuccess,remote,retry} hooks{run,start}
+capsule theme.server exports{} governs{} config{bundled,choiceFile,dirs,every,file,looknfeel,rounding} hooks{start}
+capsule throttle exports{} governs{} config{drainFor,fallback,families,jobsPerFamily,rules,slow,timeout,work} hooks{close,start}
+capsule ui exports{accountOrder=ui.accountOrder,arm=ui.arm,armed=ui.armed,beginSend=ui.beginSend,closeDraft=ui.closeDraft,draft=ui.draft,editDraft=ui.editDraft,editFolders=ui.editFolders,endSend=ui.endSend,flipGroup=ui.flipGroup,foldersEdited=ui.foldersEdited,groupDrag=ui.groupDrag,groupOrder=ui.groupOrder,grouping=ui.grouping,holdGroup=ui.holdGroup,layout=ui.layout,leave=ui.leave,look=ui.look,moveAccount=ui.moveAccount,moveGroup=ui.moveGroup,openPalette=ui.openPalette,paletteOpen=ui.paletteOpen,railOpen=ui.railOpen,saveLayout=ui.saveLayout,saveOrder=ui.saveOrder,setDateStep=ui.setDateStep,setGrouping=ui.setGrouping,setStacked=ui.setStacked,shutAccounts=ui.shutAccounts,stacked=ui.stacked,startDraft=ui.startDraft,toggleAccount=ui.toggleAccount,toggleRail=ui.toggleRail,toggleWide=ui.toggleWide,tryLook=ui.tryLook,wide=ui.wide} governs{} config{groupKey,layoutKey,memory,orderKey,railKey,shutKey,stackKey,window} hooks{start}
+capsule updates exports{} governs{} config{rhythm,running} hooks{start}
 hook drag#start reads{?} writes{?} runs{ui.saveLayout,ui.toggleRail} wraps{} uses{}
 hook follow#start reads{?} writes{?} runs{} wraps{} uses{}
 hook font.server#start reads{} writes{font.choice.set} runs{font.choose.do} wraps{} uses{}
@@ -770,3 +811,8 @@ hook throttle#close reads{throttle.drainer.get} writes{} runs{?} wraps{} uses{}
 hook throttle#start reads{} writes{throttle.drainer.set} runs{?} wraps{} uses{}
 hook ui#start reads{} writes{ui.accountOrder.set,ui.groupOrder.set,ui.grouping.set,ui.layout.set,ui.railOpen.set,ui.shutAccounts.set,ui.stacked.set} runs{} wraps{} uses{}
 hook updates#start reads{?} writes{?} runs{update.keepCurrent} wraps{} uses{}
+outside . files{1} lines{100}
+outside demo files{4} lines{1182}
+outside desktop files{2} lines{157}
+outside scripts files{15} lines{966}
+outside tests files{51} lines{8021}
