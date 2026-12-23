@@ -1,6 +1,6 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { useData, useRun } from "@tinkered/react";
-import type { ReactNode } from "react";
+import { useData, useResource, useRun } from "@tinkered/react";
+import { type ReactNode, Suspense } from "react";
 
 import { type Draft, ui } from "@/ui";
 import { Go } from "@/ui/go";
@@ -31,7 +31,7 @@ import {
   type Opened,
   type ThreadItem,
 } from "./contract";
-import { Editor } from "./editor";
+import { editorModule } from "./editor-module";
 import { Face } from "./face";
 import { forget, hopeAct, hopeMark, hopes } from "./hope";
 import { Dest, When } from "./inbox";
@@ -497,10 +497,18 @@ export function DraftForm({ draft }: { draft: Draft }) {
       }}
     >
       <DraftFields draft={draft} />
-      <Editor draft={draft} />
+      <Suspense fallback={<div className="editor-body" aria-busy="true" data-ui="editor-wait" />}>
+        <DraftText draft={draft} />
+      </Suspense>
       <DraftFoot draft={draft} />
     </form>
   );
+}
+
+function DraftText({ draft }: { draft: Draft }) {
+  const { Editor } = useResource(editorModule);
+
+  return <Editor draft={draft} />;
 }
 
 function DraftFields({ draft }: { draft: Draft }) {

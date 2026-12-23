@@ -6,26 +6,45 @@ export type Arranged<T> =
   | { readonly kind: "head"; readonly depth: number; readonly key: string; readonly label: string }
   | { readonly kind: "row"; readonly row: T };
 
+type Group<T> = {
+  readonly kind: "group";
+  readonly depth: number;
+  readonly key: string;
+  readonly rows: readonly T[];
+};
+
 export const groups = resource({
   label: "ui.groups",
   config: {},
   factory: () => {
-    const arrange = <T>(
-      rows: readonly T[],
-      levels: readonly ((row: T) => Head)[],
-      depth = 0,
-      path = "",
-    ): Arranged<T>[] => {
-      const level = levels[depth];
-      if (!level) return rows.map((row) => ({ kind: "row", row }));
+    const arrange = <T>(rows: readonly T[], levels: readonly ((row: T) => Head)[]) => {
+      const out: Arranged<T>[] = [];
+      const todo: (Arranged<T> | Group<T>)[] = [{ kind: "group", depth: 0, key: "", rows }];
 
-      return [...Map.groupBy(rows, (row) => level(row).key)].flatMap(([key, inside]) => {
-        const first = inside[0];
-        const label = first === undefined ? "" : level(first).label;
-        const at = `${path}/${key}`;
-        const below = arrange(inside, levels, depth + 1, at);
-        return label ? [{ kind: "head" as const, depth, key: at, label }, ...below] : below;
-      });
+      for (let next = todo.pop(); next; next = todo.pop()) {
+        if (next.kind !== "group") {
+          out.push(next);
+          continue;
+        }
+
+        const { depth, key: path } = next;
+        const level = levels[depth];
+        if (!level) {
+          for (const row of next.rows) out.push({ kind: "row", row });
+          continue;
+        }
+
+        const parts = [...Map.groupBy(next.rows, (row) => level(row).key)];
+        for (const [part, inside] of parts.toReversed()) {
+          const first = inside[0];
+          const label = first === undefined ? "" : level(first).label;
+          const key = `${path}/${part}`;
+          todo.push({ kind: "group", depth: depth + 1, key, rows: inside });
+          if (label) todo.push({ kind: "head", depth, key, label });
+        }
+      }
+
+      return out;
     };
 
     const gather = <T>(items: readonly Arranged<T>[], expand: (row: T) => readonly T[]) => {

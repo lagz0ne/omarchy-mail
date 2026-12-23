@@ -296,7 +296,7 @@ mcp.search value writes{}
 mcp.show value writes{mail.goto}
 mcp.show value writes{}
 mcp.stamp value writes{}
-mcp.sync value writes{}
+mcp.sync value writes{mail.syncing}
 mcp.threadLines value writes{}
 mcp.time value writes{}
 mcp.tools.answer value writes{mail.goto}
