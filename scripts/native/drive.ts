@@ -21,6 +21,15 @@ const spanBody = z.object({
 
 type Span = z.infer<typeof spanBody>;
 
+/** Draw times since the last ask, in milliseconds; none when nothing was drawn. */
+const framesBody = z.object({
+  frames: z.number(),
+  p90Ms: z.number().nullish(),
+  maxMs: z.number().nullish(),
+});
+
+type Frames = z.infer<typeof framesBody>;
+
 const stage = new URL("./stage/run", import.meta.url).pathname;
 
 const home = new URL("../..", import.meta.url).pathname;
@@ -33,6 +42,7 @@ export const openHub = (port = 0) => {
   const hears = new Set<(chunk: string) => void>();
   const link: { write: ((text: string) => void) | null } = { write: null };
   const met = Promise.withResolvers<void>();
+  const counts: ((frames: Frames) => void)[] = [];
   const keep = (text: string) => {
     lines.push(text);
     if (lines.length > 2000) lines.shift();
@@ -51,6 +61,7 @@ export const openHub = (port = 0) => {
       for (const hear of hears) hear(z.string().parse(body));
     },
     log: (body) => keep(JSON.stringify(body)),
+    frames: (body) => counts.shift()?.(framesBody.parse(body)),
     hello: () => met.resolve(),
   };
 
@@ -84,6 +95,11 @@ export const openHub = (port = 0) => {
     lines,
     keep,
     met: met.promise,
+    frames: () =>
+      new Promise<Frames>((done) => {
+        counts.push(done);
+        link.write?.("frames");
+      }),
     connect: () =>
       connectStdio({
         write: (text) => link.write?.(text),

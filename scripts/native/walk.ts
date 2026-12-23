@@ -361,13 +361,19 @@ await until("rows", () =>
 
 await still("the list", () => app.getByText("Photos from the weekend").bounds());
 
+await driven.frames();
+
 for (const [name, step] of Object.entries(process.argv[2] === "more" ? extras : steps)) {
   const at = Date.now();
   const error = await step().then(
     () => "",
     (e: unknown) => String(e),
   );
-  console.log(`${error ? "FAIL" : "ok  "} ${name} ${Date.now() - at}ms ${error}`);
+  const took = Date.now() - at;
+
+  const { frames, p90Ms, maxMs } = await driven.frames();
+  const drew = `${frames} frames, 90% ${p90Ms?.toFixed(1) ?? "-"} max ${maxMs?.toFixed(1) ?? "-"}ms`;
+  console.log(`${error ? "FAIL" : "ok  "} ${name} ${took}ms (${drew}) ${error}`);
   if (error) {
     report.failed += 1;
     const recent = driven.spans.slice(-8).map((span) => span.name);

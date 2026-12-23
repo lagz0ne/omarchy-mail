@@ -118,7 +118,13 @@ export const inspector = capsule({
             send("cell", { name, value: cell.get() });
           }
         });
-        socket.addEventListener("message", (event) => asked.feed(String(event.data)));
+        socket.addEventListener("message", (event) => {
+          if (event.data !== "frames") return asked.feed(String(event.data));
+
+          const renderer = seat.get();
+          send("frames", renderer?.getDebugFrameOverlayStats());
+          renderer?.resetDebugFrameOverlayStats();
+        });
         socket.addEventListener("close", () => setTimeout(dial, config.retry));
       };
       closing.addEventListener("abort", () => line.socket?.close());
