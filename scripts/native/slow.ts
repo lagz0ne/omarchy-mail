@@ -33,7 +33,7 @@ const driven = await start("/box/all", { MAIL_NATIVE_STATE: home, MAIL_URL: mail
   },
 );
 
-const { app, cells, spans } = driven;
+const { app } = driven;
 
 const label = process.argv[2] ?? "as it is";
 
@@ -43,39 +43,42 @@ for (let i = 0; i < 200 && (await app.getByText("Photos from the weekend").count
 
 await Bun.sleep(3000);
 
-const worst: number[] = [];
+const burn = (many: number) =>
+  Array.from({ length: many }, () => Bun.spawn([process.execPath, "-e", "for (;;) {}"]));
 
-for (let press = 1; press <= 12; press++) {
+const watch = async (what: string) => {
   await driven.frames();
-  const seenSpans = spans.length;
-  const from = Date.now();
-  const slow: string[] = [];
-  let most = 0;
-  await app.call("keystrokes", { keys: "j" });
+  const each: number[] = [];
 
-  while (Date.now() - from < 700) {
+  for (let i = 0; i < 60; i++) {
+    await Bun.sleep(50);
     const { maxMs } = await driven.frames();
-    const now = Date.now() - from;
-    most = Math.max(most, maxMs ?? 0);
-    if ((maxMs ?? 0) > 20) slow.push(`${maxMs?.toFixed(0)}ms at ${now}`);
-    await Bun.sleep(8);
+    if (maxMs) each.push(maxMs);
   }
 
-  worst.push(most);
-  const long = spans
-    .slice(seenSpans)
-    .filter((s) => s.ms > 15)
-    .map((s) => `${s.name} ${Math.round(s.at - from)}+${Math.round(s.ms)}`);
-  console.log(
-    `slow [${label}] press ${press}: ${slow.join(", ") || "none"} | ${long.slice(0, 9).join(", ")}`,
+  each.sort((a, b) => a - b);
+  const [low, mid, high] = [0, 0.5, 0.9].map((k) =>
+    (each[Math.floor(k * each.length)] ?? 0).toFixed(1),
   );
+  console.log(
+    `slow [${label}] ${what}: low ${low} middle ${mid} 90% ${high} ms, ${each.length} frames`,
+  );
+};
+
+const cores = navigator.hardwareConcurrency;
+
+await app.call("keystrokes", { keys: "j" });
+
+await Bun.sleep(4000);
+
+await watch("only the icon turns, computer quiet");
+
+for (const many of [1, cores]) {
+  const busy = burn(many);
+  await Bun.sleep(300);
+  await watch(`only the icon turns, ${many} of ${cores} cores busy`);
+  for (const child of busy) child.kill();
 }
-
-worst.sort((a, b) => a - b);
-
-console.log(
-  `slow [${label}] slowest frame per press: ${worst.map((ms) => ms.toFixed(0)).join(" ")} | ${JSON.stringify(cells.failed)}`,
-);
 
 await driven.stop();
 demo.kill();

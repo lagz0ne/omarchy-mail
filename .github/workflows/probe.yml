@@ -15,17 +15,15 @@ concurrency:
 
 jobs:
   probe:
-    name: ${{ matrix.parts }}
+    name: ${{ matrix.os }} ${{ matrix.parts }}
     strategy:
       fail-fast: false
       matrix:
+        os: [windows-2025, windows-11-arm]
         parts:
           - as it is,no shadows
-          - no faces,no icons
-          - no reader,no reader tools
-          - no list,no rail
-          - no sender line,no cut text
-    runs-on: windows-2025
+          - no icons,no reader
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     defaults:
       run:

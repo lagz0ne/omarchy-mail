@@ -46,13 +46,19 @@ const parts: Record<string, readonly [file: string, from: string, to: string][]>
 
 const name = process.argv[2] ?? "";
 
+const turning = [
+  "sync.ts",
+  "at !== 0 || syncing.get().busy",
+  "at !== 0 || !signal.aborted || syncing.get().busy",
+] as const;
+
 const changes = parts[name];
 
 if (!changes) throw new Error(`No variant ${name}`);
 
-for (const [file, from, to] of changes) {
+for (const [file, from, to] of [...changes, turning]) {
   const at = new URL(`../../src/native/${file}`, import.meta.url);
-  const text = await Bun.file(at).text();
+  const text = (await Bun.file(at).text()).replaceAll("\r\n", "\n");
   if (!text.includes(from)) throw new Error(`Not in ${file}: ${from}`);
   await Bun.write(at, text.replace(from, to));
 }
