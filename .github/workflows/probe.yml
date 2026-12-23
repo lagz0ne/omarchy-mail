@@ -47,8 +47,7 @@ jobs:
           wpr -stop "$env:RUNNER_TEMP\app.etl" | Out-Null
           Get-Item "$env:RUNNER_TEMP\app.etl" | ForEach-Object { "trace: $($_.Length)" }
           if ($xperf) {
-            & $xperf.FullName -help profile
             & $xperf.FullName -i "$env:RUNNER_TEMP\app.etl" -o "$env:RUNNER_TEMP\modules.txt" -a profile -detail
             "lines: $((Get-Content "$env:RUNNER_TEMP\modules.txt").Count)"
-            Get-Content "$env:RUNNER_TEMP\modules.txt" -TotalCount 140
+            Get-Content "$env:RUNNER_TEMP\modules.txt" | Select-Object -Skip 1 | Where-Object { $_ -match "," } | Sort-Object { [int64](($_ -split ",")[1]) } -Descending | Select-Object -First 45 | ForEach-Object { "heavy $_" }
           }
