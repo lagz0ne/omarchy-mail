@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "vite-plus/test";
 import { mail } from "@/mail";
 import { hopeAnswer, hopes, said } from "@/mail/hope";
 import { inviteOf, parseInvite } from "@/mail/invite.server";
-import { syncCalendar } from "@/mail/sync.server";
+import { queueTask, syncCalendar } from "@/mail/sync.server";
 import { throttle } from "@/mail/throttle.server";
 
 import { boot, until } from "./support/mail-world";
@@ -263,6 +263,23 @@ test("answering an invite: Google patches my answer, Graph accepts; missing and 
   expect(w.world.answered.at(-1)).toBe("graph:e1/tentativelyAccept");
   w.world.calendar = "missing";
   expect(await answer(`${m}:INBOX/11`, "inv-2", "no")).toEqual({ kind: "missing" });
+});
+
+test("an answer asks for the calendar again, and waits its turn behind a running sync", async () => {
+  const w = await world();
+  const g = await w.one("google");
+  await w.has(`${g}:m1`);
+  const queue = w.server.resolve(throttle);
+  const input = { id: `${g}:m1`, uid: "other@google.com", answer: "no" } as const;
+
+  await until(() => queue.size() === 0);
+  expect(await w.tab.run(mail.api["invite.answer"], { input })).toEqual({ kind: "missing" });
+
+  await until(() => queue.size() === 0);
+  w.world.broken = "stall";
+  w.server.run(queueTask, { input: { task: { kind: "inbox", account: g }, priority: "view" } });
+  expect(await w.tab.run(mail.api["invite.answer"], { input })).toEqual({ kind: "missing" });
+  expect(queue.jobs()).toEqual({ pending: [`calendar:${g}`], running: [`inbox:${g}`] });
 });
 
 test("answering at once: the answer shows before the server replies, and goes back if it fails", async () => {
