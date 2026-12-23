@@ -5,7 +5,7 @@ name: native
 
 on:
   push:
-    branches: [native, master, claude/project-thread-ckq45k]
+    branches: [native, master]
     tags: ["v*"]
   workflow_dispatch:
 
