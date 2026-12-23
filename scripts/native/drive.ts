@@ -32,7 +32,7 @@ type Frames = z.infer<typeof framesBody>;
 
 const stage = new URL("./stage/run", import.meta.url).pathname;
 
-const home = new URL("../..", import.meta.url).pathname;
+const home = Bun.fileURLToPath(new URL("../..", import.meta.url));
 
 export const openHub = (port = 0) => {
   const token = crypto.randomUUID();
