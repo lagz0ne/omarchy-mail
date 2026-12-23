@@ -15,30 +15,35 @@ concurrency:
 
 jobs:
   probe:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.parts }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, windows-11-arm]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+        parts:
+          - as it is,no shadows
+          - no faces,no icons
+          - no reader,no reader tools
+          - no list,no rail
+          - no sender line,no cut text
+    runs-on: windows-2025
+    timeout-minutes: 8
     defaults:
       run:
         shell: bash
+    env:
+      MAIL_DRIVE_MS: "60000"
+      PARTS: ${{ matrix.parts }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
-      - name: An in-memory display and a software GPU (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cage mesa-vulkan-drivers libxkbcommon-x11-0 libxcb-xkb1
-          echo "WLR_RENDERER=pixman" >> "$GITHUB_ENV"
-          echo "XDG_RUNTIME_DIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - run: bun install --frozen-lockfile
-      - if: runner.os == 'Linux'
-        run: scripts/native/stage/run bun scripts/native/probe.tsx
-      - if: runner.os != 'Linux'
-        run: bun scripts/native/probe.tsx
+      - run: bun run build:client
+      - run: |
+          IFS=, read -r one two <<< "$PARTS"
+          for part in "$one" "$two"; do
+            bun scripts/native/variant.ts "$part"
+            bun scripts/native/slow.ts "$part"
+            git checkout -q src/native
+          done
