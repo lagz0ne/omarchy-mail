@@ -2,6 +2,7 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { ws } from "@tinkered/bun/client";
 import { createScope } from "@tinkered/core";
 import { ScopeProvider } from "@tinkered/react";
+import { Suspense } from "react";
 import { createRoot } from "react-dom/client";
 
 import { TinkerError, TinkerNotFound } from "~/base/fallbacks";
@@ -68,7 +69,12 @@ const router = createRouter({
   scrollRestoration: false,
   defaultErrorComponent: TinkerError,
   defaultNotFoundComponent: TinkerNotFound,
-  Wrap: ({ children }) => <ScopeProvider scope={app}>{children}</ScopeProvider>,
+  // The provider waits for the scope's start, and Preact needs a boundary above a wait.
+  Wrap: ({ children }) => (
+    <Suspense fallback={null}>
+      <ScopeProvider scope={app}>{children}</ScopeProvider>
+    </Suspense>
+  ),
 });
 
 declare module "@tanstack/react-router" {

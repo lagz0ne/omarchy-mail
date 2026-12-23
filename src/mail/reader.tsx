@@ -3,6 +3,7 @@ import { useData, useResource, useRun } from "@tinkered/react";
 import { type ReactNode, Suspense } from "react";
 
 import { type Draft, ui } from "@/ui";
+import { FocusedInput } from "@/ui/focused-input";
 import { Go } from "@/ui/go";
 import {
   ArchiveIcon,
@@ -514,16 +515,16 @@ function DraftText({ draft }: { draft: Draft }) {
 function DraftFields({ draft }: { draft: Draft }) {
   const edit = useRun(ui.editDraft);
   const sending = draft.phase === "sending";
+  const To = draft.mode === "forward" || draft.mode === "new" ? FocusedInput : "input";
 
   return (
     <>
       <label className="field" data-ui="to">
         <small className="label">To</small>
-        <input
+        <To
           value={draft.to}
           readOnly={sending}
           spellCheck={false}
-          autoFocus={draft.mode === "forward" || draft.mode === "new"}
           onChange={(event) => edit.run({ input: { to: event.target.value } })}
         />
       </label>

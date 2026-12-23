@@ -811,8 +811,8 @@ hook throttle#close reads{throttle.drainer.get} writes{} runs{?} wraps{} uses{}
 hook throttle#start reads{} writes{throttle.drainer.set} runs{?} wraps{} uses{}
 hook ui#start reads{} writes{ui.accountOrder.set,ui.groupOrder.set,ui.grouping.set,ui.layout.set,ui.railOpen.set,ui.shutAccounts.set,ui.stacked.set} runs{} wraps{} uses{}
 hook updates#start reads{?} writes{?} runs{update.keepCurrent} wraps{} uses{}
-outside . files{1} lines{100}
+outside . files{1} lines{101}
 outside demo files{4} lines{1182}
 outside desktop files{2} lines{157}
 outside scripts files{15} lines{992}
-outside tests files{51} lines{8037}
+outside tests files{52} lines{8055}
