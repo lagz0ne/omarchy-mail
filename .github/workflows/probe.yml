@@ -15,18 +15,11 @@ concurrency:
 
 jobs:
   probe:
-    name: ${{ matrix.os }} ${{ matrix.parts }}
+    name: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-11-arm]
-        parts:
-          - as it is,same words
-          - one weight,no family
-          - words not cut,no line height
-          - no pictures,no icons
-          - no roles,no hover
-          - no shadows,no round corners
+        os: [windows-11-arm, windows-2025, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     defaults:
@@ -34,17 +27,17 @@ jobs:
         shell: bash
     env:
       MAIL_DRIVE_MS: "60000"
-      PARTS: ${{ matrix.parts }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
-      - run: bun run build:client
-      - run: |
-          IFS=, read -r one two <<< "$PARTS"
-          for part in "$one" "$two"; do
-            bun scripts/native/variant.ts "$part"
-            bun scripts/native/slow.ts "$part"
-          done
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cage mesa-vulkan-drivers libxkbcommon-x11-0 libxcb-xkb1
+          export WLR_RENDERER=pixman XDG_RUNTIME_DIR="$RUNNER_TEMP"
+          scripts/native/stage/run bun scripts/native/probe.tsx
+      - if: runner.os != 'Linux'
+        run: bun scripts/native/probe.tsx

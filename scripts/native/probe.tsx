@@ -4,8 +4,6 @@ import { createScope, data } from "@tinkered/core";
 import { ScopeProvider, useData } from "@tinkered/react";
 import type { ReactNode } from "react";
 
-import geist from "@/native/fonts/Geist-Regular.ttf" with { type: "file" };
-
 // Which kind of change makes a slow frame? Each case changes one thing at a time.
 const turn = data<{ readonly name: string; readonly n: number }>({
   label: "probe.turn",
@@ -14,35 +12,55 @@ const turn = data<{ readonly name: string; readonly n: number }>({
 
 const rounds = 12;
 
-const picture = (n: number, i: number, letter: string) => {
-  const ground = `hsl(${(n * 29 + i * 90) % 360} 40% 80%)`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${ground}"/><circle cx="64" cy="64" r="${20 + n}" fill="#888888"/>${letter}</svg>`;
-  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
-};
+const shade = (n: number) => `#ffffff${(200 + n).toString(16)}`;
 
-const letter = (n: number, family: string) =>
-  `<text x="32" y="32" dy=".35em" text-anchor="middle" font-family="${family}" font-weight="700" font-size="28" fill="#333333">${String.fromCharCode(65 + n)}</text>`;
+const fall = (offsetY: number, blurRadius: number) => ({
+  offsetX: 0,
+  offsetY,
+  blurRadius,
+  spreadRadius: 0,
+  color: "#00000022",
+});
 
-const faces = (n: number, many: number, text: string) =>
+const pane = (n: number, style: object, many = 1) =>
   Array.from({ length: many }, (_, i) => (
-    <img
+    <div
       key={i}
-      src={picture(n, i, text)}
-      objectFit="cover"
-      style={{ width: 34, height: 34, borderRadius: 8 }}
+      style={{
+        position: "absolute",
+        left: 40 + i,
+        top: 40 + i,
+        width: 1000,
+        height: 700,
+        backgroundColor: shade(n),
+        ...style,
+      }}
     />
   ));
 
+const soft = { borderRadius: 14, boxShadow: [fall(1, 2), fall(8, 24), fall(20, 48)] };
+
 const cases: Record<string, (n: number) => ReactNode> = {
-  "1 face, no letter": (n) => faces(n, 1, ""),
-  "4 faces, no letter": (n) => faces(n, 4, ""),
-  "1 face, a path": (n) => faces(n, 1, '<path d="M20 44 32 20l12 24z" fill="#333333"/>'),
-  "1 face, a letter as today": (n) =>
-    faces(n, 1, letter(n, "Nimbus Sans,Helvetica,Arial,sans-serif")),
-  "4 faces, a letter as today": (n) =>
-    faces(n, 4, letter(n, "Nimbus Sans,Helvetica,Arial,sans-serif")),
-  "1 face, a letter in Arial": (n) => faces(n, 1, letter(n, "Arial")),
-  "1 face, a letter in Geist": (n) => faces(n, 1, letter(n, "Geist")),
+  "1 large pane": (n) => pane(n, {}),
+  "1 large pane, round": (n) => pane(n, { borderRadius: 14 }),
+  "1 large pane, 1 shadow": (n) => pane(n, { borderRadius: 14, boxShadow: [fall(8, 24)] }),
+  "1 large pane, 3 shadows": (n) => pane(n, soft),
+  "4 large panes, 3 shadows each": (n) => pane(n, soft, 4),
+  "4 large still panes with shadows, 1 small box changes": (n) => (
+    <>
+      {pane(0, soft, 4)}
+      <div
+        style={{
+          position: "absolute",
+          left: 2,
+          top: 2,
+          width: 14,
+          height: 14,
+          backgroundColor: `#3366${(100 + n).toString(16)}`,
+        }}
+      />
+    </>
+  ),
 };
 
 const renderer = createRenderer();
@@ -50,8 +68,6 @@ const renderer = createRenderer();
 renderer.init({ title: "Probe", appId: "mail-probe", width: 1180, height: 860 });
 
 if (!(renderer instanceof GpuixRenderer)) throw new Error("No native window here");
-
-renderer.registerFont(Buffer.from(await Bun.file(geist).arrayBuffer()));
 
 startFrameLoop(renderer, { onTerminated: () => process.exit(1) });
 
