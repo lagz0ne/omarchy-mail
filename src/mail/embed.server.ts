@@ -27,6 +27,7 @@ const answer = z.discriminatedUnion("kind", [
     flat: z.instanceof(Float32Array),
   }),
   z.object({ kind: z.literal("failed"), id: z.number(), error: z.string() }),
+  z.object({ kind: z.literal("loaded") }),
   z.object({ kind: z.literal("ready") }),
   z.object({ kind: z.literal("broken"), error: z.string() }),
 ]);
@@ -53,13 +54,18 @@ const opener = tag<OpenEmbedder>({
       { done: (v: readonly Float32Array<ArrayBuffer>[]) => void; fail: (e: Error) => void }
     >();
     let next = 0;
-    let loaded = false;
+    let ready = false;
+    const native = Promise.withResolvers<void>();
 
     thread.on("message", (raw: unknown) => {
       const got = answer.safeParse(raw);
       if (!got.success || got.data.kind === "broken") return;
+      if (got.data.kind === "loaded") {
+        native.resolve();
+        return;
+      }
       if (got.data.kind === "ready") {
-        loaded = true;
+        ready = true;
         return;
       }
 
@@ -75,21 +81,26 @@ const opener = tag<OpenEmbedder>({
         Array.from({ length: flat.length / dim }, (_, i) => flat.slice(i * dim, (i + 1) * dim)),
       );
     });
+    thread.on("exit", () => native.resolve());
     thread.on("error", (error: unknown) => {
+      native.resolve();
       for (const one of waiting.values()) one.fail(new Error(String(error)));
       waiting.clear();
     });
 
     return {
       on: true,
-      ready: () => loaded,
+      ready: () => ready,
       embed: (texts) =>
         new Promise((done, fail) => {
           const id = next++;
           waiting.set(id, { done, fail });
           thread.postMessage({ id, texts });
         }),
+      // A thread that ends while it loads ONNX Runtime aborts the whole process.
       close: async () => {
+        thread.ref();
+        await native.promise;
         await thread.terminate();
       },
     };
