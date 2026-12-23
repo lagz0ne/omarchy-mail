@@ -1,64 +1,41 @@
-// Switches off one part of the app's screen, to time the rest (this branch only).
-const parts: Record<string, readonly [file: string, from: string, to: string][]> = {
-  "as it is": [],
-  "no shadows": [
-    [
-      "look.ts",
-      "return { offsetX: 0, offsetY, blurRadius, spreadRadius, color };",
-      "return { offsetX: 0, offsetY: 0, blurRadius: 0, spreadRadius: spreadRadius * 0 + offsetY * 0 + blurRadius * 0, color };",
-    ],
-  ],
-  "no faces": [["parts.tsx", "{src ? <img", "{src && size < 0 ? <img"]],
-  "no icons": [
-    [
-      "parts.tsx",
-      "  return (\n    <svg",
-      "  if (size > 0) return <div style={{ width: size, height: size, flexShrink: 0 }} />;\n  return (\n    <svg",
-    ],
-  ],
-  "no reader": [
-    [
-      "reader.tsx",
-      "if (message) return <Message message={message} />;",
-      'if (message) return <Quiet title={message.subject} text="" />;',
-    ],
-  ],
-  "no reader tools": [["reader.tsx", "        <Tools message={message} />\n", ""]],
-  "no sender line": [
-    [
-      "reader.tsx",
-      "<Who item={self} mark={mark} alias={message.alias} n={n} />",
-      "{self.id ? null : <Who item={self} mark={mark} alias={message.alias} n={n} />}",
-    ],
-  ],
-  "no list": [
-    [
-      "app.tsx",
-      "{wide ? null : <Box box={box} />}",
-      '{wide || screen !== "mail" ? <Box box={box} /> : null}',
-    ],
-  ],
-  "no rail": [
-    ["app.tsx", "{wide ? null : <Rail />}", '{wide || screen !== "mail" ? <Rail /> : null}'],
-  ],
-  "no cut text": [["look.ts", 'textOverflow: "ellipsis"', 'textOverflow: "clip"']],
+// Changes one kind of content in the whole app, to time the rest (this branch only).
+const kinds: Record<string, string> = {
+  "as it is": "",
+  "same words": 'if (type === "text") p.children = "mail";',
+  "one weight": "delete s.fontWeight;",
+  "no family": "delete s.fontFamily;",
+  "words not cut": "delete s.whiteSpace; delete s.textOverflow; delete s.overflow;",
+  "no line height": "delete s.lineHeight;",
+  "no pictures": 'if (type === "img") type = "div";',
+  "no icons": 'if (type === "svg") { type = "div"; delete p.source; }',
+  "no roles": 'delete p.role; delete p["aria-label"];',
+  "no hover": "delete s.hover; delete s.active; delete s.cursor;",
+  "no shadows": "delete s.boxShadow;",
+  "no round corners": "for (const k of Object.keys(s)) if (/radius/i.test(k)) delete s[k];",
 };
 
 const name = process.argv[2] ?? "";
 
-const turning = [
-  "sync.ts",
-  "at !== 0 || syncing.get().busy",
-  "at !== 0 || !signal.aborted || syncing.get().busy",
-] as const;
+const kind = kinds[name];
 
-const changes = parts[name];
+if (kind === undefined) throw new Error(`No kind ${name}`);
 
-if (!changes) throw new Error(`No variant ${name}`);
+const code = `import * as real from "react/jsx-runtime";
+import { jsxDEV as dev } from "react/jsx-dev-runtime";
+const change = (type, props) => {
+  if (typeof type !== "string") return [type, props];
+  const p = { ...props };
+  const s = p.style ? { ...p.style } : {};
+  ${kind}
+  if (p.style) p.style = s;
+  return [type, p];
+};
+export const Fragment = real.Fragment;
+export const jsx = (type, props, key) => real.jsx(...change(type, props), key);
+export const jsxs = (type, props, key) => real.jsxs(...change(type, props), key);
+export const jsxDEV = (type, props, key, ...rest) => dev(...change(type, props), key, ...rest);
+`;
 
-for (const [file, from, to] of [...changes, turning]) {
-  const at = new URL(`../../src/native/${file}`, import.meta.url);
-  const text = (await Bun.file(at).text()).replaceAll("\r\n", "\n");
-  if (!text.includes(from)) throw new Error(`Not in ${file}: ${from}`);
-  await Bun.write(at, text.replace(from, to));
+for (const file of ["jsx-runtime.js", "jsx-dev-runtime.js"]) {
+  await Bun.write(new URL(`../../node_modules/@gpuix/react/${file}`, import.meta.url), code);
 }

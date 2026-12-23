@@ -19,10 +19,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, windows-11-arm]
+        os: [windows-11-arm]
         parts:
-          - as it is,no shadows
-          - no icons,no reader
+          - as it is,same words
+          - one weight,no family
+          - words not cut,no line height
+          - no pictures,no icons
+          - no roles,no hover
+          - no shadows,no round corners
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     defaults:
@@ -43,5 +47,4 @@ jobs:
           for part in "$one" "$two"; do
             bun scripts/native/variant.ts "$part"
             bun scripts/native/slow.ts "$part"
-            git checkout -q src/native
           done
