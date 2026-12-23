@@ -22,6 +22,8 @@ if (process.env.NODE_ENV === "production" && shipped.length) {
 }
 
 const { pipeline, env } = await import("@huggingface/transformers");
+parentPort?.postMessage({ kind: "loaded" });
+
 env.cacheDir = setup.models;
 const extract = pipeline("feature-extraction", setup.model, { device: "cpu", dtype: "q8" });
 
