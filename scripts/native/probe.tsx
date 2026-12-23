@@ -10,8 +10,6 @@ const turn = data<{ readonly name: string; readonly n: number }>({
   initial: { name: "", n: 0 },
 });
 
-const rounds = 12;
-
 const shade = (n: number) => `#ffffff${(200 + n).toString(16)}`;
 
 const fall = (offsetY: number, blurRadius: number) => ({
@@ -41,6 +39,12 @@ const pane = (n: number, style: object, many = 1) =>
 const soft = { borderRadius: 14, boxShadow: [fall(1, 2), fall(8, 24), fall(20, 48)] };
 
 const cases: Record<string, (n: number) => ReactNode> = {
+  words: (n) =>
+    Array.from({ length: 36 }, (_, i) => (
+      <text key={i} style={{ fontSize: 13, lineHeight: 19, color: "#222222" }}>
+        {`line ${i * n} of the mail reads ${n * 7 + i} words`}
+      </text>
+    )),
   "1 large pane": (n) => pane(n, {}),
   "1 large pane, round": (n) => pane(n, { borderRadius: 14 }),
   "1 large pane, 1 shadow": (n) => pane(n, { borderRadius: 14, boxShadow: [fall(8, 24)] }),
@@ -104,27 +108,28 @@ const at = app.controller(turn);
 
 for (const name of Object.keys(cases)) {
   at.set({ name, n: 0 });
-  await Bun.sleep(600);
+  await Bun.sleep(1200);
 
-  const slowest: number[] = [];
+  const worst: number[] = [];
   let before = renderer.getDebugFrameOverlayStats().frames;
   let drawn = 0;
 
-  for (let n = 1; n <= rounds; n++) {
+  for (let round = 0; round < 5; round++) {
     renderer.resetDebugFrameOverlayStats();
-    at.set({ name, n });
+    for (let n = 1; n <= 20; n++) {
+      at.set({ name, n });
+      await Bun.sleep(16);
+    }
     await Bun.sleep(400);
 
     const { frames, maxMs } = renderer.getDebugFrameOverlayStats();
     drawn += frames - before;
     before = frames;
-    slowest.push(maxMs ?? 0);
+    worst.push(maxMs ?? 0);
   }
 
-  slowest.sort((a, b) => a - b);
-  const [low, mid, high] = [0, rounds / 2, rounds - 1].map((i) => (slowest[i] ?? 0).toFixed(1));
   console.log(
-    `probe ${name}: slowest frame per change, ms: low ${low} middle ${mid} high ${high} (${drawn} frames)`,
+    `probe ${name}: 20 changes in a row, slowest frame of each row, ms: ${worst.map((ms) => ms.toFixed(1)).join(" ")} (${drawn} frames)`,
   );
 }
 
