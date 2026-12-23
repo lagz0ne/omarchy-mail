@@ -38,10 +38,6 @@ jobs:
           echo "WLR_RENDERER=pixman" >> "$GITHUB_ENV"
           echo "XDG_RUNTIME_DIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - run: bun install --frozen-lockfile
-      - if: runner.os == 'Linux'
-        run: scripts/native/stage/run bun scripts/native/probe.tsx
-      - if: runner.os != 'Linux'
-        run: bun scripts/native/probe.tsx
       - run: bun run build:client
       - name: The mail app, j pressed 12 times
         env:
