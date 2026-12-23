@@ -38,15 +38,7 @@ jobs:
           echo "WLR_RENDERER=pixman" >> "$GITHUB_ENV"
           echo "XDG_RUNTIME_DIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - run: bun install --frozen-lockfile
-      - run: bun run build:client
-      - name: The mail app, j pressed 12 times
-        env:
-          MAIL_DRIVE_MS: "60000"
-        run: |
-          bun scripts/native/slow.ts "as it is"
-          cp src/native/pages.ts /tmp/pages.ts
-          sed -i 's/const { id, srcdoc, width, scale } = input;/const { id, srcdoc, width, scale } = input; if (width > 0) return "moved" as const;/' src/native/pages.ts
-          bun scripts/native/slow.ts "no mail drawing"
-          cp /tmp/pages.ts src/native/pages.ts
-          sed -i 's/return families\[family\] ?? family;/return family === "" ? family : "Geist";/' src/native/look.ts
-          bun scripts/native/slow.ts "Geist"
+      - if: runner.os == 'Linux'
+        run: scripts/native/stage/run bun scripts/native/probe.tsx
+      - if: runner.os != 'Linux'
+        run: bun scripts/native/probe.tsx
