@@ -1,5 +1,5 @@
 import { operation } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { textOf } from "./render.server";
 import { arrive } from "./route.server";

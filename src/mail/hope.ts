@@ -1,5 +1,5 @@
 import { data, operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { mailAction, mailApi, mailBoard } from "./contract";
 
@@ -102,10 +102,10 @@ export const dismiss = operation({
 export const hopeAct = operation({
   label: "mail.hope.act",
   input: z.object({
-    ids: z.array(z.string()).min(1).max(1000),
+    ids: z.array(z.string()).check(z.minLength(1), z.maxLength(1000)),
     box: z.string(),
     action: mailAction,
-    to: z.string().optional(),
+    to: z.optional(z.string()),
   }),
   depends: {
     hope,
@@ -140,7 +140,10 @@ export const hopeAct = operation({
 
 export const hopeMark = operation({
   label: "mail.hope.mark",
-  input: z.object({ ids: z.array(z.string()).min(1).max(1000), unread: z.boolean() }),
+  input: z.object({
+    ids: z.array(z.string()).check(z.minLength(1), z.maxLength(1000)),
+    unread: z.boolean(),
+  }),
   depends: {
     hope,
     markAll: mailApi["mail.markAll"],

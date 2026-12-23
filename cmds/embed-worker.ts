@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parentPort, workerData } from "node:worker_threads";
 
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import natives from "./ort-files.gen";
 

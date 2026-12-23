@@ -1,5 +1,5 @@
 import { operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { clients, origin } from "./config.server";
 import { sendJson } from "./net.server";
@@ -30,8 +30,8 @@ const calendarScopes = tag<string>({
 const tokens = z.object({
   access_token: z.string(),
   expires_in: z.number(),
-  refresh_token: z.string().optional(),
-  id_token: z.string().optional(),
+  refresh_token: z.optional(z.string()),
+  id_token: z.optional(z.string()),
 });
 
 const microsoftClient = operation({
@@ -107,7 +107,7 @@ export const microsoftExchange = operation({
 
 export const microsoftRefresh = operation({
   label: "microsoft.refresh",
-  input: z.object({ refresh: z.string(), aim: z.enum(["mail", "calendar"]).optional() }),
+  input: z.object({ refresh: z.string(), aim: z.optional(z.enum(["mail", "calendar"])) }),
   depends: { microsoftClient, sendJson, login, scopes, calendarScopes },
   run: async ({ microsoftClient, sendJson, login, scopes, calendarScopes }, { input, clock }) => {
     const own = microsoftClient.run();

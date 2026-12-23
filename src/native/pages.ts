@@ -1,5 +1,5 @@
 import { capsule, data, operation, resource, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { mailApi } from "@/mail/contract";
 
@@ -122,7 +122,7 @@ const capture = operation({
 
 const paintOn = operation({
   label: "pages.paintOn",
-  input: drawInput.extend({ tab: z.custom<Tab>() }),
+  input: z.extend(drawInput, { tab: z.custom<Tab>() }),
   depends: { capture, slowest },
   run: async ({ capture, slowest }, { input }) => {
     const { key, srcdoc, width, scale, tab } = input;

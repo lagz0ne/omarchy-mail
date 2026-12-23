@@ -1,7 +1,7 @@
 import { join } from "node:path";
 
 import { capsule, operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { browsers } from "@/mail/route.server";
 
@@ -115,18 +115,23 @@ export const ensureServer = operation({
   },
 });
 
-const clients = z
-  .string()
-  .transform((text, ctx): unknown => {
-    try {
-      return JSON.parse(text);
-    } catch {
-      ctx.addIssue({ code: "custom", message: "not JSON" });
-      return z.NEVER;
-    }
-  })
-  .pipe(z.array(z.object({ class: z.string(), address: z.string() })))
-  .catch([]);
+const clients = z.catch(
+  z.pipe(
+    z.pipe(
+      z.string(),
+      z.transform((text, ctx): unknown => {
+        try {
+          return JSON.parse(text);
+        } catch {
+          ctx.issues.push({ code: "custom", message: "not JSON", input: text });
+          return z.NEVER;
+        }
+      }),
+    ),
+    z.array(z.object({ class: z.string(), address: z.string() })),
+  ),
+  [],
+);
 
 const hasNative = operation({
   label: "app.hasNative",

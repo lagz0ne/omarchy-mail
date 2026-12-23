@@ -2,7 +2,7 @@ import { capsule, operation, tag } from "@tinkered/core";
 import nodemailer from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
 import sanitize from "sanitize-html";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { provider } from "./contract";
 import { googleSend } from "./google.server";

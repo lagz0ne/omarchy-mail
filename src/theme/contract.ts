@@ -1,5 +1,5 @@
 import { data, remoteData, rpc } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 export const themeCss = data({ label: "theme.css", initial: "" });
 
@@ -44,14 +44,14 @@ export const themeBoard = remoteData({ themeCss, themes, themeChoice, fontCss, f
 
 export const themeApi = rpc({
   "theme.choose": {
-    input: z.object({ name: z.string().regex(/^[\w.-]+$/) }),
+    input: z.object({ name: z.string().check(z.regex(/^[\w.-]+$/)) }),
     output: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("chosen"), name: z.string() }),
       z.object({ kind: z.literal("unknown"), name: z.string() }),
     ]),
   },
   "font.choose": {
-    input: z.object({ name: z.string().regex(/^[\w-]+$/) }),
+    input: z.object({ name: z.string().check(z.regex(/^[\w-]+$/)) }),
     output: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("chosen"), name: z.string() }),
       z.object({ kind: z.literal("unknown"), name: z.string() }),

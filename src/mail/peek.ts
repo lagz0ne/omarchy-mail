@@ -1,5 +1,5 @@
 import { capsule, data, operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { mailApi } from "./contract";
 

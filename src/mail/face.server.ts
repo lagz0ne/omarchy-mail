@@ -1,5 +1,5 @@
 import { operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { net } from "./net.server";
 import { store } from "./store.server";
@@ -224,8 +224,8 @@ export const iconOf = operation({
   depends: { db: store, fetchIcon, iconTtl },
   run: async ({ db, fetchIcon, iconTtl }, { input, clock }) => {
     const now = clock.currentTimeMillis();
-    const kept = iconRow
-      .nullable()
+    const kept = z
+      .nullable(iconRow)
       .parse(db.query("select type, bytes, at from icons where domain = $d").get({ $d: input }));
     if (kept && now - kept.at < iconTtl) return kept.type ? kept : null;
 
@@ -267,9 +267,9 @@ export const faceRoute = operation({
   label: "route.face",
   input: z.object({
     address: z.string(),
-    n: z.string().optional(),
-    kind: z.enum(["sender", "account"]).optional(),
-    p: z.string().optional(),
+    n: z.optional(z.string()),
+    kind: z.optional(z.enum(["sender", "account"])),
+    p: z.optional(z.string()),
   }),
   depends: { sitesFor, iconOf, drawFace, faceHeaders },
   run: async ({ sitesFor, iconOf, drawFace, faceHeaders }, { input }) => {

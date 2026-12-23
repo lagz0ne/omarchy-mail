@@ -1,7 +1,7 @@
 import { Worker } from "node:worker_threads";
 
 import { capsule, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 export type EmbedSetup = {
   readonly worker: URL | null;

@@ -1,7 +1,7 @@
 import { tmpdir } from "node:os";
 
 import { type App, connectStdio } from "@gpuix/react/automation";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 const packet = z.object({ kind: z.string(), body: z.unknown() });
 
@@ -9,14 +9,14 @@ const cellBody = z.object({ name: z.string(), value: z.unknown() });
 
 const spanBody = z.object({
   id: z.number(),
-  parent: z.number().optional(),
+  parent: z.optional(z.number()),
   name: z.string(),
   type: z.string(),
   at: z.number(),
   ms: z.number(),
-  status: z.string().optional(),
-  exit: z.string().optional(),
-  error: z.unknown().optional(),
+  status: z.optional(z.string()),
+  exit: z.optional(z.string()),
+  error: z.optional(z.unknown()),
 });
 
 type Span = z.infer<typeof spanBody>;
@@ -24,8 +24,8 @@ type Span = z.infer<typeof spanBody>;
 /** Draw times since the last ask, in milliseconds; none when nothing was drawn. */
 const framesBody = z.object({
   frames: z.number(),
-  p90Ms: z.number().nullish(),
-  maxMs: z.number().nullish(),
+  p90Ms: z.nullish(z.number()),
+  maxMs: z.nullish(z.number()),
 });
 
 type Frames = z.infer<typeof framesBody>;

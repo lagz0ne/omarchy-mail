@@ -1,7 +1,7 @@
 import { exits } from "@tinkered/cli/test";
 import { createScope, operation } from "@tinkered/core";
 import { expect, test } from "vite-plus/test";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { type Job, throttle } from "@/mail/throttle.server";
 

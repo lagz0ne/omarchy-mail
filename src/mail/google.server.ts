@@ -1,5 +1,5 @@
 import { operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { clients, origin } from "./config.server";
 import { mailAction, type MailAction } from "./contract";
@@ -59,7 +59,7 @@ const systemLabels = tag<Readonly<Record<string, Folder["kind"]>>>({
   },
 });
 
-const person = z.object({ email: z.string(), name: z.string().optional() });
+const person = z.object({ email: z.string(), name: z.optional(z.string()) });
 
 const profileShape = z.object({ historyId: z.string() });
 
@@ -68,7 +68,7 @@ const rawShape = z.object({ raw: z.string() });
 const tokens = z.object({
   access_token: z.string(),
   expires_in: z.number(),
-  refresh_token: z.string().optional(),
+  refresh_token: z.optional(z.string()),
 });
 
 const googleClient = operation({
@@ -176,11 +176,10 @@ const header = z.object({ name: z.string(), value: z.string() });
 const gmailMeta = z.object({
   id: z.string(),
   threadId: z.string(),
-  labelIds: z.array(z.string()).default([]),
-  snippet: z
-    .string()
-    .default("")
-    .transform((text) =>
+  labelIds: z._default(z.array(z.string()), []),
+  snippet: z.pipe(
+    z._default(z.string(), ""),
+    z.transform((text) =>
       text.replaceAll(/&(#\d+|#x[\da-f]+|amp|quot|lt|gt|apos|nbsp);/gi, (all, code: string) => {
         const named: Record<string, string> = {
           amp: "&",
@@ -196,8 +195,12 @@ const gmailMeta = z.object({
         return named[low] ?? all;
       }),
     ),
+  ),
   internalDate: z.string(),
-  payload: z.object({ mimeType: z.string().default(""), headers: z.array(header).default([]) }),
+  payload: z.object({
+    mimeType: z._default(z.string(), ""),
+    headers: z._default(z.array(header), []),
+  }),
 });
 
 export const splitFrom = operation({
@@ -278,8 +281,8 @@ const googleMetas = operation({
 });
 
 const listed = z.object({
-  messages: z.array(z.object({ id: z.string() })).default([]),
-  nextPageToken: z.string().optional(),
+  messages: z._default(z.array(z.object({ id: z.string() })), []),
+  nextPageToken: z.optional(z.string()),
 });
 
 const googleFull = operation({
@@ -311,15 +314,19 @@ const googleFull = operation({
 
 const historyPage = z.object({
   historyId: z.string(),
-  nextPageToken: z.string().optional(),
-  history: z
-    .array(
+  nextPageToken: z.optional(z.string()),
+  history: z._default(
+    z.array(
       z.object({
-        messages: z.array(z.object({ id: z.string() })).default([]),
-        messagesDeleted: z.array(z.object({ message: z.object({ id: z.string() }) })).default([]),
+        messages: z._default(z.array(z.object({ id: z.string() })), []),
+        messagesDeleted: z._default(
+          z.array(z.object({ message: z.object({ id: z.string() }) })),
+          [],
+        ),
       }),
-    )
-    .default([]),
+    ),
+    [],
+  ),
 });
 
 const googleDelta = operation({
@@ -451,9 +458,10 @@ export const googleMark = operation({
 });
 
 const labels = z.object({
-  labels: z
-    .array(z.object({ id: z.string(), name: z.string(), type: z.string().default("user") }))
-    .default([]),
+  labels: z._default(
+    z.array(z.object({ id: z.string(), name: z.string(), type: z._default(z.string(), "user") })),
+    [],
+  ),
 });
 
 export const googleFolders = operation({
@@ -477,7 +485,7 @@ export const googleFolders = operation({
   },
 });
 
-const sentShape = z.object({ id: z.string().default("") });
+const sentShape = z.object({ id: z._default(z.string(), "") });
 
 export const googleSend = operation({
   label: "google.send",
@@ -505,8 +513,8 @@ export const googleSend = operation({
 
 const labelCount = z.object({
   id: z.string(),
-  messagesTotal: z.number().default(0),
-  messagesUnread: z.number().default(0),
+  messagesTotal: z._default(z.number(), 0),
+  messagesUnread: z._default(z.number(), 0),
 });
 
 export const googleCounts = operation({
@@ -610,7 +618,7 @@ export const googleAct = operation({
     pids: z.array(z.string()),
     action: mailAction,
     from: z.string(),
-    to: z.string().optional(),
+    to: z.optional(z.string()),
   }),
   depends: { batchModify, labelChanges },
   run: async ({ batchModify, labelChanges }, { input }) => {

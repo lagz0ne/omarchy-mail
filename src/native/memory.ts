@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { resource } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { around, host } from "./host";
 

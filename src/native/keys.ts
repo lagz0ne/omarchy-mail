@@ -1,5 +1,5 @@
 import { data, operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { mailBoard } from "@/mail/contract";
 import { hideLinkMenu, linkMenu } from "@/mail/links";
@@ -27,7 +27,7 @@ const accounts = mailBoard.accounts.where({});
 
 const showNth = operation({
   label: "native.showNth",
-  input: z.object({ n: z.number().int() }),
+  input: z.object({ n: z.int() }),
   depends: { boxes: boxes({}), accounts, showBox },
   run: async ({ boxes, accounts, showBox }, { input }) => {
     const shown = boxes.get().filter((f) => f.shown);

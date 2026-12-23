@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "vite-plus/test";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { mail } from "@/mail";
 import { listed } from "@/mail/mcp.server";
@@ -15,8 +15,8 @@ afterEach(async () => {
 const answer = z.object({
   jsonrpc: z.literal("2.0"),
   id: z.union([z.string(), z.number(), z.null()]),
-  result: z.record(z.string(), z.unknown()).optional(),
-  error: z.object({ code: z.number(), message: z.string() }).optional(),
+  result: z.optional(z.record(z.string(), z.unknown())),
+  error: z.optional(z.object({ code: z.number(), message: z.string() })),
 });
 
 const toolResult = z.object({
@@ -119,15 +119,15 @@ test("mcp: handshake, tool list, ping; notifications and bad requests", async ()
 });
 
 const mailList = z.object({
-  refreshing: z.boolean().optional(),
-  next: z.string().optional(),
+  refreshing: z.optional(z.boolean()),
+  next: z.optional(z.string()),
   mail: z.array(
     z.object({
       id: z.string(),
       at: z.string(),
       from: z.string(),
       subject: z.string(),
-      unread: z.literal(true).optional(),
+      unread: z.optional(z.literal(true)),
     }),
   ),
 });
@@ -138,7 +138,7 @@ async function gmail(options: Parameters<typeof boot>[0] = {}) {
   await c.signIn("google");
 
   const accounts = z.array(
-    z.object({ id: z.string(), email: z.string(), syncedAt: z.string().nullable() }),
+    z.object({ id: z.string(), email: z.string(), syncedAt: z.nullable(z.string()) }),
   );
   const listed = await c.poll(
     async () => accounts.parse((await c.tool("accounts")).json()),
@@ -172,10 +172,10 @@ test("mcp: accounts, folders, list, search, read and sync over the tools", async
       mail: z.array(
         z.object({
           id: z.string(),
-          subject: z.string().optional(),
-          text: z.string().optional(),
-          error: z.string().optional(),
-          attachments: z.array(z.object({ name: z.string(), url: z.string() })).optional(),
+          subject: z.optional(z.string()),
+          text: z.optional(z.string()),
+          error: z.optional(z.string()),
+          attachments: z.optional(z.array(z.object({ name: z.string(), url: z.string() }))),
         }),
       ),
     })
@@ -242,7 +242,9 @@ test("mcp: a period: overview, since and until, sender, paging, several reads at
 
   const short = z
     .object({
-      mail: z.array(z.object({ id: z.string(), text: z.string(), thread: z.unknown().optional() })),
+      mail: z.array(
+        z.object({ id: z.string(), text: z.string(), thread: z.optional(z.unknown()) }),
+      ),
     })
     .parse(
       (await c.tool("read_mail", { ids: [m1, m2, m1], max_chars: 200, thread: false })).json(),
@@ -379,8 +381,8 @@ test("mcp: semantic search finds mail by meaning with its passage; loading and o
   const c = await gmail();
   const hit = z.object({
     indexed: z.string(),
-    mail: z
-      .array(
+    mail: z.optional(
+      z.array(
         z.object({
           id: z.string(),
           at: z.string(),
@@ -389,9 +391,9 @@ test("mcp: semantic search finds mail by meaning with its passage; loading and o
           score: z.number(),
           passage: z.string(),
         }),
-      )
-      .optional(),
-    error: z.string().optional(),
+      ),
+    ),
+    error: z.optional(z.string()),
   });
   const ask = async (query: string) =>
     hit.parse((await c.tool("semantic_search", { query })).json());
@@ -422,7 +424,7 @@ test("mcp: calendar lists events across accounts and names the ones not connecte
         start: z.string(),
         title: z.string(),
         account: z.string(),
-        call: z.string().optional(),
+        call: z.optional(z.string()),
       }),
     ),
     notConnected: z.array(z.string()),

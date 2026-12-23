@@ -1,7 +1,7 @@
 import { dirname, join } from "node:path";
 
 import { operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { mailApi } from "@/mail/contract";
 

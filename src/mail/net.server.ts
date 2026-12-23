@@ -1,5 +1,6 @@
 import { capsule, operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { en } from "zod/locales";
+import { z } from "zod/mini";
 
 import { throttle } from "./throttle.server";
 
@@ -23,13 +24,13 @@ export const net = capsule({
 
 const ask = z.object({
   url: z.string(),
-  method: z.enum(["GET", "POST", "PATCH"]).optional(),
-  token: z.string().optional(),
-  json: z.unknown().optional(),
-  form: z.record(z.string(), z.string()).optional(),
-  headers: z.record(z.string(), z.string()).optional(),
-  shape: z.custom<z.ZodType>().optional(),
-  cut: z.instanceof(AbortSignal).optional(),
+  method: z.optional(z.enum(["GET", "POST", "PATCH"])),
+  token: z.optional(z.string()),
+  json: z.optional(z.unknown()),
+  form: z.optional(z.record(z.string(), z.string())),
+  headers: z.optional(z.record(z.string(), z.string())),
+  shape: z.optional(z.custom<z.ZodMiniType>()),
+  cut: z.optional(z.instanceof(AbortSignal)),
 });
 
 const retries = tag<number>({ label: "net.retries", default: 3 });
@@ -38,11 +39,14 @@ export const backoff = tag<number>({ label: "net.backoff", default: 500 });
 
 const busy = tag<readonly number[]>({ label: "net.busy", default: [429, 500, 502, 503, 504] });
 
+/** zod/mini has no words of its own: these make the malformed-answer log readable. */
+z.config(en());
+
 const sample = tag<number>({ label: "net.sample", default: 300 });
 
 export const checkShape = operation({
   label: "net.shape",
-  input: z.object({ source: z.string(), value: z.unknown(), shape: z.custom<z.ZodType>() }),
+  input: z.object({ source: z.string(), value: z.unknown(), shape: z.custom<z.ZodMiniType>() }),
   run: (_, { input, log, raise }): unknown => {
     const found = input.shape.safeParse(input.value);
     if (found.success) return input.value;

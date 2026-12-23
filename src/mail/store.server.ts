@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 
 import { capsule, operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { type Account, folderKind, type FolderRow, provider, type Row } from "./contract";
 
@@ -162,7 +162,7 @@ const accountRow = z.object({
   provider,
   email: z.string(),
   name: z.string(),
-  cursor: z.string().nullable(),
+  cursor: z.nullable(z.string()),
   synced_at: z.number(),
   error: z.string(),
 });
@@ -265,7 +265,7 @@ export const noteSync = operation({
   label: "store.account.synced",
   input: z.object({
     id: z.string(),
-    cursor: z.string().nullable(),
+    cursor: z.nullable(z.string()),
     at: z.number(),
     error: z.string(),
   }),
@@ -284,7 +284,7 @@ export const applySync = operation({
     account: z.string(),
     folder: z.string(),
     full: z.boolean(),
-    floor: z.number().optional(),
+    floor: z.optional(z.number()),
     rows: z.array(meta),
     removed: z.array(z.string()),
   }),
@@ -503,7 +503,7 @@ export const noteSearch = operation({
 
 export const loadSearches = operation({
   label: "store.searches.load",
-  input: z.object({ q: z.string().optional() }),
+  input: z.object({ q: z.optional(z.string()) }),
   depends: { db: store, searchKey },
   run: ({ db, searchKey }, { input }): SearchRow[] =>
     z.array(searchRow).parse(
@@ -515,13 +515,13 @@ export const loadSearches = operation({
 });
 
 const filter = z.object({
-  account: z.string().nullable(),
-  folder: z.string().nullable(),
-  since: z.number().optional(),
-  until: z.number().optional(),
-  from: z.string().optional(),
-  unread: z.boolean().optional(),
-  q: z.string().optional(),
+  account: z.nullable(z.string()),
+  folder: z.nullable(z.string()),
+  since: z.optional(z.number()),
+  until: z.optional(z.number()),
+  from: z.optional(z.string()),
+  unread: z.optional(z.boolean()),
+  q: z.optional(z.string()),
 });
 
 export type MailFilter = z.input<typeof filter>;
@@ -539,7 +539,7 @@ const filterWhere = tag<string>({
 
 const placeParams = operation({
   label: "store.placeParams",
-  input: filter.pick({ account: true, folder: true }),
+  input: z.pick(filter, { account: true, folder: true }),
   run: (_, { input }) => ({
     $anyAccount: Number(input.account === null),
     $account: input.account ?? "",
@@ -565,7 +565,7 @@ const filterParams = operation({
 
 export const windowMessages = operation({
   label: "store.window",
-  input: z.object({ filter, limit: z.number().int().min(1).max(500) }),
+  input: z.object({ filter, limit: z.int().check(z.minimum(1), z.maximum(500)) }),
   depends: { db: store, filterParams, filterWhere, rowsOf },
   run: ({ db, filterParams, filterWhere, rowsOf }, { input }) => {
     const found = db
@@ -590,7 +590,7 @@ const senderRow = z.object({
 
 export const overviewMessages = operation({
   label: "store.overview",
-  input: z.object({ filter, senders: z.number().int().min(1).max(200) }),
+  input: z.object({ filter, senders: z.int().check(z.minimum(1), z.maximum(200)) }),
   depends: { db: store, filterParams, filterWhere },
   run: ({ db, filterParams, filterWhere }, { input }) => {
     const params = filterParams.run({ input: input.filter });
@@ -598,7 +598,7 @@ export const overviewMessages = operation({
     const scoped = `with f as (select m.* from messages m where ${filterWhere}
       group by m.account, m.pid)`;
     const totals = z
-      .object({ total: z.number(), unread: z.number().nullable() })
+      .object({ total: z.number(), unread: z.nullable(z.number()) })
       .parse(db.query(`${scoped} select count(*) total, sum(unread) unread from f`).get(params));
     const accounts = z
       .array(z.object({ account: z.string(), count: z.number(), unread: z.number() }))
@@ -641,8 +641,8 @@ export const loadMessages = operation({
   label: "store.messages.load",
   input: z.object({
     box: z.string(),
-    order: z.enum(["-date"]).optional(),
-    limit: z.number().int().min(1).max(5000).optional(),
+    order: z.optional(z.enum(["-date"])),
+    limit: z.optional(z.int().check(z.minimum(1), z.maximum(5000))),
   }),
   depends: { db: store, rowsOf, boxOf },
   run: ({ db, rowsOf, boxOf }, { input }): Row[] => {
@@ -729,12 +729,15 @@ const folderRow = z.object({
   kind: folderKind,
   unread: z.number(),
   total: z.number(),
-  shown: z.number().transform((n) => n === 1),
+  shown: z.pipe(
+    z.number(),
+    z.transform((n) => n === 1),
+  ),
 });
 
 export const loadFolders = operation({
   label: "store.folders.load",
-  input: z.object({ account: z.string().optional() }),
+  input: z.object({ account: z.optional(z.string()) }),
   depends: { db: store },
   run: ({ db }, { input }): FolderRow[] =>
     z.array(folderRow).parse(
@@ -855,7 +858,7 @@ export const findMessage = operation({
 
 export const newerIn = operation({
   label: "store.newerIn",
-  input: z.object({ account: z.string().nullable(), folder: z.string(), date: z.number() }),
+  input: z.object({ account: z.nullable(z.string()), folder: z.string(), date: z.number() }),
   depends: { db: store },
   run: ({ db }, { input }) =>
     z.object({ n: z.number() }).parse(
@@ -947,7 +950,7 @@ export const keepRaw = operation({
 
 export const trustDomain = operation({
   label: "store.trust",
-  input: z.object({ domain: z.string().min(1), trust: z.boolean(), at: z.number() }),
+  input: z.object({ domain: z.string().check(z.minLength(1)), trust: z.boolean(), at: z.number() }),
   depends: { db: store },
   run: ({ db }, { input }) => {
     const key = { $domain: input.domain.toLowerCase() };
@@ -1025,7 +1028,7 @@ export const loadPrefs = operation({
 
 export const setPref = operation({
   label: "store.pref.set",
-  input: z.object({ key: z.string().min(1), value: z.string() }),
+  input: z.object({ key: z.string().check(z.minLength(1)), value: z.string() }),
   depends: { db: store },
   run: ({ db }, { input }) => {
     db.query("insert or replace into prefs values ($key, $value)").run({
@@ -1214,7 +1217,7 @@ export const nearestChunks = operation({
   input: z.object({
     vec: z.instanceof(Float32Array),
     limit: z.number(),
-    account: z.string().optional(),
+    account: z.optional(z.string()),
   }),
   depends: { db: store },
   run: ({ db }, { input }) => {
@@ -1261,8 +1264,10 @@ export const vectorCoverage = operation({
   depends: { db: store },
   run: ({ db }) =>
     z
-      .object({ mails: z.number(), vectors: z.number() })
-      .transform((c) => ({ mails: c.mails, indexed: c.vectors }))
+      .pipe(
+        z.object({ mails: z.number(), vectors: z.number() }),
+        z.transform((c) => ({ mails: c.mails, indexed: c.vectors })),
+      )
       .parse(
         db
           .query(
@@ -1295,7 +1300,7 @@ export const rankSearch = operation({
   input: z.object({
     box: z.string(),
     q: z.string(),
-    vec: z.instanceof(Float32Array).nullable(),
+    vec: z.nullable(z.instanceof(Float32Array)),
     limit: z.number(),
   }),
   depends: { db: store, matchOf, searchKey, nearestChunks, rowsOf, fusion },
@@ -1386,8 +1391,7 @@ export const depthOf = operation({
   depends: { db: store, firstDepth },
   run: ({ db, firstDepth }, { input }) => {
     const found = z
-      .object({ depth: z.number() })
-      .nullable()
+      .nullable(z.object({ depth: z.number() }))
       .parse(db.query("select depth from pages where box = $box").get({ $box: input }));
     return found?.depth ?? firstDepth;
   },
@@ -1422,9 +1426,9 @@ export const placesIn = operation({
     return ids.map((id) => {
       const key = { $account: id, $folder: folder };
       const got = z
-        .object({ count: z.number(), oldest: z.number().nullable() })
+        .object({ count: z.number(), oldest: z.nullable(z.number()) })
         .parse(held.get(key));
-      const older = z.object({ older: z.string() }).nullable().parse(state.get(key));
+      const older = z.nullable(z.object({ older: z.string() })).parse(state.get(key));
       return {
         account: id,
         folder,

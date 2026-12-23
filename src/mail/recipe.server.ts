@@ -1,5 +1,5 @@
 import { operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { mailApi, mailBoard, type Recipe, recipeShape } from "./contract";
 import builtinList from "./recipes.json";
@@ -20,17 +20,20 @@ const sampleSize = tag<number>({ label: "recipe.sample", default: 30 });
 
 const stored = z.object({ id: z.string(), body: z.string(), at: z.number() });
 
-const parsedBody = z
-  .string()
-  .transform((text, ctx): unknown => {
-    try {
-      return JSON.parse(text);
-    } catch {
-      ctx.addIssue({ code: "custom", message: "not JSON" });
-      return z.NEVER;
-    }
-  })
-  .pipe(recipeShape);
+const parsedBody = z.pipe(
+  z.pipe(
+    z.string(),
+    z.transform((text, ctx): unknown => {
+      try {
+        return JSON.parse(text);
+      } catch {
+        ctx.issues.push({ code: "custom", message: "not JSON", input: text });
+        return z.NEVER;
+      }
+    }),
+  ),
+  recipeShape,
+);
 
 export const loadRecipes = operation({
   label: "recipe.load",
@@ -89,7 +92,7 @@ export const plainOf = operation({
       .replaceAll(/&nbsp;|&#160;/g, " "),
 });
 
-const sender = z.object({ address: z.string() }).catch({ address: "" });
+const sender = z.catch(z.object({ address: z.string() }), { address: "" });
 
 export const mailParts = operation({
   label: "recipe.mailParts",
@@ -396,22 +399,26 @@ export const dropRecipe = operation({
   },
 });
 
-const importShape = z
-  .string()
-  .transform((text, ctx): unknown => {
-    try {
-      return JSON.parse(text);
-    } catch {
-      ctx.addIssue({ code: "custom", message: "not JSON" });
-      return z.NEVER;
-    }
-  })
-  .pipe(
-    z.union([
-      z.array(z.unknown()),
-      z.object({ recipes: z.array(z.unknown()) }).transform((list) => list.recipes),
-    ]),
-  );
+const importShape = z.pipe(
+  z.pipe(
+    z.string(),
+    z.transform((text, ctx): unknown => {
+      try {
+        return JSON.parse(text);
+      } catch {
+        ctx.issues.push({ code: "custom", message: "not JSON", input: text });
+        return z.NEVER;
+      }
+    }),
+  ),
+  z.union([
+    z.array(z.unknown()),
+    z.pipe(
+      z.object({ recipes: z.array(z.unknown()) }),
+      z.transform((list) => list.recipes),
+    ),
+  ]),
+);
 
 export const importRecipes = operation({
   label: "recipe.import.do",

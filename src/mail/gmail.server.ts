@@ -1,5 +1,5 @@
 import { operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { origin } from "./config.server";
 import { sendJson } from "./net.server";
@@ -31,8 +31,8 @@ const scopes = tag<string>({
 const tokens = z.object({
   access_token: z.string(),
   expires_in: z.number(),
-  refresh_token: z.string().optional(),
-  id_token: z.string().optional(),
+  refresh_token: z.optional(z.string()),
+  id_token: z.optional(z.string()),
 });
 
 const redirectOf = operation({

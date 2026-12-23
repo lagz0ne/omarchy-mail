@@ -1,5 +1,5 @@
 import { data, remoteData, rpc } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 export const provider = z.enum(["google", "microsoft", "gmail"]);
 export type Provider = z.infer<typeof provider>;
@@ -159,20 +159,20 @@ export const routes = data({
 });
 
 export const recipeShape = z.object({
-  id: z
-    .string()
-    .trim()
-    .min(1)
-    .max(80)
-    .regex(/^[\w.-]+$/),
-  name: z.string().trim().min(1).max(80),
+  id: z.string().check(z.trim(), z.minLength(1), z.maxLength(80), z.regex(/^[\w.-]+$/)),
+  name: z.string().check(z.trim(), z.minLength(1), z.maxLength(80)),
   kind: z.enum(["code", "link", "none"]),
-  from: z.array(z.string().trim().toLowerCase().min(1)).min(1).max(20),
-  subject: z.string().trim().max(120).default(""),
-  host: z.array(z.string().trim().toLowerCase().min(1)).max(20).default([]),
-  text: z.string().trim().max(80).default(""),
-  after: z.string().trim().max(80).default(""),
-  pattern: z.string().max(200).default(""),
+  from: z
+    .array(z.string().check(z.trim(), z.toLowerCase(), z.minLength(1)))
+    .check(z.minLength(1), z.maxLength(20)),
+  subject: z._default(z.string().check(z.trim(), z.maxLength(120)), ""),
+  host: z._default(
+    z.array(z.string().check(z.trim(), z.toLowerCase(), z.minLength(1))).check(z.maxLength(20)),
+    [],
+  ),
+  text: z._default(z.string().check(z.trim(), z.maxLength(80)), ""),
+  after: z._default(z.string().check(z.trim(), z.maxLength(80)), ""),
+  pattern: z._default(z.string().check(z.maxLength(200)), ""),
 });
 
 export type Recipe = z.infer<typeof recipeShape>;
@@ -180,7 +180,7 @@ export type Recipe = z.infer<typeof recipeShape>;
 export const recipes = data({
   label: "mail.recipes",
   mode: "keyed",
-  parse: recipeShape.extend({ source: z.enum(["builtin", "mine"]), at: z.number() }),
+  parse: z.extend(recipeShape, { source: z.enum(["builtin", "mine"]), at: z.number() }),
   key: (r) => ({ id: r.id }),
 });
 
@@ -304,7 +304,7 @@ export const finds = z.object({
   who: z.string(),
   code: z.string(),
   codeBy: z.string(),
-  link: z.object({ url: z.string(), host: z.string(), text: z.string() }).nullable(),
+  link: z.nullable(z.object({ url: z.string(), host: z.string(), text: z.string() })),
   linkBy: z.string(),
 });
 
@@ -326,7 +326,7 @@ export const invite = z.object({
   location: z.string(),
   call: z.string(),
   organizer: address,
-  attendees: z.array(address.extend({ answer })),
+  attendees: z.array(z.extend(address, { answer })),
   mine: z.union([answer, z.literal("")]),
 });
 
@@ -349,7 +349,7 @@ const opened = z.object({
   attachments: z.array(attachment),
   thread: z.array(threadItem),
   finds,
-  invite: invite.nullable(),
+  invite: z.nullable(invite),
 });
 
 export type Opened = z.infer<typeof opened>;
@@ -387,15 +387,18 @@ export const mailApi = rpc({
     ]),
   },
   "mail.markAll": {
-    input: z.object({ ids: z.array(z.string()).min(1).max(1000), unread: z.boolean() }),
+    input: z.object({
+      ids: z.array(z.string()).check(z.minLength(1), z.maxLength(1000)),
+      unread: z.boolean(),
+    }),
     output: z.object({ kind: z.literal("marked"), marked: z.number(), gone: z.number() }),
   },
   "mail.actAll": {
     input: z.object({
-      ids: z.array(z.string()).min(1).max(1000),
+      ids: z.array(z.string()).check(z.minLength(1), z.maxLength(1000)),
       box: z.string(),
       action: mailAction,
-      to: z.string().optional(),
+      to: z.optional(z.string()),
     }),
     output: z.object({
       kind: z.literal("acted"),
@@ -411,7 +414,7 @@ export const mailApi = rpc({
       id: z.string(),
       box: z.string(),
       action: mailAction,
-      to: z.string().optional(),
+      to: z.optional(z.string()),
     }),
     output: actAnswer,
   },
@@ -425,7 +428,7 @@ export const mailApi = rpc({
     ]),
   },
   "image.trust": {
-    input: z.object({ domain: z.string().min(1), trust: z.boolean() }),
+    input: z.object({ domain: z.string().check(z.minLength(1)), trust: z.boolean() }),
     output: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("trusted") }),
       z.object({ kind: z.literal("untrusted") }),
@@ -446,7 +449,7 @@ export const mailApi = rpc({
   "app.version": { input: z.object({}), output: z.object({ version: z.string() }) },
   "app.quit": { input: z.object({}), output: z.object({ quitting: z.boolean() }) },
   "app.show": {
-    input: z.object({ to: z.string().startsWith("/").max(100_000) }),
+    input: z.object({ to: z.string().check(z.startsWith("/"), z.maxLength(100_000)) }),
     output: z.object({ shown: z.string(), window: z.enum(["focused", "opened"]) }),
   },
   "app.background": {
@@ -456,15 +459,15 @@ export const mailApi = rpc({
   "mail.send": {
     input: z.object({
       account: z.string(),
-      to: z.array(z.string().min(3)).min(1),
-      cc: z.array(z.string().min(3)),
+      to: z.array(z.string().check(z.minLength(3))).check(z.minLength(1)),
+      cc: z.array(z.string().check(z.minLength(3))),
       subject: z.string(),
       text: z.string(),
       html: z.string(),
       mode: z.enum(["reply", "all", "forward", "new"]),
       quote: z.boolean(),
       reply: z.string(),
-      key: z.string().min(8),
+      key: z.string().check(z.minLength(8)),
     }),
     output: sendAnswer,
   },
@@ -478,10 +481,10 @@ export const mailApi = rpc({
   },
   "link.open": {
     input: z.object({
-      url: z.string().min(1),
+      url: z.string().check(z.minLength(1)),
       id: z.string(),
-      target: z.string().optional(),
-      remember: z.enum(["none", "host", "sender"]).default("none"),
+      target: z.optional(z.string()),
+      remember: z._default(z.enum(["none", "host", "sender"]), "none"),
     }),
     output: z.discriminatedUnion("kind", [
       z.object({
@@ -513,7 +516,7 @@ export const mailApi = rpc({
     output: z.object({ kind: z.literal("opened") }),
   },
   "code.copy": {
-    input: z.object({ code: z.string().min(1).max(64) }),
+    input: z.object({ code: z.string().check(z.minLength(1), z.maxLength(64)) }),
     output: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("copied") }),
       z.object({ kind: z.literal("unavailable") }),
@@ -524,7 +527,11 @@ export const mailApi = rpc({
       id: z.string(),
       pick: z.discriminatedUnion("kind", [
         z.object({ kind: z.literal("link"), url: z.string(), text: z.string() }),
-        z.object({ kind: z.literal("code"), value: z.string().min(1).max(64), before: z.string() }),
+        z.object({
+          kind: z.literal("code"),
+          value: z.string().check(z.minLength(1), z.maxLength(64)),
+          before: z.string(),
+        }),
       ]),
     }),
     output: z.discriminatedUnion("kind", [
@@ -552,7 +559,7 @@ export const mailApi = rpc({
     output: z.discriminatedUnion("kind", [z.object({ kind: z.literal("dropped") }), gone]),
   },
   "recipe.import": {
-    input: z.object({ text: z.string().max(200_000) }),
+    input: z.object({ text: z.string().check(z.maxLength(200_000)) }),
     output: z.object({ kind: z.literal("imported"), saved: z.number(), skipped: z.number() }),
   },
   "account.remove": {

@@ -4,7 +4,7 @@ import { chmod, cp, mkdir, readFile, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
 import { capsule, data, operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { baseVersion as version } from "~/components/health/health";
 
@@ -61,12 +61,12 @@ const rhythm = tag<{ readonly first: number; readonly every: number }>({
 });
 
 const file = z.object({
-  name: z.string().regex(/^[\w-][\w.-]*\.tar\.gz$/),
-  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  name: z.string().check(z.regex(/^[\w-][\w.-]*\.tar\.gz$/)),
+  sha256: z.string().check(z.regex(/^[0-9a-f]{64}$/)),
 });
 
 export const release = z.object({
-  version: z.string().regex(/^\d+\.\d+\.\d+$/),
+  version: z.string().check(z.regex(/^\d+\.\d+\.\d+$/)),
   files: z.record(z.string(), file),
 });
 
@@ -116,7 +116,7 @@ export const readRelease = operation({
 
 const fetchFiles = operation({
   label: "update.fetch",
-  input: file.extend({ folder: z.string() }),
+  input: z.extend(file, { folder: z.string() }),
   depends: { getBytes },
   run: async ({ getBytes }, { input: { name, sha256, folder } }) => {
     const bytes = await getBytes.run({ input: { name } });
@@ -205,7 +205,7 @@ export const swapIn = operation({
 
 const install = operation({
   label: "update.install",
-  input: file.extend({ version: z.string() }),
+  input: z.extend(file, { version: z.string() }),
   depends: { host, update: update.atScope.controller, fetchFiles, swapIn },
   run: async ({ host, update, fetchFiles, swapIn }, { input }) => {
     const { version, name, sha256 } = input;

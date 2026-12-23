@@ -361,7 +361,7 @@ await until("rows", () =>
 
 await still("the list", () => app.getByText("Photos from the weekend").bounds());
 
-await driven.frames();
+const drawn = { before: (await driven.frames()).frames };
 
 for (const [name, step] of Object.entries(process.argv[2] === "more" ? extras : steps)) {
   const at = Date.now();
@@ -372,7 +372,8 @@ for (const [name, step] of Object.entries(process.argv[2] === "more" ? extras : 
   const took = Date.now() - at;
 
   const { frames, p90Ms, maxMs } = await driven.frames();
-  const drew = `${frames} frames, 90% ${p90Ms?.toFixed(1) ?? "-"} max ${maxMs?.toFixed(1) ?? "-"}ms`;
+  const drew = `${frames - drawn.before} frames, 90% ${p90Ms?.toFixed(1) ?? "-"} max ${maxMs?.toFixed(1) ?? "-"}ms`;
+  drawn.before = frames;
   console.log(`${error ? "FAIL" : "ok  "} ${name} ${took}ms (${drew}) ${error}`);
   if (error) {
     report.failed += 1;

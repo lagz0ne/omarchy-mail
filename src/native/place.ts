@@ -1,5 +1,5 @@
 import { capsule, data, operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { mailApi, mailBoard, type Opened } from "@/mail/contract";
 import { hopeAct, hopeMark, forget, hopes } from "@/mail/hope";
@@ -68,8 +68,8 @@ export const showScreen = operation({
   label: "native.showScreen",
   input: z.object({
     screen: z.enum(["calendar", "settings"]),
-    tab: z.string().optional(),
-    part: z.string().optional(),
+    tab: z.optional(z.string()),
+    part: z.optional(z.string()),
   }),
   depends: { place: place.atScope.controller, shown: shown.atScope.controller },
   run: ({ place, shown }, { input }) => {
@@ -100,7 +100,7 @@ type Answer = Opened | { readonly kind: "gone" } | null;
 
 export const openMail = operation({
   label: "native.openMail",
-  input: z.object({ id: z.string(), images: z.boolean().optional() }),
+  input: z.object({ id: z.string(), images: z.optional(z.boolean()) }),
   depends: {
     place: place.atScope.controller,
     shown: shown.atScope.controller,
@@ -159,7 +159,7 @@ export const actOnMail = operation({
   label: "native.act",
   input: z.object({
     action: z.enum(["archive", "trash", "spam", "star", "move"]),
-    to: z.string().optional(),
+    to: z.optional(z.string()),
   }),
   depends: {
     place: place.atScope.controller,
@@ -324,7 +324,7 @@ export const flipTrust = operation({
 
 export const stepThread = operation({
   label: "native.stepThread",
-  input: z.object({ by: z.number().int() }),
+  input: z.object({ by: z.int() }),
   depends: { shown: shown.atScope.controller, openMail },
   run: async ({ shown, openMail }, { input }) => {
     const message = shown.get().message;

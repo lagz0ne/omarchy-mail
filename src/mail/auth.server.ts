@@ -1,5 +1,5 @@
 import { data, operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { provider } from "./contract";
 import { gmailAuthUrl, gmailExchange, gmailRefresh } from "./gmail.server";
@@ -121,7 +121,7 @@ const aim = z.enum(["mail", "calendar"]);
 
 const refreshBy = operation({
   label: "auth.refreshBy",
-  input: z.object({ provider, refresh: z.string(), aim: aim.optional() }),
+  input: z.object({ provider, refresh: z.string(), aim: z.optional(aim) }),
   depends: { googleRefresh, microsoftRefresh, gmailRefresh },
   run: async ({ googleRefresh, microsoftRefresh, gmailRefresh }, { input }) => {
     const call = { input: { refresh: input.refresh } };
@@ -138,7 +138,7 @@ const refreshBy = operation({
 
 export const accessToken = operation({
   label: "auth.token",
-  input: z.object({ account: z.string(), provider, aim: aim.optional() }),
+  input: z.object({ account: z.string(), provider, aim: z.optional(aim) }),
   depends: { tokens: access.atScope.controller, vault: keyring, refreshBy },
   run: async ({ tokens, vault, refreshBy }, { input, clock, raise }) => {
     const separate = input.aim === "calendar" && input.provider === "microsoft";

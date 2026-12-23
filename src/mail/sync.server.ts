@@ -1,5 +1,5 @@
 import { operation, tag } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { accessToken } from "./auth.server";
 import { calendarBy, keepEvents, loadCalendarStates, noteCalendar } from "./calendar.server";
@@ -67,7 +67,7 @@ const pullBy = operation({
     provider,
     access: z.string(),
     user: z.string(),
-    cursor: z.string().nullable(),
+    cursor: z.nullable(z.string()),
   }),
   depends: { googlePull, imapPull },
   run: async ({ googlePull, imapPull }, { input }): Promise<Pulled> => {
@@ -116,7 +116,7 @@ export const actBy = operation({
     pids: z.array(z.string()),
     action: mailAction,
     from: z.string(),
-    to: z.string().optional(),
+    to: z.optional(z.string()),
     places: z.record(z.string(), z.string()),
   }),
   depends: { googleAct, imapAct },
@@ -245,7 +245,7 @@ const olderBy = operation({
 
 export const syncAccount = operation({
   label: "sync.account",
-  input: z.object({ id: z.string(), provider, user: z.string(), cursor: z.string().nullable() }),
+  input: z.object({ id: z.string(), provider, user: z.string(), cursor: z.nullable(z.string()) }),
   depends: { accessToken, pullBy, keepPull, foldersBy, saveFolders },
   run: async ({ accessToken, pullBy, keepPull, foldersBy, saveFolders }, { input }) => {
     const access = await accessToken.run({
@@ -401,7 +401,7 @@ const queueIndex = operation({
 
 const keepOnClose = tag<readonly string[]>({ label: "sync.keepOnClose", default: ["mark"] });
 
-const mailTask = z.discriminatedUnion("kind", [
+const mailTasks = [
   z.object({ kind: z.literal("inbox"), account: z.string() }),
   z.object({ kind: z.literal("box"), account: z.string(), folder: z.string() }),
   z.object({ kind: z.literal("ahead"), account: z.string() }),
@@ -414,10 +414,12 @@ const mailTask = z.discriminatedUnion("kind", [
     pids: z.array(z.string()),
     unread: z.boolean(),
   }),
-]);
+] as const;
+
+const mailTask = z.discriminatedUnion("kind", mailTasks);
 
 const task = z.discriminatedUnion("kind", [
-  ...mailTask.options,
+  ...mailTasks,
   z.object({ kind: z.literal("calendar"), account: z.string() }),
 ]);
 
@@ -491,7 +493,7 @@ const outcomeOf = operation({
     const done = z
       .object({
         status: z.literal("success"),
-        value: z.object({ cursor: z.string().nullable(), fresh: z.array(meta) }),
+        value: z.object({ cursor: z.nullable(z.string()), fresh: z.array(meta) }),
       })
       .safeParse(input.done);
     if (done.success) {
@@ -501,12 +503,10 @@ const outcomeOf = operation({
 
     const failure = z
       .object({
-        error: z
-          .object({
-            kind: z.string().optional(),
-            payload: z.object({ status: z.number().optional() }).passthrough().optional(),
-          })
-          .passthrough(),
+        error: z.looseObject({
+          kind: z.optional(z.string()),
+          payload: z.optional(z.looseObject({ status: z.optional(z.number()) })),
+        }),
       })
       .safeParse(input.done);
     const kind = failure.success ? (failure.data.error.kind ?? "failed") : "failed";
@@ -732,11 +732,13 @@ const calendarFailure = operation({
   depends: { refusedBy, turnedOff },
   run: ({ refusedBy, turnedOff }, { input }) => {
     const why = z
-      .object({
-        kind: z.string().catch("failed"),
-        payload: z.object({ status: z.number(), body: z.string() }).partial().catch({}),
-      })
-      .catch({ kind: "failed", payload: {} })
+      .catch(
+        z.object({
+          kind: z.catch(z.string(), "failed"),
+          payload: z.catch(z.partial(z.object({ status: z.number(), body: z.string() })), {}),
+        }),
+        { kind: "failed", payload: {} },
+      )
       .parse(input.error);
     if (turnedOff.says.test(why.payload.body ?? "")) {
       return { state: "failed" as const, error: turnedOff.text };

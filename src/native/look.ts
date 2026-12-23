@@ -1,5 +1,5 @@
 import { data, operation, resource } from "@tinkered/core";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { themeBoard } from "@/theme/contract";
 import { look as seen } from "@/ui";
@@ -43,7 +43,7 @@ const mixOf = operation({
 
 const cssOf = operation({
   label: "look.css",
-  input: share.extend({ alpha: z.number() }),
+  input: z.extend(share, { alpha: z.number() }),
   depends: { mixOf },
   run: ({ mixOf }, { input }) => {
     const { alpha, ...mix } = input;

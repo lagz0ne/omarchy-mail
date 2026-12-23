@@ -1,6 +1,6 @@
 import { capsule, operation, tag } from "@tinkered/core";
 import { ImapFlow } from "imapflow";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { accessToken } from "./auth.server";
 import { imapHosts, imapProvider } from "./imapmail.server";

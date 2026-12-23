@@ -1,7 +1,7 @@
 import { operation, tag } from "@tinkered/core";
 import PostalMime from "postal-mime";
 import sanitize from "sanitize-html";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { origin, signer } from "./config.server";
 import type { Attachment } from "./contract";
@@ -66,14 +66,14 @@ white-space:nowrap;text-overflow:ellipsis}`,
 
 const pixel = tag<number>({ label: "render.pixel", default: 2 });
 
-const length = z
-  .string()
-  .regex(/^\s*\d+(\.\d+)?(px|%)?\s*$/)
-  .transform((v) => v.trim().replace(/px$/, ""));
+const length = z.pipe(
+  z.string().check(z.regex(/^\s*\d+(\.\d+)?(px|%)?\s*$/)),
+  z.transform((v) => v.trim().replace(/px$/, "")),
+);
 
 const sizeOf = operation({
   label: "render.sizeOf",
-  input: z.string().optional(),
+  input: z.optional(z.string()),
   run: (_, { input }) => {
     const parsed = length.safeParse(input ?? "");
     if (!parsed.success) return undefined;
@@ -85,7 +85,7 @@ const sizeOf = operation({
 
 const boxOf = operation({
   label: "render.boxOf",
-  input: z.object({ width: z.string().optional(), height: z.string().optional() }),
+  input: z.object({ width: z.optional(z.string()), height: z.optional(z.string()) }),
   depends: { pixel, sizeOf },
   run: ({ pixel, sizeOf }, { input }) => {
     const w = sizeOf.run({ input: input.width }) ?? { css: "", px: 0 };
@@ -145,25 +145,26 @@ const textPage = operation({
 });
 
 const parsedMail = z.object({
-  messageId: z.string().optional().catch(undefined),
-  references: z.string().optional().catch(undefined),
-  subject: z.string().optional(),
-  from: z.unknown().optional(),
-  to: z.unknown().optional(),
-  cc: z.unknown().optional(),
-  date: z.string().optional(),
-  html: z.string().optional(),
-  text: z.string().optional(),
-  attachments: z
-    .array(
+  messageId: z.catch(z.optional(z.string()), undefined),
+  references: z.catch(z.optional(z.string()), undefined),
+  subject: z.optional(z.string()),
+  from: z.optional(z.unknown()),
+  to: z.optional(z.unknown()),
+  cc: z.optional(z.unknown()),
+  date: z.optional(z.string()),
+  html: z.optional(z.string()),
+  text: z.optional(z.string()),
+  attachments: z._default(
+    z.array(
       z.object({
-        filename: z.string().nullish(),
-        mimeType: z.string().default("application/octet-stream"),
-        contentId: z.string().nullish(),
+        filename: z.nullish(z.string()),
+        mimeType: z._default(z.string(), "application/octet-stream"),
+        contentId: z.nullish(z.string()),
         content: z.union([z.string(), z.instanceof(ArrayBuffer), z.instanceof(Uint8Array)]),
       }),
-    )
-    .default([]),
+    ),
+    [],
+  ),
 });
 
 export const readMime = operation({
@@ -181,9 +182,9 @@ export const readMime = operation({
   },
 });
 
-const addr = z.object({ name: z.string().default(""), address: z.string().default("") });
+const addr = z.object({ name: z._default(z.string(), ""), address: z._default(z.string(), "") });
 
-const people = z.array(addr).catch([]);
+const people = z.catch(z.array(addr), []);
 
 export const renderMessage = operation({
   label: "render.message",
@@ -308,7 +309,7 @@ const briefMax = tag<number>({ label: "render.briefMax", default: 420 });
 
 export const briefOf = operation({
   label: "render.brief",
-  input: z.object({ mime: z.instanceof(Uint8Array), max: z.number().int().positive().optional() }),
+  input: z.object({ mime: z.instanceof(Uint8Array), max: z.optional(z.int().check(z.positive())) }),
   depends: { readMime, briefMax },
   run: async ({ readMime, briefMax }, { input }) => {
     const mail = await readMime.run({ input: { mime: input.mime } });

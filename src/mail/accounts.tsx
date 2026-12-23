@@ -10,15 +10,8 @@ import { type Account, mailApi, mailBoard } from "./contract";
 import { signIn } from "./hope";
 import { FolderSwitch, Notice, When } from "./inbox";
 import { Look } from "./look";
-import { Routing } from "./route";
-
-export const tabs = ["accounts", "folders", "routing", "appearance", "privacy"] as const;
-
-export type Tab = (typeof tabs)[number];
-
-export const parts = ["theme", "font", "grouping", "conversations"] as const;
-
-export type Part = (typeof parts)[number];
+import { Routing } from "./routing";
+import { type Part, parts, type Tab, tabs } from "./tabs";
 
 const tabNames: Record<Tab, string> = {
   accounts: "Accounts",
