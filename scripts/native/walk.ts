@@ -37,9 +37,14 @@ const { app, cells } = driven;
 
 const id = (name: string) => app.getByTestId(name);
 
+const slow = (error: unknown) => {
+  if (/Timed out after .* waiting for the automation/.test(String(error))) return false;
+  throw error;
+};
+
 const until = async (what: string, ok: () => Promise<boolean> | boolean, tries = 60) => {
   for (let i = 0; i < tries; i++) {
-    if (await ok()) return;
+    if (await Promise.resolve().then(ok).catch(slow)) return;
     await Bun.sleep(50);
   }
   throw new Error(`never: ${what}`);
