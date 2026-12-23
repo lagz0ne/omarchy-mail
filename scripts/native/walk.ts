@@ -130,7 +130,8 @@ const steps: Record<string, () => Promise<void>> = {
   },
   "group trash asks first, also after a hover": async () => {
     await until("Yesterday in view", async () => {
-      if ((await there("group-Yesterday")()) && (await top("group-Yesterday")) < 500) return true;
+      const y = await top("group-Yesterday").catch(() => 0);
+      if (y > 60 && y < 500) return true;
       await app.mouse.wheel({ x: 380, y: 400 }, 0, -120);
       return false;
     });

@@ -814,5 +814,5 @@ hook updates#start reads{?} writes{?} runs{update.keepCurrent} wraps{} uses{}
 outside . files{1} lines{100}
 outside demo files{4} lines{1182}
 outside desktop files{2} lines{157}
-outside scripts files{15} lines{989}
+outside scripts files{15} lines{990}
 outside tests files{51} lines{8037}
