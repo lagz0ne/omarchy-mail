@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-11-arm, windows-2025, ubuntu-24.04]
+        os: [windows-11-arm, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     defaults:
@@ -33,11 +33,21 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
-      - if: runner.os == 'Linux'
+      - run: bun run build:client
+      - name: A CPU profile of the app while mails open
+        shell: pwsh
+        env:
+          _NT_SYMBOL_PATH: srv*C:\symbols*https://msdl.microsoft.com/download/symbols
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cage mesa-vulkan-drivers libxkbcommon-x11-0 libxcb-xkb1
-          export WLR_RENDERER=pixman XDG_RUNTIME_DIR="$RUNNER_TEMP"
-          scripts/native/stage/run bun scripts/native/probe.tsx
-      - if: runner.os != 'Linux'
-        run: bun scripts/native/probe.tsx
+          $xperf = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Windows Performance Toolkit\xperf.exe" -ErrorAction SilentlyContinue
+          "xperf: $($xperf.FullName)"
+          Get-Command wpr -ErrorAction SilentlyContinue | ForEach-Object { "wpr: $($_.Source)" }
+          wpr -start CPU -filemode
+          bun scripts/native/slow.ts "as it is"
+          wpr -stop "$env:RUNNER_TEMP\app.etl" | Out-Null
+          Get-Item "$env:RUNNER_TEMP\app.etl" | ForEach-Object { "trace: $($_.Length)" }
+          if ($xperf) {
+            & $xperf.FullName -i "$env:RUNNER_TEMP\app.etl" -o "$env:RUNNER_TEMP\modules.txt" -a profile
+            & $xperf.FullName -help processing | Select-Object -First 60
+            Get-Content "$env:RUNNER_TEMP\modules.txt" -TotalCount 90
+          }
