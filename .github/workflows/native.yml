@@ -5,7 +5,7 @@ name: native
 
 on:
   push:
-    branches: [native, master, claude/project-thread-ckq45k]
+    branches: [native, master]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -25,7 +25,8 @@ jobs:
         include:
           - { name: linux-x64, os: ubuntu-24.04 }
           - { name: macos-arm64, os: macos-15 }
-          - { name: macos-26-arm64, os: macos-26 }
+          - { name: windows-x64, os: windows-2025 }
+          - { name: windows-arm64, os: windows-11-arm }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
