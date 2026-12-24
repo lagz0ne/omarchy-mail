@@ -78,7 +78,7 @@ const calendar = createRoute({
   getParentRoute: () => root,
   path: "/calendar",
   loader: ({ context }) => context.scope.resolve(calendarModule),
-  component: () => {
+  component: function CalendarRoute() {
     const { CalendarPage } = useResource(calendarModule);
     return <CalendarPage />;
   },
@@ -115,7 +115,7 @@ const settings = createRoute({
     }
   },
   loader: ({ context }) => context.scope.resolve(settingsModule),
-  component: () => {
+  component: function SettingsRoute() {
     const { Settings } = useResource(settingsModule);
     const { tab } = settings.useParams();
     return <Settings tab={z.catch(z.enum(tabs), "accounts").parse(tab)} part="theme" />;
@@ -126,7 +126,7 @@ const settingsPart = createRoute({
   getParentRoute: () => root,
   path: "/settings/$tab/$part",
   loader: ({ context }) => context.scope.resolve(settingsModule),
-  component: () => {
+  component: function SettingsPartRoute() {
     const { Settings } = useResource(settingsModule);
     const { tab, part } = settingsPart.useParams();
     return (

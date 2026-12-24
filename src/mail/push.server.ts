@@ -130,10 +130,10 @@ export const pusher = capsule({
             if (live.get(login.account) === watching) live.delete(login.account);
           });
         }
-        if (!closing.aborted) timer = setTimeout(tick, config.every);
+        if (!closing.aborted) timer = setTimeout(() => void tick(), config.every);
       };
       closing.addEventListener("abort", () => clearTimeout(timer));
-      timer = setTimeout(tick, config.first);
+      timer = setTimeout(() => void tick(), config.first);
     },
   },
 });

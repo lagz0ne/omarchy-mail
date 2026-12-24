@@ -41,9 +41,9 @@ test("the window goes where an agent asked, once, and not to an old ask", async 
     ],
   }).ready;
 
-  await server.run(ask, { input: { to: "/box/all/x%3A1", at: Date.now() } });
+  server.run(ask, { input: { to: "/box/all/x%3A1", at: Date.now() } });
   await expect.poll(() => seen).toEqual(["/box/all/x%3A1"]);
-  await server.run(ask, { input: { to: "/box/old", at: Date.now() - 120_000 } });
+  server.run(ask, { input: { to: "/box/old", at: Date.now() - 120_000 } });
   await new Promise((r) => setTimeout(r, 50));
   expect(seen).toEqual(["/box/all/x%3A1"]);
 

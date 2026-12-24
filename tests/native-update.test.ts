@@ -51,6 +51,13 @@ const usual = {
   lack: "",
 };
 
+/** What each system runs to start the new program. */
+const restarts: Record<string, (at: { home: string; here: string }) => string[]> = {
+  linux: ({ here }) => [join(here, "omarchy-mail-native")],
+  darwin: ({ home }) => ["open", "-n", join(home, "app/Mail.app")],
+  win32: ({ here }) => [join(here, "omarchy-mail-native.exe")],
+};
+
 const seats: Record<string, string> = { darwin: "Mail.app/Contents/MacOS" };
 
 const publish = async ({ next, by, spoil, lack }: typeof usual, seat: string, both: string[]) => {
@@ -120,11 +127,8 @@ for (const name of ["linux", "darwin", "win32"]) {
     expect(w.asked).toHaveLength(3);
 
     expect(w.app.run(restartMail)).toBe("restarting");
-    expect(w.started).toHaveLength(1);
     expect(w.stop.signal.aborted).toBe(true);
-    if (name === "darwin") {
-      expect(w.started[0]).toEqual(["open", "-n", join(w.home, "app/Mail.app")]);
-    }
+    expect(w.started).toEqual([restarts[name]?.(w)]);
     await w.app.close();
   });
 }

@@ -76,7 +76,7 @@ const icsRoot = operation({
   input: z.string(),
   run: (_, { input }) => {
     try {
-      const root = new ICAL.Component(ICAL.parse(input));
+      const root = new ICAL.Component(z.custom<unknown[]>(Array.isArray).parse(ICAL.parse(input)));
       for (const zone of root.getAllSubcomponents("vtimezone")) {
         ICAL.TimezoneService.register(new ICAL.Timezone(zone));
       }

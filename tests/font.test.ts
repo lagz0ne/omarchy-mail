@@ -68,7 +68,7 @@ test("a font is fetched once, kept on disk, served forever, and survives a resta
   expect((await app.run(fontFileRoute, { input: { file: "../x.woff2" } })).status).toBe(404);
   expect((await app.run(fontFileRoute, { input: { file: "nope.woff2" } })).status).toBe(404);
 
-  const sheet = await app.run(themeSheetRoute);
+  const sheet = app.run(themeSheetRoute);
   expect(await sheet.text()).toContain('--font:"Inter"');
 
   expect(await app.run(chooseFont, { input: { name: "system" } })).toEqual({

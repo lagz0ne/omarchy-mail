@@ -534,8 +534,12 @@ export async function boot(
     tags?: readonly Tag.Binding<unknown>[];
     embed?: "fake" | "off";
     push?: WatchImap;
+    /** Stands before the fakes: it answers a request itself, or hands it on. */
+    wrap?: (http: Http) => Http;
+    limits?: { timeout: number; rules?: Record<string, { concurrent: number; perSecond: number }> };
   } = {},
 ) {
+  const { wrap, limits } = { wrap: (http: Http) => http, limits: { timeout: 300 }, ...options };
   const world: World = {
     requests: [],
     history: "pages",
@@ -710,8 +714,8 @@ export async function boot(
     capsules: [
       exits({ file: process.env.TINKER_EXITS }),
       store({ file: ":memory:" }),
-      throttle({ work: runJob, slow: 150, timeout: 300 }),
-      net({ fetch: http }),
+      throttle({ work: runJob, slow: 150, ...limits }),
+      net({ fetch: wrap(http) }),
       keyring({ store: secrets }),
       imapClient({ open }),
       options.push ? pusher({ watch: options.push, first: 1, every: 20 }) : pusher({ on: false }),

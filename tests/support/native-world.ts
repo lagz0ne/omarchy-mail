@@ -10,7 +10,6 @@ import { press } from "@/native/keys";
 import { pages } from "@/native/pages";
 import { goTo, order, place, places } from "@/native/place";
 import { spinner } from "@/native/sync";
-import { cache } from "@/native/typefaces.server";
 import { fonts, makeWindow } from "@/native/window";
 import { theme } from "@/theme";
 import { ui } from "@/ui";

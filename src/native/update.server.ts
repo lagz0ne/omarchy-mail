@@ -1,6 +1,6 @@
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { existsSync, renameSync } from "node:fs";
-import { chmod, cp, mkdir, readFile, rename, rm } from "node:fs/promises";
+import { chmod, cp, mkdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
 import { capsule, data, operation, tag } from "@tinkered/core";

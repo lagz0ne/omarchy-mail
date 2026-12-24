@@ -620,11 +620,18 @@ const meaningTool = operation({
   },
 });
 
+/** What a failed call says to the model. */
+const sayError = operation({
+  label: "mcp.sayError",
+  input: z.unknown(),
+  run: (_, { input }) => (input instanceof Error ? input.message : String(input)),
+});
+
 const readTool = operation({
   label: "mcp.read",
   input: tools.read_mail.input,
-  depends: { readOne },
-  run: async ({ readOne }, { input }) => ({
+  depends: { readOne, sayError },
+  run: async ({ readOne, sayError }, { input }) => ({
     mail: await Promise.all(
       [...new Set(input.ids)].map(async (id) => {
         const got = await readOne.settle({
@@ -634,7 +641,7 @@ const readTool = operation({
           ? got.value
           : {
               id,
-              error: got.status === "failed" ? String(Object(got.error).message) : "Cancelled.",
+              error: got.status === "failed" ? sayError.run({ input: got.error }) : "Cancelled.",
             };
       }),
     ),
@@ -651,14 +658,14 @@ const markTool = operation({
 const actTool = operation({
   label: "mcp.act",
   input: tools.act_on_mail.input,
-  depends: { actMany },
-  run: async ({ actMany }, { input }) => {
+  depends: { actMany, sayError },
+  run: async ({ actMany, sayError }, { input }) => {
     const out = await actMany.run({ input });
     return {
       done: out.done,
       unsupported: out.unsupported,
       gone: out.gone,
-      failed: out.failed.map((f) => ({ ids: f.ids, error: String(Object(f.error).message) })),
+      failed: out.failed.map((f) => ({ ids: f.ids, error: sayError.run({ input: f.error }) })),
     };
   },
 });
@@ -836,8 +843,8 @@ const runTool = operation({
 const callTool = operation({
   label: "mcp.tools.call",
   input: z.unknown(),
-  depends: { runTool, catalog },
-  run: async ({ runTool, catalog }, { input }) => {
+  depends: { runTool, catalog, sayError },
+  run: async ({ runTool, catalog, sayError }, { input }) => {
     const settled = await runTool.settle({ input });
     if (settled.status === "success" && settled.value === null) {
       const named = z.object({ name: z.string() }).safeParse(input);
@@ -847,7 +854,7 @@ const callTool = operation({
     }
     if (settled.status === "success") return { kind: "answered" as const, value: settled.value };
     if (settled.status === "cancelled") return { kind: "refused" as const, text: "Cancelled." };
-    return { kind: "refused" as const, text: String(Object(settled.error).message) };
+    return { kind: "refused" as const, text: sayError.run({ input: settled.error }) };
   },
 });
 

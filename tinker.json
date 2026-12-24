@@ -27,5 +27,13 @@
       }
     }
   },
-  "tests": "bun run test"
+  "tests": "bun run test",
+  "lint": {
+    "src/native/**": {
+      "node/no-process-env": "The native app reads its own env until its command passes it as config."
+    },
+    "src/mail/throttle.server.ts": {
+      "eslint/no-restricted-properties": "The limiter waits on real timers, so it reads the same real clock. Moving to clock.sleep must change both, and the tests that hold a still clock."
+    }
+  }
 }

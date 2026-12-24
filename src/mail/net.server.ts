@@ -133,7 +133,7 @@ export const sendJson = operation({
     }
 
     const value: unknown = await Promise.resolve()
-      .then(() => (res.status === 204 || text === "" ? {} : JSON.parse(text)))
+      .then(() => (res.status === 204 || text === "" ? {} : z.unknown().parse(JSON.parse(text))))
       .catch((error: unknown) => {
         log.warn("provider.malformed", {
           source: host,

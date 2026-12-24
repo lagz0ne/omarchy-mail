@@ -143,7 +143,10 @@ const dress = operation({
   depends: { mix, veil, drop, familyOf },
   run: ({ mix, veil, drop, familyOf }, { input: { text, fontText, families } }) => {
     const own = Object.fromEntries(
-      [...text.matchAll(/--([\w-]+):\s*(#[0-9a-f]{3,8})/gi)].map(([, name, hex]) => [name, hex]),
+      [...text.matchAll(/--([\w-]+):\s*(#[0-9a-f]{3,8})/gi)].map(([, name = "", hex = ""]) => [
+        name,
+        hex,
+      ]),
     );
     const c = { ...base, ...own };
     const light = /color-scheme:\s*light/.test(text);

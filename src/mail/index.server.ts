@@ -27,10 +27,10 @@ export const mailServer = capsule({
       let timer: ReturnType<typeof setTimeout> | undefined;
       const tick = async () => {
         await run(syncAll, {}, worker).catch(() => undefined);
-        if (!closing.aborted) timer = setTimeout(tick, config.syncEvery);
+        if (!closing.aborted) timer = setTimeout(() => void tick(), config.syncEvery);
       };
       closing.addEventListener("abort", () => clearTimeout(timer));
-      timer = setTimeout(tick, config.firstSync);
+      timer = setTimeout(() => void tick(), config.firstSync);
       if (config.quickEvery <= 0) return;
 
       const quick = {
