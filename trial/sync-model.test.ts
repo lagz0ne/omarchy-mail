@@ -6,7 +6,7 @@ import { expect, test } from "vite-plus/test";
 import { mail } from "@/mail";
 import { store } from "@/mail/store.server";
 
-import { boot } from "./support/mail-world";
+import { boot } from "../tests/support/mail-world";
 
 // Model-based test of the mail sync. A small Gmail keeps real state here: labels, a history. Random
 // runs of what a person does, what another device does, and the order in which the network answers.
@@ -37,7 +37,9 @@ function gmailBox() {
     if ([...found.labels].toSorted().join() !== was) note(pid);
   };
   const has = (label: string) =>
-    [...mails].filter(([, { labels }]) => labels.has(label)).toSorted(([, a], [, b]) => b.date - a.date);
+    [...mails]
+      .filter(([, { labels }]) => labels.has(label))
+      .toSorted(([, a], [, b]) => b.date - a.date);
 
   const answer = (method: string, url: URL, body: string): Response => {
     const path = url.pathname.replace("/gmail/v1/users/me", "");
@@ -48,7 +50,9 @@ function gmailBox() {
       return Response.json({
         historyId: String(at),
         history: news.map(({ pid, gone }) =>
-          gone ? { messages: [{ id: pid }], messagesDeleted: [{ message: { id: pid } }] } : { messages: [{ id: pid }] },
+          gone
+            ? { messages: [{ id: pid }], messagesDeleted: [{ message: { id: pid } }] }
+            : { messages: [{ id: pid }] },
         ),
       });
     }
@@ -58,17 +62,28 @@ function gmailBox() {
       return new Response(null, { status: 204 });
     }
     if (path === "/messages") {
-      return Response.json({ messages: has(url.searchParams.get("labelIds") ?? "INBOX").map(([id]) => ({ id })) });
+      return Response.json({
+        messages: has(url.searchParams.get("labelIds") ?? "INBOX").map(([id]) => ({ id })),
+      });
     }
     if (path === "/labels") {
-      return Response.json({ labels: ["INBOX", "SENT", "TRASH", "SPAM", "STARRED"].map((id) => ({ id, name: id, type: "system" })) });
+      return Response.json({
+        labels: ["INBOX", "SENT", "TRASH", "SPAM", "STARRED"].map((id) => ({
+          id,
+          name: id,
+          type: "system",
+        })),
+      });
     }
     const [, kind, id] = path.split("/");
-    if (kind === "labels") return Response.json({ id, messagesTotal: has(id!).length, messagesUnread: 0 });
+    if (kind === "labels")
+      return Response.json({ id, messagesTotal: has(id!).length, messagesUnread: 0 });
     const found = mails.get(id!);
     if (!found) return Response.json({}, { status: 404 });
     if (url.searchParams.get("format") === "raw") {
-      return Response.json({ raw: Buffer.from(`From: a@x.org\r\nSubject: ${id}\r\n\r\nhi`).toString("base64url") });
+      return Response.json({
+        raw: Buffer.from(`From: a@x.org\r\nSubject: ${id}\r\n\r\nhi`).toString("base64url"),
+      });
     }
     return Response.json({
       id,
@@ -76,7 +91,13 @@ function gmailBox() {
       labelIds: [...found.labels],
       snippet: "",
       internalDate: String(found.date),
-      payload: { mimeType: "text/plain", headers: [{ name: "From", value: "a@x.org" }, { name: "Subject", value: id }] },
+      payload: {
+        mimeType: "text/plain",
+        headers: [
+          { name: "From", value: "a@x.org" },
+          { name: "Subject", value: id },
+        ],
+      },
     });
   };
   return {
@@ -84,7 +105,10 @@ function gmailBox() {
     answer,
     change,
     come: (pid: string) => {
-      mails.set(pid, { labels: new Set(["INBOX", "UNREAD"]), date: 1_700_000_000_000 + mails.size * 1000 });
+      mails.set(pid, {
+        labels: new Set(["INBOX", "UNREAD"]),
+        date: 1_700_000_000_000 + mails.size * 1000,
+      });
       note(pid);
     },
     drop: (pid: string) => {
@@ -99,20 +123,58 @@ const turns = async (n = 12) => {
 
 const names = ["m1", "m2"];
 type Step =
-  | { who: "me"; do: "read" | "unread" | "star" | "unstar" | "archive" | "trash" | "sync" | "pull"; on: string }
+  | {
+      who: "me";
+      do: "read" | "unread" | "star" | "unstar" | "archive" | "trash" | "sync" | "pull";
+      on: string;
+    }
   | { who: "other"; do: "read" | "unread" | "star" | "archive" | "delete" | "new"; on: string }
   /** The network brings one message, or loses it (`fail`): the app gets a 503. */
   | { who: "net"; nth: number; fail: boolean };
 
 const step: fc.Arbitrary<Step> = fc.oneof(
-  { weight: 5, arbitrary: fc.record({ who: fc.constant("me" as const), do: fc.constantFrom(...((process.env.ACTS ?? "read,unread,star,unstar,archive,trash,sync,pull").split(",") as "read"[])), on: fc.constantFrom(...names) }) },
-  { weight: Number(process.env.OTHER ?? 2), arbitrary: fc.record({ who: fc.constant("other" as const), do: fc.constantFrom("read", "unread", "star", "archive", "delete", "new"), on: fc.constantFrom(...names) }) },
-  { weight: 6, arbitrary: fc.record({ who: fc.constant("net" as const), nth: fc.nat({ max: Number(process.env.REORDER ?? 3) }), fail: process.env.FAILS ? fc.oneof({ weight: 4, arbitrary: fc.constant(false) }, { weight: 1, arbitrary: fc.constant(true) }) : fc.constant(false) }) },
+  {
+    weight: 5,
+    arbitrary: fc.record({
+      who: fc.constant("me" as const),
+      do: fc.constantFrom(
+        ...((process.env.ACTS ?? "read,unread,star,unstar,archive,trash,sync,pull").split(
+          ",",
+        ) as "read"[]),
+      ),
+      on: fc.constantFrom(...names),
+    }),
+  },
+  {
+    weight: Number(process.env.OTHER ?? 2),
+    arbitrary: fc.record({
+      who: fc.constant("other" as const),
+      do: fc.constantFrom("read", "unread", "star", "archive", "delete", "new"),
+      on: fc.constantFrom(...names),
+    }),
+  },
+  {
+    weight: 6,
+    arbitrary: fc.record({
+      who: fc.constant("net" as const),
+      nth: fc.nat({ max: Number(process.env.REORDER ?? 3) }),
+      fail: process.env.FAILS
+        ? fc.oneof(
+            { weight: 4, arbitrary: fc.constant(false) },
+            { weight: 1, arbitrary: fc.constant(true) },
+          )
+        : fc.constant(false),
+    }),
+  },
 ) as fc.Arbitrary<Step>;
 
 const means: Record<string, [Field, boolean]> = {
-  read: ["unread", false], unread: ["unread", true], star: ["starred", true], unstar: ["starred", false],
-  archive: ["inbox", false], trash: ["inbox", false],
+  read: ["unread", false],
+  unread: ["unread", true],
+  star: ["starred", true],
+  unstar: ["starred", false],
+  archive: ["inbox", false],
+  trash: ["inbox", false],
 };
 
 async function play(steps: Step[]) {
@@ -121,7 +183,9 @@ async function play(steps: Step[]) {
   const wire: Wire[] = [];
   let gated = false;
   const hold = (what: string) =>
-    gated ? new Promise<boolean>((go) => wire.push({ what, go: (fail = false) => go(fail) })) : Promise.resolve(false);
+    gated
+      ? new Promise<boolean>((go) => wire.push({ what, go: (fail = false) => go(fail) }))
+      : Promise.resolve(false);
   const app = await boot({
     embed: "off",
     limits: { timeout: 60_000, rules: { google: { concurrent: 4, perSecond: 100_000 } } },
@@ -144,13 +208,15 @@ async function play(steps: Step[]) {
     const { server, tab } = app;
     const db = server.resolve(store);
     const local = () =>
-      db.query("select pid, unread, starred from messages where folder = 'INBOX' order by pid").all() as { pid: string; unread: number; starred: number }[];
+      db
+        .query("select pid, unread, starred from messages where folder = 'INBOX' order by pid")
+        .all() as { pid: string; unread: number; starred: number }[];
     /** Lets the network bring everything, until all that was asked has its answer and nothing is left. */
     const drain = async (asked: Promise<unknown>[] = []) => {
       let busy = true;
       void Promise.allSettled(asked).then(() => (busy = false));
       const until = Date.now() + 5000;
-      for (let quiet = 0; busy || quiet < 3; ) {
+      for (let quiet = 0; busy || quiet < 3;) {
         await turns();
         if (Date.now() > until) throw new Error("the app does not come to rest");
         const next = wire.shift();
@@ -176,7 +242,8 @@ async function play(steps: Step[]) {
         const [pid, field] = key.split(".") as [string, Field];
         const row = rows.find((each) => each.pid === pid);
         const is = field === "inbox" ? row !== undefined : row && Boolean(row[field]);
-        if (by === "me" && field === "unread" && is !== undefined && is !== value) flips.push(`${key} is ${is}, I set ${value}`);
+        if (by === "me" && field === "unread" && is !== undefined && is !== value)
+          flips.push(`${key} is ${is}, I set ${value}`);
       }
     };
     for (const one of steps) {
@@ -192,7 +259,8 @@ async function play(steps: Step[]) {
         if (one.do === "new") box.come(pid);
         else if (one.do === "delete") {
           box.drop(pid);
-          for (const field of Object.keys(fields)) last.set(`${pid}.${field}`, { value: false, by: "other" });
+          for (const field of Object.keys(fields))
+            last.set(`${pid}.${field}`, { value: false, by: "other" });
         } else {
           const [field, value] = means[one.do]!;
           box.change(pid, value ? [fields[field]] : [], value ? [] : [fields[field]]);
@@ -202,7 +270,11 @@ async function play(steps: Step[]) {
         const id = `${account}:${one.on}`;
         if (one.do === "sync" || one.do === "pull") {
           log.push(`me: ${one.do}`);
-          asked.push(one.do === "sync" ? sync() : tab.run(mail.api["mail.pull"], { input: { box: account } }));
+          asked.push(
+            one.do === "sync"
+              ? sync()
+              : tab.run(mail.api["mail.pull"], { input: { box: account } }),
+          );
         } else if (one.do === "read" || one.do === "unread") {
           if (!local().some(({ pid }) => pid === one.on)) continue;
           log.push(`me: ${one.do} ${one.on}`);
@@ -214,7 +286,9 @@ async function play(steps: Step[]) {
           log.push(`me: ${one.do} ${one.on}`);
           const [field, value] = means[one.do]!;
           last.set(`${one.on}.${field}`, { value, by: "me" });
-          asked.push(tab.run(mail.api["mail.act"], { input: { id, box: account, action: one.do } }));
+          asked.push(
+            tab.run(mail.api["mail.act"], { input: { id, box: account, action: one.do } }),
+          );
         }
       }
       await turns();
@@ -225,12 +299,18 @@ async function play(steps: Step[]) {
 
     const theirs = [...box.mails]
       .filter(([, { labels }]) => labels.has("INBOX"))
-      .map(([pid, { labels }]) => ({ pid, unread: Number(labels.has("UNREAD")), starred: Number(labels.has("STARRED")) }))
+      .map(([pid, { labels }]) => ({
+        pid,
+        unread: Number(labels.has("UNREAD")),
+        starred: Number(labels.has("STARRED")),
+      }))
       .toSorted((a, b) => (a.pid < b.pid ? -1 : 1));
     const lost = [...last].flatMap(([key, { value, by }]) => {
       const [pid, field] = key.split(".") as [string, Field];
       const is = box.mails.get(pid)?.labels.has(fields[field]) ?? false;
-      return by === "me" && box.mails.has(pid) && is !== value ? [`${key} is ${is}, I set ${value} last`] : [];
+      return by === "me" && box.mails.has(pid) && is !== value
+        ? [`${key} is ${is}, I set ${value} last`]
+        : [];
     });
     return { log, ours: local(), theirs, lost, flips };
   } finally {
@@ -242,7 +322,10 @@ async function play(steps: Step[]) {
 
 const say = (text: string) => appendFileSync(process.env.OUT ?? "/tmp/sync.out", `${text}\n`);
 const kinds: Record<string, (end: Awaited<ReturnType<typeof play>>) => string | undefined> = {
-  inbox: ({ ours, theirs }) => (JSON.stringify(ours) === JSON.stringify(theirs) ? undefined : `ours ${JSON.stringify(ours)}, Gmail's ${JSON.stringify(theirs)}`),
+  inbox: ({ ours, theirs }) =>
+    JSON.stringify(ours) === JSON.stringify(theirs)
+      ? undefined
+      : `ours ${JSON.stringify(ours)}, Gmail's ${JSON.stringify(theirs)}`,
   lost: ({ lost }) => lost[0],
   flips: ({ flips }) => flips[0],
 };
@@ -268,7 +351,9 @@ for (const kind of (process.env.KINDS ?? "inbox,lost").split(",")) {
       .catch((error: unknown) => {
         if (!worst) throw error;
       });
-    say(`\n# ${kind}: ${worst ? "BROKEN" : "holds"} after ${plays} plays, ${Math.round(performance.now() - t)} ms`);
+    say(
+      `\n# ${kind}: ${worst ? "BROKEN" : "holds"} after ${plays} plays, ${Math.round(performance.now() - t)} ms`,
+    );
     if (worst) {
       const end = await play(worst);
       say(`  ${kinds[kind]!(end)}\n  ${end.log.join("\n  ")}`);
