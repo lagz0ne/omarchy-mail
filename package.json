@@ -9,19 +9,15 @@
     "native:walk": "bun scripts/native/walk.ts",
     "native:package": "bun scripts/native/package.ts",
     "native:install": "scripts/native/install.sh",
-    "dev": "bun run db:generate && bun cmds/dev.ts",
+    "dev": "bun run db:generate && tinker dev",
     "db:generate": "bun scripts/db-generate.ts",
-    "build": "rm -rf dist && bun run build:client && bun run build:server && bun run check:client && bun run check:tests",
-    "build:client": "bun --bun vp build && bun scripts/embed-client.ts",
-    "build:server": "bun scripts/embed-ort.ts && bun scripts/build-server.ts --outfile dist/server --metafile=dist/meta.json",
-    "check:client": "bun scripts/check-client.ts dist/client-meta.json",
-    "check:tests": "bun scripts/check-no-tests.ts dist/client-meta.json dist/meta.json",
+    "build": "bun scripts/embed-ort.ts && tinker build",
     "start": "dist/server",
-    "typecheck": "bun scripts/embed-client.ts && bun scripts/embed-ort.ts && bun --bun tsc --noEmit",
+    "typecheck": "bun scripts/embed-ort.ts && bun --bun tsc --noEmit",
     "test": "bun --bun vp test",
     "check": "bun run typecheck && bun run test && bun run build",
     "check:style": "bun --bun vp check",
-    "check:plain": "bun scripts/embed-client.ts && bun scripts/embed-ort.ts && tinker check"
+    "check:plain": "bun scripts/embed-ort.ts && tinker check"
   },
   "dependencies": {
     "@gpuix/react": "0.11.0",

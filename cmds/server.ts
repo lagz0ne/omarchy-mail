@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { serve, ws } from "@tinkered/bun";
+import { pages } from "@tinkered/bun/pages";
 import { createScope } from "@tinkered/core";
 import { z } from "zod/mini";
 
@@ -32,8 +33,6 @@ import { theme } from "@/theme";
 import bundledThemes from "@/theme/bundled.json" with { type: "json" };
 import { fontFileRoute, fontPreviewRoute, fontServer } from "@/theme/font.server";
 import { themeLoads, themeOps, themeServer, themeSheetRoute } from "@/theme/theme.server";
-
-import { pages } from "./pages";
 
 const set = z.pipe(
   z.optional(z.string()),

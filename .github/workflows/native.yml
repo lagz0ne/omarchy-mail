@@ -50,8 +50,7 @@ jobs:
       - run: bun run typecheck
       - name: Each system's own commands, and nothing else's
         run: bun run test tests/native-host.test.ts tests/native-mailto.test.ts tests/drawer.test.ts tests/native-update.test.ts
-      - run: bun run build:client
-      - run: bun run build:server
+      - run: bun run build
       - name: Pack
         env:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
