@@ -1,0 +1,19 @@
+name: zz-hover
+on:
+  push:
+    branches: [claude/project-thread-43yu7n]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    env: { MAIL_DRIVE_MS: "60000" }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
+      - run: bun install --frozen-lockfile
+      - run: bun run build:client
+      - run: bun scripts/native/zz-hover.ts
