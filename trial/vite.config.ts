@@ -11,6 +11,7 @@ const cli = `${tinkered}/packages/cli`;
 export default defineConfig({
   resolve: {
     alias: {
+      "@tinkered/cli/walk": `${cli}/dist/walk.mjs`,
       "@tinkered/cli/model": `${cli}/src/model/index.ts`,
       "fast-check": `${cli}/node_modules/fast-check`,
       "~": at("../tinker"),

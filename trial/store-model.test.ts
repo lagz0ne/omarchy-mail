@@ -6,6 +6,7 @@ import { createScope } from "@tinkered/core";
 import * as fc from "fast-check";
 import { afterAll, expect, test } from "vite-plus/test";
 
+import { keepEvents, loadCalendarStates, loadEvents, noteCalendar } from "@/mail/calendar.server";
 import * as all from "@/mail/store.server";
 
 // Property tests at the store: random calls of every operation of `store.server.ts`, made from their
@@ -29,7 +30,10 @@ const world = sqliteWorld({ rows: (sql) => db.query(sql).all(), exec: (sql) => d
 /** Every operation of the file that takes an input and is not only about text. */
 const leave = ["store.addresses", "store.fold", "store.alias", "store.searchKey", "store.box"];
 const ops = new Map(
-  Object.values(all as Record<string, unknown>)
+  Object.values({ ...all, keepEvents, loadCalendarStates, loadEvents, noteCalendar } as Record<
+    string,
+    unknown
+  >)
     .filter(
       (each): each is Op =>
         typeof Object(each).run === "function" && Object(each).input !== undefined,
@@ -84,6 +88,9 @@ const calls = callsOf(
     domain: fc.constantFrom("x.org", "y.org"),
     key: fc.constantFrom("k1", "k2"),
     seq: fc.constantFrom(0, 1),
+    "calendar.keep.events.id": fc.constantFrom("e1", "e2"),
+    start: fc.integer({ min: 1, max: 9 }),
+    end: fc.integer({ min: 1, max: 9 }),
   } as never,
 );
 
@@ -184,6 +191,32 @@ test("any call of the store keeps the three laws", { timeout: 3_600_000 }, async
       { rows: [{ account: "acct-a", pid: "m1", seq: 0, vec: new Float32Array([1, 0]) }] },
     ],
     ["store.hits.keep", { account: "acct-a", q: "milk", rows: [mailOf("m2", 2)], at: 4 }],
+    [
+      "calendar.keep",
+      {
+        account: "acct-a",
+        events: [
+          {
+            id: "e1",
+            calendar: "c",
+            calendarName: "C",
+            color: "",
+            uid: "u1",
+            title: "Tea",
+            start: 1,
+            end: 2,
+            allDay: false,
+            location: "",
+            call: "",
+            answer: "",
+            organizer: "",
+            repeats: false,
+            mine: true,
+          },
+        ],
+      },
+    ],
+    ["calendar.note", { account: "acct-a", state: "ok", error: "", at: 4 }],
     ["store.search.note", { account: "acct-a", q: "milk", state: "done", found: 1, at: 4 }],
   ];
   for (const [op, input] of first) {
@@ -225,6 +258,7 @@ test("any call of the store keeps the three laws", { timeout: 3_600_000 }, async
   }
   const say = [
     `${found.counts.calls} calls, ${found.states.length} states, ${Math.round(t1 - t0)} ms; twins ${Math.round(performance.now() - t1)} ms`,
+    `no row ever: ${found.empty.join()}`,
     ...found.never.map(({ op, said }) =>
       `never changes: ${op} ${JSON.stringify(said)}`.slice(0, 200),
     ),
