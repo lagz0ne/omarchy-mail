@@ -60,7 +60,6 @@ jobs:
       - name: node is blocked
         run: "! node --version"
       # Typecheck, tests, and the build with its client check.
-      # `--bun`: the `tinker` in it runs on Bun too.
-      - run: bun --bun run check
+      - run: bun run check
       # Format and lint (vp check).
       - run: bun run check:style
