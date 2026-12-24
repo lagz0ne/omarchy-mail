@@ -127,10 +127,10 @@ omarchy-mail (bun --compile, 127.0.0.1 only)
 ## Develop
 
 ```bash
-bun run dev          # Vite :5173 + bun --hot :3001
+bun run dev          # tinker dev: Vite :5173 + bun --hot :3001
 bun run check:plain  # tinker check: types, rules, graph, tests, exits
 bun run check:style
-bun run check        # + build: dist/server
+bun run check        # + tinker build: dist/server, with the shortcuts of dist/linked.ts
 ```
 
 Telemetry goes to a local VictoriaLogs (`:9428`, JSON lines) and VictoriaTraces (`:10428`, OTLP),

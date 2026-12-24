@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -6,37 +6,24 @@ import { ws } from "@tinkered/bun/client";
 import { exits } from "@tinkered/cli/test";
 import { createScope } from "@tinkered/core";
 import type { Subprocess } from "bun";
-import { afterAll, afterEach, expect, test } from "vite-plus/test";
+import { afterEach, expect, test } from "vite-plus/test";
 
 import { mail } from "@/mail";
 
 // The built server is one binary: Vite's client, its files and the telemetry worker are inside it.
 // It runs from any folder, with nothing beside it.
 
-const out = mkdtempSync(join(tmpdir(), "binary-"));
+const root = new URL("..", import.meta.url).pathname;
 const children: Subprocess[] = [];
 
 afterEach(() => {
   for (const child of children.splice(0)) child.kill();
 });
 
-afterAll(() => rmSync(out, { recursive: true, force: true }));
-
-/** The real `build:client`, then the real `build:server` with its outputs in a temp folder. */
+/** The real `tinker build`. */
 async function build() {
-  const client = Bun.spawn(["bun", "run", "build:client"], {
-    cwd: new URL("..", import.meta.url).pathname,
-    stdout: "ignore",
-    stderr: "inherit",
-  });
-  expect(await client.exited).toBe(0);
-
-  const pkg = await Bun.file(new URL("../package.json", import.meta.url)).json();
-  const script = String(pkg.scripts["build:server"])
-    .replace(/--outfile \S+/, `--outfile ${join(out, "server")}`)
-    .replace(/--metafile=\S+/, `--metafile=${join(out, "meta.json")}`);
-  const made = Bun.spawn(["sh", "-c", script], {
-    cwd: new URL("..", import.meta.url).pathname,
+  const made = Bun.spawn(["bun", "run", "build"], {
+    cwd: root,
     stdout: "ignore",
     stderr: "inherit",
   });
@@ -45,7 +32,7 @@ async function build() {
 
 /** Runs the binary from an empty folder; resolves once it listens. */
 async function start(collector: string) {
-  const child = Bun.spawn([join(out, "server"), "serve"], {
+  const child = Bun.spawn([join(root, "dist/server"), "serve"], {
     cwd: mkdtempSync(join(tmpdir(), "binary-cwd-")),
     env: {
       PATH: process.env.PATH,
