@@ -90,6 +90,7 @@ const open = async (subject: string) => {
 const steps: Record<string, () => Promise<void>> = {
   "opening a visible row does not move the list": async () => {
     await until("painted", () => top("group-Today").then(Boolean, () => false), 200);
+    console.log("HOURS", process.platform, new Date().toString(), "zone", TZ, "PM", await app.getByText(" PM").count(), "AM", await app.getByText(" AM").count());
     const was = await top("group-Today");
     await open("Your flight to Lisbon is confirmed");
     await Bun.sleep(150);
