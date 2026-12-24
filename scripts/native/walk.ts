@@ -1,3 +1,4 @@
+import { dlopen } from "bun:ffi";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -29,6 +30,13 @@ for (let i = 0; i < 100; i++) {
   );
   if (up) break;
   await Bun.sleep(100);
+}
+
+/** When a card shows, Windows tells the app again where the real pointer is, and that ends a hover of the test. So the real one waits in the corner of the screen. */
+if (process.platform === "win32") {
+  dlopen("user32.dll", {
+    SetCursorPos: { args: ["i32", "i32"], returns: "i32" },
+  }).symbols.SetCursorPos(32_767, 32_767);
 }
 
 const driven = await start("/box/all", { TZ, MAIL_NATIVE_STATE: home, MAIL_URL: mailUrl }).catch(
