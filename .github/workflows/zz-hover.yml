@@ -17,4 +17,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run build:client
       - run: |
-          for i in 1 2 3 4 5 6 7 8 9 10; do bun scripts/native/walk.ts more > out.txt 2>&1; echo "round $i exit $?"; grep -E "resting|FAIL|last:" out.txt || true; done
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            code=0; bun scripts/native/walk.ts more > out.txt 2>&1 || code=$?
+            echo "round $i exit $code"; grep -E "resting|FAIL|last:|operations|rror" out.txt || tail -20 out.txt
+          done
