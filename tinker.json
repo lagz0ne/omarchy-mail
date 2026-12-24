@@ -1,4 +1,16 @@
 {
+  "build": {
+    "page": "cmds/index.html",
+    "server": ["cmds/host.ts", "cmds/telemetry-worker.ts", "cmds/embed-worker.ts"],
+    "plugins": ["./scripts/embedding-runtime.ts"]
+  },
+  "graph": {
+    "pure": {
+      "ical.js": "It reads calendar text.",
+      "postal-mime": "It reads mail text.",
+      "sanitize-html": "It cleans HTML text."
+    }
+  },
   "plain": {
     "entries": {
       "tinker/base/main.ts": {

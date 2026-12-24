@@ -1,31 +1,22 @@
 import { fileURLToPath } from "node:url";
 
 import { gates } from "@tinkered/cli/config";
-import { pageGuard } from "@tinkered/cli/vite";
+import { tinker } from "@tinkered/cli/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite-plus";
 import { playwright } from "vite-plus/test/browser-playwright";
 
-import { clientMeta } from "./scripts/client-meta";
-
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const alias = { "~": at("tinker"), "@": at("src") };
-/** The Bun server in dev (`bun --hot cmds/api.ts`): Vite answers the page, Bun the rest. */
-const api = `http://127.0.0.1:${process.env.API_PORT ?? 3001}`;
+/** The page draws with Preact, under React's names. The native app keeps React: its painter needs
+ * it. The browser tests get the same alias, so they test what we ship. */
+const page = { ...alias, react: "preact/compat", "react-dom": "preact/compat" };
 
 export default defineConfig({
-  // The browser half: the page and its modules, with React Fast Refresh. Bun runs the server.
-  root: at("cmds"),
-  // The page build refuses server code in its graph (`.server.` files, bun:, node:). The browser
-  // tests below run the server in the page on purpose, so a test run leaves the guard out.
-  plugins: [process.env.VITEST ? [] : pageGuard(), react(), clientMeta(at("."))],
-  resolve: { alias },
-  build: { outDir: at("dist/client"), emptyOutDir: true },
-  server: {
-    port: Number(process.env.DEV_PORT ?? 5173),
-    strictPort: true,
-    proxy: { "/rpc": { target: api, ws: true }, "/api": api, "/oauth": api },
-  },
+  // The page's half (`tinker build`, `tinker dev`): its folder and output, the page guard, and in
+  // dev the paths that Bun answers. It does nothing in a test run.
+  plugins: [tinker({ server: ["/rpc", "/api", "/oauth"] }), react()],
+  resolve: { alias: page },
   test: {
     root: at("."),
     projects: [
@@ -42,7 +33,7 @@ export default defineConfig({
       {
         // The page's modules, in a real Chromium.
         plugins: [react()],
-        resolve: { alias },
+        resolve: { alias: page },
         // Found up front, so a first run does not reload the page mid-test.
         optimizeDeps: {
           include: [

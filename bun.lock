@@ -8,9 +8,9 @@
         "@gpuix/react": "0.11.0",
         "@huggingface/transformers": "4.3.2",
         "@tanstack/react-router": "1.170.41",
-        "@tinkered/bun": "^0.51.1",
-        "@tinkered/core": "^0.51.1",
-        "@tinkered/react": "^0.51.1",
+        "@tinkered/bun": "^0.54.1",
+        "@tinkered/core": "^0.54.1",
+        "@tinkered/react": "^0.54.1",
         "@tiptap/extensions": "^3.35.2",
         "@tiptap/pm": "^3.35.2",
         "@tiptap/react": "^3.35.2",
@@ -21,15 +21,15 @@
         "nodemailer": "^8",
         "onnxruntime-node": "1.30.0",
         "postal-mime": "^4.2.1",
+        "preact": "^11.3.0",
         "react": "^19.3.0",
-        "react-dom": "^19.3.0",
         "sanitize-html": "^2.18.2",
         "zod": "^4.0.0",
       },
       "devDependencies": {
         "@electric-sql/pglite": "0.5.14",
         "@tanstack/intent": "0.5.6",
-        "@tinkered/cli": "^0.51.1",
+        "@tinkered/cli": "^0.54.1",
         "@types/bun": "^1.5.0",
         "@types/imapflow": "^1.0.23",
         "@types/nodemailer": "^8.0.2",
@@ -40,6 +40,7 @@
         "@vitest/browser-playwright": "5.0.1",
         "drizzle-kit": "1.0.0-rc.4",
         "playwright": "1.63.0",
+        "react-dom": "^19.3.0",
         "typescript": "^7.0.2",
         "vite": "npm:@voidzero-dev/vite-plus-core@1.0.0",
         "vite-plus": "1.0.0",
@@ -371,13 +372,13 @@
 
     "@testing-library/user-event": ["@testing-library/user-event@14.6.8", "", { "peerDependencies": { "@testing-library/dom": ">=7.21.4" } }, "sha512-vgSSqnANMnkcYR/vUNDbwS7aM3OErRLNUG8vCVVlj4oc6cKffUrccX7UAS5AmJQQNZTSibi9z5GvvRZ0aYgUCQ=="],
 
-    "@tinkered/bun": ["@tinkered/bun@0.51.1", "", { "dependencies": { "@tinkered/core": "^0.51.1" }, "peerDependencies": { "drizzle-orm": "^1.0.0-rc.4" }, "optionalPeers": ["drizzle-orm"] }, "sha512-cHFIMJc5VRyoaWkJdzLmPDisrI8+Bboea1k9g0/MoWzdaAVfHIhF3ET2b1a8XwEW7dfHWDetTZb+6wWTa9+qiQ=="],
+    "@tinkered/bun": ["@tinkered/bun@0.54.1", "", { "dependencies": { "@tinkered/core": "^0.54.1" }, "peerDependencies": { "drizzle-orm": "^1.0.0-rc.4" }, "optionalPeers": ["drizzle-orm"] }, "sha512-UaqDzbIvKT/VEsQ7pw/tL5k3ONeWD/eohiQW+QQ1Ti4SqILKYB86E1TvYvEdwHniwpgjZqbAFYQ7+QU6u8c0+A=="],
 
-    "@tinkered/cli": ["@tinkered/cli@0.51.1", "", { "dependencies": { "@tanstack/intent": "0.5.6", "typescript-api": "npm:typescript@7.1.2" }, "peerDependencies": { "@tinkered/core": "^0.51.1", "vite-plus": "^1.0.0" }, "optionalPeers": ["@tinkered/core", "vite-plus"], "bin": { "tinker": "dist/cli.mjs" } }, "sha512-IqyT5OYQZBlAgxFbmFGJ7VJayLpqDroum8ooqPWcYDFfhjiCUzz8Wrds2BywYSSSKXRj3Joial8djj3CvXo+fg=="],
+    "@tinkered/cli": ["@tinkered/cli@0.54.1", "", { "dependencies": { "@tanstack/intent": "0.5.6", "typescript-api": "npm:typescript@7.1.2" }, "peerDependencies": { "@tinkered/core": "^0.54.1", "vite-plus": "^1.0.0" }, "optionalPeers": ["@tinkered/core", "vite-plus"], "bin": { "tinker": "dist/cli.mjs" } }, "sha512-UbCb2wprhHOwKPz+mD7JNicd3XLm4Z/ON9lQmqCkW5sfpYYhk1seHcQRsIghZTuQ54RgD9Om5LFlYC2TokF7Zg=="],
 
-    "@tinkered/core": ["@tinkered/core@0.51.1", "", {}, "sha512-JEjTyRMVnahe1j0UYznMKW/n33Rhoq3fcC2wZyD/NnvPzOlX2UKfo9gzjWgNEg7FBaq6YOipVWnLbOcechjMqQ=="],
+    "@tinkered/core": ["@tinkered/core@0.54.1", "", {}, "sha512-MYOEXhXp2B6CX6DjMuBpZvO01A53DitUVZpSxUgYUfJp8LFocHt31eGSY4os3dqWfRx+5HtX56YihixPtVa/pw=="],
 
-    "@tinkered/react": ["@tinkered/react@0.51.1", "", { "dependencies": { "@tinkered/core": "^0.51.1" }, "peerDependencies": { "react": ">=19" } }, "sha512-uzxmUvYJv2euoGBcNJ2PvmbMPqMp77KBKT/NrPY0uDLxWN1Q7l3XCOdS+qzfqEEJ54UDmhcVctn8Y2MttlZFUg=="],
+    "@tinkered/react": ["@tinkered/react@0.54.1", "", { "dependencies": { "@tinkered/core": "^0.54.1" }, "peerDependencies": { "react": ">=19" } }, "sha512-KT+vItWCCiQ8AQ2y1hjGRY7eiXHEt52uHLFOZUcCQwiE7mhUrYCGIKcgYIwm2EMDWHg6H9etsaGCZOEzhDqwiw=="],
 
     "@tiptap/core": ["@tiptap/core@3.35.2", "", { "peerDependencies": { "@tiptap/pm": "3.35.2" } }, "sha512-6Fndv0Pz1pEMneVUzwtf+RpwrU+6YzjR9Ic7JOdSJzHsI+Q6LJwT7Q/hTvkmYdYQLr9FnG4F4VSUO7Gznqalqw=="],
 
@@ -824,6 +825,8 @@
     "postal-mime": ["postal-mime@4.2.1", "", {}, "sha512-uFQnu6TPJe5IGzj3ZIjzAYCk7qnVYM3KFvo0JpRFftJKtxJcUSMgTaWsIXDakTKfN71fUULhjNNVbNonim5f0Q=="],
 
     "postcss": ["postcss@8.5.32", "", { "dependencies": { "nanoid": "^3.3.20", "picocolors": "^1.1.1", "source-map-js": "^1.2.2" } }, "sha512-LJlKCCAUFKOuZxipUdYw1NzIITEsPcgyOG9LkvRJvuKj/bRzbuRY0ARXvL0pWGpsZvn8jku+LMep2eU0seHp8g=="],
+
+    "preact": ["preact@11.3.0", "", { "peerDependencies": { "preact-render-to-string": ">=6.7.0" }, "optionalPeers": ["preact-render-to-string"] }, "sha512-wVrk8JgYg6prRFvdGssPI+ZDFNKc5sAlihtovQ/9ZiLYgqctQMGCzlXuPUeYuAO7WwjTPLhvsrD+xMrHZqdKfg=="],
 
     "pretty-format": ["pretty-format@27.5.1", "", { "dependencies": { "ansi-regex": "^5.0.1", "ansi-styles": "^5.0.0", "react-is": "^17.0.1" } }, "sha512-Qb1gy5OrP5+zDf2Bvnzdl3jsTf1qXVMazbvCoKhtKqVs4/YK4ozX4gKQJJVyNe+cajNPn0KoC0MC3FUmaHWEmQ=="],
 

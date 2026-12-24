@@ -1,3 +1,4 @@
+import { dlopen } from "bun:ffi";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,9 +11,14 @@ const port = String(20_000 + (process.pid % 20_000));
 
 const mailUrl = `http://127.0.0.1:${port}`;
 
+const ahead = 14 - new Date().getUTCHours();
+
+/** The demo mails are "hours ago": in this zone it is always 14:00 to 15:00, so today's mails always fill the list. */
+const TZ = `Etc/GMT${ahead < 0 ? "+" : "-"}${Math.abs(ahead)}`;
+
 const demo = Bun.spawn(["bun", "demo/serve.ts"], {
   cwd: Bun.fileURLToPath(new URL("../..", import.meta.url)),
-  env: { ...process.env, DEMO_PORT: port, DEMO_HOME: join(home, "data") },
+  env: { ...process.env, TZ, DEMO_PORT: port, DEMO_HOME: join(home, "data") },
   stdout: "ignore",
   stderr: "ignore",
 });
@@ -26,7 +32,14 @@ for (let i = 0; i < 100; i++) {
   await Bun.sleep(100);
 }
 
-const driven = await start("/box/all", { MAIL_NATIVE_STATE: home, MAIL_URL: mailUrl }).catch(
+/** When a card shows, Windows tells the app again where the real pointer is, and that ends a hover of the test. So the real one waits in the corner of the screen. */
+if (process.platform === "win32") {
+  dlopen("user32.dll", {
+    SetCursorPos: { args: ["i32", "i32"], returns: "i32" },
+  }).symbols.SetCursorPos(32_767, 32_767);
+}
+
+const driven = await start("/box/all", { TZ, MAIL_NATIVE_STATE: home, MAIL_URL: mailUrl }).catch(
   (error: unknown) => {
     demo.kill();
     throw error;

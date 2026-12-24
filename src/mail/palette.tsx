@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { themeApi, themeBoard } from "@/theme/contract";
 import { paletteAt, paletteQuery, ui } from "@/ui";
+import { FocusedInput } from "@/ui/focused-input";
 import { GearIcon, PanelIcon, SearchIcon, StackIcon, SwatchIcon } from "@/ui/icons";
 
 import { mailBoard } from "./contract";
@@ -154,8 +155,7 @@ export function Palette() {
       >
         <div className="palette-input" data-ui="palette-input">
           <SearchIcon />
-          <input
-            autoFocus
+          <FocusedInput
             value={text}
             placeholder="Go to a mailbox, search mail, switch theme…"
             aria-label="Command"
