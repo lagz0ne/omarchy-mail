@@ -20,3 +20,11 @@ one, on the branch `claude/project-thread-4tbfpk`:
 TINKERED=../tinkered bun --bun vp test run \
   -c trial/vite.config.ts
 ```
+
+`walk.ts` is the same walk for the command: it
+needs `@tinkered/cli` with `tinker walk` (ADR
+0231). `walk.test.ts` is the test file form.
+
+```bash
+bunx tinker walk
+```

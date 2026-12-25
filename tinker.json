@@ -35,5 +35,6 @@
     "src/mail/throttle.server.ts": {
       "eslint/no-restricted-properties": "The limiter waits on real timers, so it reads the same real clock. Moving to clock.sleep must change both, and the tests that hold a still clock."
     }
-  }
+  },
+  "walk": "trial/walk.ts"
 }
